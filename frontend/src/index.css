@@ -1,0 +1,307 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --canvas: #f6f8fa;
+  --surface: #ffffff;
+  --surface-soft: #eef2f6;
+  --surface-raised: #ffffff;
+  --ink: #101828;
+  --muted: #5b6675;
+  --muted-strong: #3d4859;
+  --line: #e1e6ec;
+  --line-strong: #cbd3dd;
+  --brand-50: #fff4ef;
+  --brand-100: #ffe4d9;
+  --brand-200: #ffc7b3;
+  --brand-300: #ffa184;
+  --brand-400: #fa7750;
+  --brand-500: #e8512e;
+  --brand-600: #cc3d1c;
+  --brand-700: #a93015;
+  --navy-700: #1d304c;
+  --navy-800: #15243a;
+  --navy-900: #0e1a2b;
+}
+
+.dark {
+  --canvas: #0c1118;
+  --surface: #121924;
+  --surface-soft: #171f2c;
+  --surface-raised: #1a2331;
+  --ink: #f3f5f8;
+  --muted: #9aa4b2;
+  --muted-strong: #c3cad4;
+  --line: #243040;
+  --line-strong: #324156;
+  --brand-50: rgba(232, 81, 46, 0.1);
+  --brand-100: rgba(232, 81, 46, 0.16);
+  --brand-200: rgba(232, 81, 46, 0.28);
+  --brand-300: #ffa184;
+  --brand-400: #fa7750;
+  --brand-500: #f2623d;
+  --brand-600: #ff7955;
+  --brand-700: #ff9a7c;
+  --navy-700: #243853;
+  --navy-800: #17263b;
+  --navy-900: #0e1a2b;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-soft: var(--surface-soft);
+  --color-surface-raised: var(--surface-raised);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-muted-strong: var(--muted-strong);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+
+  --color-navy-700: var(--navy-700);
+  --color-navy-800: var(--navy-800);
+  --color-navy-900: var(--navy-900);
+
+  --shadow-soft: 0 1px 2px rgba(23, 26, 31, 0.04), 0 16px 40px -24px rgba(23, 26, 31, 0.18);
+  --shadow-card: 0 1px 2px rgba(23, 26, 31, 0.04), 0 24px 60px -32px rgba(23, 26, 31, 0.22);
+  --shadow-float: 0 18px 48px -18px rgba(23, 26, 31, 0.28);
+
+  --animate-fade-up: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade-in: fade-in 0.4s ease-out both;
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+
+  ::selection {
+    background: var(--brand-500);
+    color: #fff;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand-500);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .prose-docs {
+    color: var(--muted);
+    font-size: 0.975rem;
+    line-height: 1.8;
+  }
+
+  .prose-docs > :first-child {
+    margin-top: 0;
+  }
+
+  .prose-docs h1,
+  .prose-docs h2,
+  .prose-docs h3,
+  .prose-docs h4 {
+    color: var(--ink);
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+
+  .prose-docs h1 {
+    margin: 0 0 1.25rem;
+    font-size: clamp(2rem, 4vw, 2.75rem);
+  }
+
+  .prose-docs h2 {
+    margin: 2.75rem 0 1rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--line);
+    font-size: 1.5rem;
+  }
+
+  .prose-docs h3 {
+    margin: 2rem 0 0.75rem;
+    font-size: 1.15rem;
+  }
+
+  .prose-docs p {
+    margin: 0 0 1.1rem;
+  }
+
+  .prose-docs a {
+    color: var(--brand-600);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .prose-docs a:hover {
+    color: var(--brand-700);
+  }
+
+  .prose-docs ul,
+  .prose-docs ol {
+    margin: 0 0 1.25rem 1.25rem;
+    padding-left: 0.5rem;
+  }
+
+  .prose-docs li {
+    margin: 0.35rem 0;
+  }
+
+  .prose-docs li::marker {
+    color: var(--brand-500);
+  }
+
+  .prose-docs code {
+    border: 1px solid var(--line);
+    border-radius: 0.25rem;
+    background: var(--surface-soft);
+    padding: 0.12rem 0.35rem;
+    color: var(--ink);
+    font-size: 0.84em;
+  }
+
+  .prose-docs pre {
+    margin: 1.25rem 0;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+    background: var(--surface-soft);
+    padding: 1.1rem 1.25rem;
+    font-size: 0.82rem;
+    line-height: 1.7;
+  }
+
+  .prose-docs pre code {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    font-size: inherit;
+  }
+
+  .prose-docs blockquote {
+    margin: 1.5rem 0;
+    border-left: 3px solid var(--brand-500);
+    border-radius: 0 0.4rem 0.4rem 0;
+    background: var(--brand-50);
+    padding: 0.9rem 1.1rem;
+    color: var(--muted-strong);
+  }
+
+  .prose-docs .table-scroll {
+    margin: 1.5rem 0;
+    overflow-x: auto;
+    border-radius: 0.4rem;
+  }
+
+  .prose-docs table {
+    margin: 0;
+    width: 100%;
+    border-collapse: collapse;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+    font-size: 0.85rem;
+  }
+
+  .prose-docs th,
+  .prose-docs td {
+    border: 1px solid var(--line);
+    padding: 0.65rem 0.8rem;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .prose-docs th {
+    background: var(--surface-soft);
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .prose-docs hr {
+    margin: 2.25rem 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

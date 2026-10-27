@@ -1,0 +1,979 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import secrets
+import uuid
+from datetime import date, datetime, timedelta
+
+from django.conf import settings
+from django.db import models
+from django.utils import timezone
+
+
+def billing_grace_days() -> int:
+    try:
+        return max(0, int(settings.BILLING_GRACE_DAYS))
+    except (AttributeError, TypeError, ValueError):
+        return 3
+
+
+def parse_timestamp(value: object) -> datetime:
+    if isinstance(value, datetime):
+        return value if timezone.is_aware(value) else timezone.make_aware(value)
+    if isinstance(value, str) and value:
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return timezone.now()
+        return parsed if timezone.is_aware(parsed) else timezone.make_aware(parsed)
+    return timezone.now()
+
+
+class Run(models.Model):
+    id = models.CharField(max_length=64, primary_key=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="vulncult_runs",
+    )
+    target = models.CharField(max_length=2048)
+    created_at = models.DateTimeField(db_index=True)
+    profile = models.CharField(max_length=32, default="full")
+    report_version = models.CharField(max_length=32, default="2026.10", blank=True)
+    modules = models.JSONField(default=list)
+    authorized = models.BooleanField(default=False)
+    risk = models.CharField(max_length=16, default="info")
+    headline = models.CharField(max_length=255, default="")
+    findings = models.PositiveIntegerField(default=0)
+    report = models.JSONField()
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.id} {self.target}"
+
+    @classmethod
+    def from_report(cls, report: dict, owner=None) -> "Run":
+        summary = report.get("summary") or {}
+        counts = summary.get("counts") or {}
+        return cls(
+            id=str(report.get("id") or ""),
+            target=str(report.get("target") or ""),
+            created_at=parse_timestamp(report.get("created_at")),
+            profile=str(report.get("profile") or "full"),
+            report_version=str(
+                report.get("schema_version") or settings.REPORT_SCHEMA_VERSION
+            ),
+            modules=list(report.get("modules") or []),
+            authorized=bool(report.get("authorized")),
+            risk=str(summary.get("risk") or "info"),
+            headline=str(summary.get("headline") or ""),
+            findings=int(counts.get("findings") or 0),
+            report=report,
+            owner=owner,
+        )
+
+    def to_summary(self) -> dict:
+        return {
+            "id": self.id,
+            "created_at": self.created_at.isoformat(),
+            "target": self.target,
+            "profile": self.profile,
+            "report_version": self.report_version,
+            "modules": self.modules,
+            "risk": self.risk,
+            "headline": self.headline,
+            "findings": self.findings,
+        }
+
+
+class AssessmentJob(models.Model):
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        RUNNING = "running", "Running"
+        SUCCEEDED = "succeeded", "Succeeded"
+        FAILED = "failed", "Failed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="vulncult_assessment_jobs",
+    )
+    target = models.CharField(max_length=2048)
+    profile = models.CharField(max_length=32, default="full")
+    modules = models.JSONField(default=list)
+    payload = models.JSONField(default=dict)
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.QUEUED,
+        db_index=True,
+    )
+    progress = models.PositiveSmallIntegerField(default=0)
+    stage = models.CharField(max_length=80, default="Queued")
+    error = models.TextField(blank=True)
+    run = models.ForeignKey(
+        Run,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="assessment_jobs",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["owner", "status", "created_at"])]
+
+    def __str__(self) -> str:
+        return f"{self.target} ({self.status})"
+
+    def to_public(self) -> dict:
+        return {
+            "id": str(self.id),
+            "status": self.status,
+            "progress": int(self.progress),
+            "stage": self.stage,
+            "target": self.target,
+            "profile": self.profile,
+            "modules": list(self.modules or []),
+            "error": self.error,
+            "run_id": self.run_id,
+            "created_at": self.created_at.isoformat(),
+            "started_at": self.started_at.isoformat() if self.started_at else None,
+            "finished_at": self.finished_at.isoformat() if self.finished_at else None,
+        }
+
+
+class CheckResult(models.Model):
+    run = models.ForeignKey(
+        Run,
+        on_delete=models.CASCADE,
+        related_name="normalized_checks",
+    )
+    check_id = models.CharField(max_length=128, db_index=True)
+    title = models.CharField(max_length=255)
+    status = models.CharField(max_length=24, db_index=True)
+    severity = models.CharField(max_length=16, db_index=True)
+    summary = models.TextField(blank=True)
+    module = models.CharField(max_length=64, blank=True, db_index=True)
+    module_name = models.CharField(max_length=128, blank=True)
+    recommendation = models.TextField(blank=True)
+    evidence = models.JSONField(default=dict, blank=True)
+    duration_ms = models.PositiveIntegerField(null=True, blank=True)
+    confidence = models.CharField(max_length=16, blank=True)
+    is_finding = models.BooleanField(default=False, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["check_id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["run", "check_id"],
+                name="unique_check_result_per_run",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["run", "severity"]),
+            models.Index(fields=["run", "status"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.run_id} {self.check_id} ({self.status})"
+
+
+class Finding(models.Model):
+    run = models.ForeignKey(
+        Run,
+        on_delete=models.CASCADE,
+        related_name="normalized_findings",
+    )
+    check_result = models.OneToOneField(
+        CheckResult,
+        on_delete=models.CASCADE,
+        related_name="finding",
+    )
+    check_id = models.CharField(max_length=128, db_index=True)
+    title = models.CharField(max_length=255)
+    status = models.CharField(max_length=24, db_index=True)
+    severity = models.CharField(max_length=16, db_index=True)
+    summary = models.TextField(blank=True)
+    module = models.CharField(max_length=64, blank=True, db_index=True)
+    module_name = models.CharField(max_length=128, blank=True)
+    recommendation = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-severity"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["run", "check_id"],
+                name="unique_finding_per_run",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["severity", "created_at"]),
+            models.Index(fields=["module", "created_at"]),
+            models.Index(fields=["run", "severity"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.title} ({self.severity})"
+
+
+class ApiKey(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="vulncult_api_keys",
+    )
+    name = models.CharField(max_length=80, default="Default key")
+    prefix = models.CharField(max_length=32, unique=True, db_index=True)
+    key_hash = models.CharField(max_length=64, unique=True)
+    scopes = models.JSONField(default=list, blank=True)
+    monthly_limit = models.PositiveIntegerField(default=1000)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["user", "is_active"])]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.prefix})"
+
+    @staticmethod
+    def hash_key(value: str) -> str:
+        return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+    @classmethod
+    def issue(
+        cls,
+        user,
+        *,
+        name: str = "Default key",
+        monthly_limit: int | None = None,
+        scopes: list[str] | None = None,
+        expires_at=None,
+    ) -> tuple["ApiKey", str]:
+        prefix = f"{getattr(settings, 'API_KEY_PREFIX', 'vc_live')}_{secrets.token_hex(4)}"
+        secret = secrets.token_urlsafe(32)
+        plaintext = f"{prefix}_{secret}"
+        key = cls.objects.create(
+            user=user,
+            name=name[:80] or "Default key",
+            prefix=prefix,
+            key_hash=cls.hash_key(plaintext),
+            scopes=scopes or ["assess", "reports"],
+            monthly_limit=monthly_limit or getattr(settings, "API_DEFAULT_MONTHLY_LIMIT", 1000),
+            expires_at=expires_at,
+        )
+        return key, plaintext
+
+    @property
+    def masked(self) -> str:
+        return f"{self.prefix}...{self.key_hash[-4:]}"
+
+    @property
+    def is_usable(self) -> bool:
+        if not self.is_active or self.revoked_at is not None:
+            return False
+        if self.expires_at and self.expires_at <= timezone.now():
+            return False
+        return True
+
+    def usage_this_month(self) -> int:
+        now = timezone.now()
+        start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        return self.requests.filter(created_at__gte=start).count()
+
+    def remaining_this_month(self) -> int:
+        return max(0, self.monthly_limit - self.usage_this_month())
+
+    def to_public(self) -> dict:
+        used = self.usage_this_month()
+        return {
+            "id": str(self.id),
+            "name": self.name,
+            "prefix": self.prefix,
+            "masked": self.masked,
+            "scopes": self.scopes,
+            "monthly_limit": self.monthly_limit,
+            "used_this_month": used,
+            "remaining_this_month": max(0, self.monthly_limit - used),
+            "active": self.is_usable,
+            "created_at": self.created_at.isoformat(),
+            "last_used_at": self.last_used_at.isoformat() if self.last_used_at else None,
+            "revoked_at": self.revoked_at.isoformat() if self.revoked_at else None,
+            "expires_at": self.expires_at.isoformat() if self.expires_at else None,
+        }
+
+
+class ApiRequest(models.Model):
+    key = models.ForeignKey(ApiKey, on_delete=models.CASCADE, related_name="requests")
+    run = models.ForeignKey(
+        Run,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="api_requests",
+    )
+    method = models.CharField(max_length=8, default="POST")
+    path = models.CharField(max_length=512)
+    status_code = models.PositiveSmallIntegerField()
+    duration_ms = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["key", "created_at"])]
+
+    def __str__(self) -> str:
+        return f"{self.key.prefix} {self.method} {self.path} {self.status_code}"
+
+
+class CustomerProfile(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="vulncult_profile",
+    )
+    company = models.CharField(max_length=200, blank=True)
+    terms_version = models.CharField(max_length=32, blank=True)
+    terms_accepted_at = models.DateTimeField(null=True, blank=True)
+    marketing_opt_in = models.BooleanField(default=False)
+    email_verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return f"Profile for {self.user.email or self.user.username}"
+
+
+class Advisory(models.Model):
+    class Status(models.TextChoices):
+        IMPORTED = "imported", "Imported metadata"
+        REVIEWED = "reviewed", "Reviewed"
+        CHECK_READY = "check_ready", "Check implemented"
+        LAB_VERIFIED = "lab_verified", "Lab verified"
+        RETIRED = "retired", "Retired"
+
+    class SafetyClass(models.TextChoices):
+        PASSIVE = "passive", "Passive"
+        ACTIVE_SAFE = "active_safe", "Active safe"
+        LAB_ONLY = "lab_only", "Lab only"
+
+    cve_id = models.CharField(max_length=32, unique=True)
+    title = models.CharField(max_length=512)
+    description = models.TextField(blank=True)
+    published = models.DateTimeField(null=True, blank=True, db_index=True)
+    modified = models.DateTimeField(null=True, blank=True)
+    severity = models.CharField(max_length=16, default="unknown", db_index=True)
+    cvss_score = models.FloatField(null=True, blank=True)
+    cvss_vector = models.CharField(max_length=255, blank=True)
+    cwe_ids = models.JSONField(default=list)
+    references = models.JSONField(default=list)
+    products = models.JSONField(default=list)
+    affected = models.JSONField(default=list)
+    fixed_versions = models.JSONField(default=list)
+    known_exploited = models.BooleanField(default=False, db_index=True)
+    known_ransomware = models.BooleanField(default=False)
+    exploit_added = models.DateField(null=True, blank=True)
+    kev_due_date = models.DateField(null=True, blank=True)
+    required_action = models.TextField(blank=True)
+    epss_score = models.FloatField(null=True, blank=True, db_index=True)
+    epss_percentile = models.FloatField(null=True, blank=True)
+    epss_source = models.CharField(max_length=64, blank=True)
+    epss_fetched_at = models.DateTimeField(null=True, blank=True)
+    source = models.CharField(max_length=64, default="nvd")
+    source_url = models.URLField(max_length=1024, blank=True)
+    status = models.CharField(
+        max_length=24, choices=Status.choices, default=Status.IMPORTED, db_index=True
+    )
+    safety_class = models.CharField(
+        max_length=24, choices=SafetyClass.choices, default=SafetyClass.PASSIVE
+    )
+    check_id = models.CharField(max_length=128, blank=True)
+    notes = models.TextField(blank=True)
+    raw = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-published", "cve_id"]
+        indexes = [
+            models.Index(fields=["status", "severity"]),
+            models.Index(fields=["source", "modified"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.cve_id} {self.title}"
+
+    @property
+    def has_check(self) -> bool:
+        return bool(self.check_id)
+
+    def to_summary(self) -> dict:
+        return {
+            "cve_id": self.cve_id,
+            "title": self.title,
+            "severity": self.severity,
+            "cvss_score": self.cvss_score,
+            "published": self.published.isoformat() if self.published else None,
+            "known_exploited": self.known_exploited,
+            "known_ransomware": self.known_ransomware,
+            "exploit_added": self.exploit_added.isoformat() if self.exploit_added else None,
+            "epss_score": self.epss_score,
+            "epss_percentile": self.epss_percentile,
+            "status": self.status,
+            "safety_class": self.safety_class,
+            "check_id": self.check_id,
+            "products": self.products,
+        }
+
+    def to_detail(self) -> dict:
+        return {
+            **self.to_summary(),
+            "description": self.description,
+            "modified": self.modified.isoformat() if self.modified else None,
+            "cvss_vector": self.cvss_vector,
+            "cwe_ids": self.cwe_ids,
+            "references": self.references,
+            "affected": self.affected,
+            "fixed_versions": self.fixed_versions,
+            "source": self.source,
+            "source_url": self.source_url,
+            "required_action": self.required_action,
+            "kev_due_date": self.kev_due_date.isoformat() if self.kev_due_date else None,
+            "notes": self.notes,
+            "epss_source": self.epss_source,
+            "epss_fetched_at": self.epss_fetched_at.isoformat() if self.epss_fetched_at else None,
+        }
+
+
+class AdminChatMessage(models.Model):
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="vulncult_chat_messages",
+    )
+    author_name = models.CharField(max_length=150, blank=True)
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["created_at"])]
+
+    def __str__(self) -> str:
+        return f"{self.author_name or 'operator'}: {self.body[:60]}"
+
+
+class Plan(models.Model):
+    slug = models.SlugField(max_length=64, unique=True)
+    name = models.CharField(max_length=128)
+    description = models.CharField(max_length=255, blank=True)
+    price_label = models.CharField(max_length=32, default="$0")
+    cadence = models.CharField(max_length=32, blank=True, default="no cost")
+    monthly_price = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    currency = models.CharField(max_length=3, default="USD")
+    features = models.JSONField(default=list, blank=True)
+    badge = models.CharField(max_length=64, blank=True)
+    cta_label = models.CharField(max_length=64, default="Start assessment")
+    paystack_plan_code = models.CharField(max_length=128, blank=True)
+    includes_full_report = models.BooleanField(default=False)
+    includes_report_export = models.BooleanField(default=False)
+    includes_api_access = models.BooleanField(default=False)
+    api_monthly_limit = models.PositiveIntegerField(default=0)
+    is_featured = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["sort_order", "monthly_price", "name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def to_public(self) -> dict:
+        return {
+            "slug": self.slug,
+            "name": self.name,
+            "description": self.description,
+            "price": self.price_label,
+            "cadence": self.cadence,
+            "features": self.features,
+            "badge": self.badge,
+            "cta_label": self.cta_label,
+            "checkout_ready": bool(
+                getattr(settings, "PAYSTACK_ENABLED", False)
+                and settings.PAYSTACK_SECRET_KEY
+                and self.paystack_plan_code
+                and self.includes_full_report
+                and self.monthly_price > 0
+            ),
+            "api_access": self.includes_api_access,
+            "full_report": self.includes_full_report,
+            "featured": self.is_featured,
+        }
+
+
+class Lead(models.Model):
+    class Status(models.TextChoices):
+        NEW = "new", "New"
+        CONTACTED = "contacted", "Contacted"
+        QUALIFIED = "qualified", "Qualified"
+        PROPOSAL = "proposal", "Proposal sent"
+        WON = "won", "Won"
+        LOST = "lost", "Lost"
+
+    name = models.CharField(max_length=150)
+    email = models.EmailField()
+    company = models.CharField(max_length=200, blank=True)
+    role = models.CharField(max_length=120, blank=True)
+    plan = models.ForeignKey(
+        Plan,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="leads",
+    )
+    source = models.CharField(max_length=64, blank=True, default="pricing")
+    message = models.TextField(blank=True)
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.NEW, db_index=True
+    )
+    estimated_value = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="vulncult_leads",
+    )
+    consent = models.BooleanField(default=False)
+    consent_version = models.CharField(max_length=32, blank=True)
+    consent_at = models.DateTimeField(null=True, blank=True)
+    next_action_on = models.DateField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["status", "created_at"])]
+
+    def __str__(self) -> str:
+        return f"{self.name} <{self.email}>"
+
+
+class Subscription(models.Model):
+    class Status(models.TextChoices):
+        TRIALING = "trialing", "Trialing"
+        ACTIVE = "active", "Active"
+        PAST_DUE = "past_due", "Past due"
+        PAUSED = "paused", "Paused"
+        CANCELED = "canceled", "Canceled"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="vulncult_subscriptions",
+    )
+    organization = models.CharField(max_length=200)
+    contact_name = models.CharField(max_length=150, blank=True)
+    contact_email = models.EmailField(blank=True)
+    plan = models.ForeignKey(Plan, on_delete=models.PROTECT, related_name="subscriptions")
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.ACTIVE, db_index=True
+    )
+    seats = models.PositiveSmallIntegerField(default=1)
+    monthly_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    currency = models.CharField(max_length=3, default="USD")
+    provider = models.CharField(max_length=32, blank=True)
+    provider_customer_id = models.CharField(max_length=128, blank=True, db_index=True)
+    provider_subscription_id = models.CharField(max_length=128, blank=True, db_index=True)
+    provider_email_token = models.CharField(max_length=128, blank=True)
+    started_on = models.DateField(default=timezone.localdate)
+    current_period_end = models.DateField(null=True, blank=True)
+    cancel_at_period_end = models.BooleanField(default=False)
+    cancel_requested_at = models.DateTimeField(null=True, blank=True)
+    cancellation_reason = models.CharField(max_length=255, blank=True)
+    canceled_on = models.DateField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["status", "plan"])]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user"],
+                condition=models.Q(
+                    user__isnull=False,
+                    status__in=["active", "trialing"],
+                ),
+                name="unique_current_subscription_per_user",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.organization} — {self.plan.name}"
+
+    @property
+    def is_current(self) -> bool:
+        if self.status not in {self.Status.ACTIVE, self.Status.TRIALING}:
+            return False
+        return self.current_period_end is None or self.current_period_end >= timezone.localdate()
+
+    @property
+    def grace_ends_on(self) -> date | None:
+        if self.status != self.Status.PAST_DUE:
+            return None
+        base = self.current_period_end or timezone.localdate(self.updated_at)
+        return base + timedelta(days=billing_grace_days())
+
+    @property
+    def has_access(self) -> bool:
+        if self.is_current:
+            return True
+        grace_ends_on = self.grace_ends_on
+        return bool(
+            grace_ends_on is not None
+            and grace_ends_on >= timezone.localdate()
+        )
+
+    def to_public(self) -> dict:
+        return {
+            "plan": self.plan.slug,
+            "plan_name": self.plan.name,
+            "status": self.status,
+            "provider": self.provider,
+            "monthly_amount": str(self.monthly_amount),
+            "currency": self.currency,
+            "started_on": self.started_on.isoformat() if self.started_on else None,
+            "current_period_end": (
+                self.current_period_end.isoformat() if self.current_period_end else None
+            ),
+            "cancel_at_period_end": self.cancel_at_period_end,
+            "cancel_requested_at": (
+                self.cancel_requested_at.isoformat() if self.cancel_requested_at else None
+            ),
+            "cancellation_reason": self.cancellation_reason,
+            "canceled_on": self.canceled_on.isoformat() if self.canceled_on else None,
+            "is_current": self.is_current,
+            "has_access": self.has_access,
+            "grace_ends_on": (
+                self.grace_ends_on.isoformat() if self.grace_ends_on else None
+            ),
+            "can_cancel": bool(
+                self.status in {
+                    self.Status.ACTIVE,
+                    self.Status.TRIALING,
+                    self.Status.PAST_DUE,
+                }
+                and not self.cancel_at_period_end
+                and self.provider == "paystack"
+                and self.provider_subscription_id
+                and self.provider_email_token
+            ),
+            "can_resume": bool(
+                self.is_current
+                and self.cancel_at_period_end
+                and self.provider == "paystack"
+                and self.provider_subscription_id
+                and self.provider_email_token
+            ),
+            "can_manage_payment": bool(
+                self.status in {
+                    self.Status.ACTIVE,
+                    self.Status.TRIALING,
+                    self.Status.PAST_DUE,
+                }
+                and self.provider == "paystack"
+                and self.provider_subscription_id
+            ),
+        }
+
+
+class CheckoutIntent(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        PAID = "paid", "Paid"
+        FAILED = "failed", "Failed"
+        ABANDONED = "abandoned", "Abandoned"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="vulncult_checkouts",
+    )
+    plan = models.ForeignKey(Plan, on_delete=models.PROTECT, related_name="checkout_intents")
+    provider = models.CharField(max_length=32, default="paystack")
+    reference = models.CharField(max_length=128, unique=True, db_index=True)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    currency = models.CharField(max_length=3, default="USD")
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.PENDING, db_index=True
+    )
+    authorization_url = models.URLField(max_length=500, blank=True)
+    provider_transaction_id = models.CharField(max_length=128, blank=True)
+    subscription = models.ForeignKey(
+        Subscription,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="checkout_intents",
+    )
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["user", "status"])]
+
+    def __str__(self) -> str:
+        return f"{self.user} — {self.plan.name} — {self.status}"
+
+
+class BillingRecord(models.Model):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SENT = "sent", "Sent"
+        PAID = "paid", "Paid"
+        REFUNDED = "refunded", "Refunded"
+        VOID = "void", "Void"
+
+    subscription = models.ForeignKey(
+        Subscription,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="billing_records",
+    )
+    description = models.CharField(max_length=255, blank=True)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    currency = models.CharField(max_length=3, default="USD")
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.PAID, db_index=True
+    )
+    issued_on = models.DateField(default=timezone.localdate)
+    paid_on = models.DateField(null=True, blank=True, db_index=True)
+    reference = models.CharField(max_length=128, blank=True)
+    provider_invoice_id = models.CharField(max_length=128, blank=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-issued_on", "-created_at"]
+        indexes = [models.Index(fields=["status", "paid_on"])]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["provider_invoice_id"],
+                condition=~models.Q(provider_invoice_id=""),
+                name="unique_nonblank_provider_invoice",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.amount} {self.currency} — {self.description or 'billing record'}"
+
+    def to_public(self) -> dict:
+        return {
+            "id": self.id,
+            "description": self.description,
+            "amount": str(self.amount),
+            "currency": self.currency,
+            "status": self.status,
+            "issued_on": self.issued_on.isoformat() if self.issued_on else None,
+            "paid_on": self.paid_on.isoformat() if self.paid_on else None,
+            "reference": self.reference,
+        }
+
+
+class TrafficEvent(models.Model):
+    class Kind(models.TextChoices):
+        PAGE = "page", "Page view"
+        API = "api", "API request"
+        EVENT = "event", "Product event"
+
+    kind = models.CharField(max_length=16, choices=Kind.choices, db_index=True)
+    event_name = models.CharField(max_length=64, blank=True, db_index=True)
+    path = models.CharField(max_length=512, db_index=True)
+    method = models.CharField(max_length=8, default="GET")
+    status_code = models.PositiveSmallIntegerField(null=True, blank=True)
+    duration_ms = models.PositiveIntegerField(null=True, blank=True)
+    referrer_host = models.CharField(max_length=255, blank=True)
+    user_agent = models.CharField(max_length=255, blank=True)
+    visitor_hash = models.CharField(max_length=64, blank=True, db_index=True)
+    is_bot = models.BooleanField(default=False)
+    label = models.CharField(max_length=255, blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["kind", "created_at"]),
+            models.Index(fields=["event_name", "created_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind} {self.event_name or self.path}"
+
+
+class ConsentRecord(models.Model):
+    """Append-only evidence of consent choices shown to a user or visitor."""
+
+    class Kind(models.TextChoices):
+        TERMS = "terms", "Terms and privacy"
+        MARKETING = "marketing", "Marketing"
+        ANALYTICS = "analytics", "Analytics"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="vulncult_consent_records",
+    )
+    email = models.EmailField(blank=True)
+    visitor_hash = models.CharField(max_length=64, blank=True, db_index=True)
+    kind = models.CharField(max_length=16, choices=Kind.choices, db_index=True)
+    granted = models.BooleanField(default=False)
+    version = models.CharField(max_length=32, blank=True)
+    user_agent = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["kind", "created_at"])]
+
+    def __str__(self) -> str:
+        return f"{self.kind}: {'granted' if self.granted else 'declined'}"
+
+
+class PaymentEvent(models.Model):
+    """Idempotency and audit record for payment-provider webhooks."""
+
+    provider = models.CharField(max_length=32, default="paystack")
+    event_id = models.CharField(max_length=128, unique=True)
+    event_type = models.CharField(max_length=128, blank=True)
+    status = models.CharField(max_length=32, default="received", db_index=True)
+    payload = models.JSONField(default=dict, blank=True)
+    error = models.TextField(blank=True)
+    received_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    processed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-received_at"]
+        indexes = [models.Index(fields=["provider", "event_type"])]
+
+    def __str__(self) -> str:
+        return f"{self.provider} {self.event_id} {self.status}"
+
+
+class WebhookSubscription(models.Model):
+    """Customer-facing webhook event subscription for real-time notifications."""
+
+    class EventType(models.TextChoices):
+        FINDING_ADDED = "finding_added", "Finding added"
+        FINDING_UPDATED = "finding_updated", "Finding updated"
+        ASSESSMENT_COMPLETED = "assessment_completed", "Assessment completed"
+        ASSESSMENT_FAILED = "assessment_failed", "Assessment failed"
+        REPORT_READY = "report_ready", "Report ready"
+        KEY_QUOTA_WARNING = "key_quota_warning", "Key quota warning"
+        KEY_QUOTA_EXHAUSTED = "key_quota_exhausted", "Key quota exhausted"
+
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="webhook_subscriptions",
+    )
+    event_type = models.CharField(
+        max_length=32,
+        choices=EventType.choices,
+    )
+    url = models.URLField()
+    secret = models.CharField(max_length=128)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    last_delivered_at = models.DateTimeField(null=True, blank=True)
+    delivery_attempts = models.PositiveIntegerField(default=0)
+    max_delivery_attempts = models.PositiveIntegerField(default=5)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["customer", "event_type", "is_active"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.customer.email} {self.event_type} -> {self.url[:40]}"
+
+
+def _hash_secret(raw: str) -> str:
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+class WebhookDelivery(models.Model):
+    """Attempted webhook delivery, signed and retried with backoff."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        DELIVERED = "delivered", "Delivered"
+        FAILED = "failed", "Failed"
+
+    subscription = models.ForeignKey(
+        WebhookSubscription,
+        on_delete=models.CASCADE,
+        related_name="deliveries",
+    )
+    event_type = models.CharField(max_length=32)
+    payload = models.JSONField(default=dict, blank=True)
+    url = models.URLField()
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.PENDING, db_index=True
+    )
+    attempt = models.PositiveIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    last_response = models.TextField(blank=True)
+    last_status_code = models.PositiveIntegerField(null=True, blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    scheduled_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["next_attempt_at", "id"]
+        indexes = [
+            models.Index(fields=["status", "next_attempt_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.event_type} {self.status} attempt {self.attempt}"
+
+    def sign_payload(self) -> str:
+        """Return an HMAC-SHA256 signature over the payload body."""
+        import hmac
+
+        body = json.dumps(self.payload, separators=(",", ":"), sort_keys=True).encode(
+            "utf-8"
+        )
+        return hmac.new(self.subscription.secret.encode("utf-8"), body, hashlib.sha256).hexdigest()

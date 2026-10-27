@@ -1,0 +1,240 @@
+{% extends "admin/base_site.html" %}
+{% load i18n humanize %}
+
+{% block content_title %}{% endblock %}
+{% block content_subtitle %}{% endblock %}
+
+{% block content %}
+<div class="vc-dashboard">
+  <header class="vc-page-head">
+    <div>
+      <p class="vc-eyebrow">Revenue command</p>
+      <h1>Business control</h1>
+      <p class="vc-sub">Booked revenue, collected cash, pipeline, conversion and customer health. Billing records and subscriptions are maintained by operators.</p>
+    </div>
+    <div class="vc-head-actions">
+      <a class="vc-button vc-button-quiet" href="{% url 'admin:index' %}">Dashboard</a>
+      <a class="vc-button vc-button-quiet" href="{% url 'admin:traffic' %}">Traffic</a>
+      <a class="vc-button vc-button-primary" href="{% url 'admin:scanner_lead_changelist' %}">Lead inbox</a>
+    </div>
+  </header>
+
+  <section class="vc-kpis vc-kpis-8" aria-label="Business metrics">
+    <article class="vc-kpi vc-kpi-accent"><span class="vc-kpi-label">Booked MRR</span><strong class="vc-kpi-value">${{ business.mrr|floatformat:0|intcomma }}</strong><span class="vc-kpi-note">Active paid subscriptions</span></article>
+    <article class="vc-kpi"><span class="vc-kpi-label">ARR</span><strong class="vc-kpi-value">${{ business.arr|floatformat:0|intcomma }}</strong><span class="vc-kpi-note">Annualized recurring revenue</span></article>
+    <article class="vc-kpi"><span class="vc-kpi-label">Collected · 30d</span><strong class="vc-kpi-value">${{ business.collected_30d|floatformat:0|intcomma }}</strong><span class="vc-kpi-note">${{ business.collected_total|floatformat:0|intcomma }} lifetime</span></article>
+    <article class="vc-kpi"><span class="vc-kpi-label">Open pipeline</span><strong class="vc-kpi-value">${{ business.pipeline_value|floatformat:0|intcomma }}</strong><span class="vc-kpi-note">{{ business.open_leads }} open opportunities</span></article>
+    <article class="vc-kpi"><span class="vc-kpi-label">Active accounts</span><strong class="vc-kpi-value">{{ business.active_subscriptions }}</strong><span class="vc-kpi-note">{{ business.trialing }} trialing · {{ business.past_due }} past due</span></article>
+    <article class="vc-kpi"><span class="vc-kpi-label">Leads · 7d</span><strong class="vc-kpi-value">{{ business.leads_7d }}</strong><span class="vc-kpi-note">{{ business.new_leads }} waiting for first contact</span></article>
+    <article class="vc-kpi"><span class="vc-kpi-label">Win rate</span><strong class="vc-kpi-value">{{ business.win_rate }}<small>%</small></strong><span class="vc-kpi-note">{{ business.won_leads }} won · {{ business.lost_leads }} lost</span></article>
+    <article class="vc-kpi"><span class="vc-kpi-label">ARPU</span><strong class="vc-kpi-value">${{ business.arpu|floatformat:0|intcomma }}</strong><span class="vc-kpi-note">{{ business.renewals_30d }} renewal{{ business.renewals_30d|pluralize }} in 30d</span></article>
+  </section>
+
+  <div class="vc-grid vc-grid-charts">
+    <section class="vc-card vc-card-wide" aria-labelledby="vc-revenue-title">
+      <header class="vc-card-head">
+        <div><h2 id="vc-revenue-title">Collected revenue</h2><p>Paid billing records over the last 12 months</p></div>
+        <span class="vc-metric">${{ business.revenue_total_12m|floatformat:0|intcomma }} in 12m</span>
+      </header>
+      <div class="vc-chart vc-revenue-chart">
+        <svg viewBox="0 0 660 210" role="img" aria-label="Monthly collected revenue">
+          <g class="vc-grid-lines" aria-hidden="true">
+            <line x1="38" y1="32" x2="648" y2="32"/><line x1="38" y1="72" x2="648" y2="72"/>
+            <line x1="38" y1="112" x2="648" y2="112"/><line x1="38" y1="152" x2="648" y2="152"/>
+          </g>
+          {% for month in business.monthly %}
+            <rect class="vc-bar vc-bar-revenue" x="{{ month.x }}" y="{{ month.y }}" width="20" height="{{ month.height }}" rx="1">
+              <title>{{ month.full_label }}: ${{ month.revenue|floatformat:2|intcomma }}</title>
+            </rect>
+            {% if month.show_label %}<text class="vc-axis-label" x="{{ month.x|add:10 }}" y="184" text-anchor="middle">{{ month.label }}</text>{% endif %}
+          {% endfor %}
+        </svg>
+      </div>
+    </section>
+
+    <section class="vc-card" aria-labelledby="vc-lead-channel-title">
+      <header class="vc-card-head">
+        <div><h2 id="vc-lead-channel-title">Lead flow</h2><p>New leads per month</p></div>
+        <a class="vc-text-link" href="{% url 'admin:scanner_lead_changelist' %}">Manage</a>
+      </header>
+      <div class="vc-bar-chart" aria-label="Monthly lead flow">
+        {% for month in business.monthly %}
+          <div class="vc-bar-column" title="{{ month.full_label }}: {{ month.leads }} lead{{ month.leads|pluralize }}">
+            <div class="vc-bar-column-track"><span style="height: {% widthratio month.leads business.lead_max 100 %}%"></span></div>
+            <small>{{ month.label }}</small>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="vc-mini-stats">
+        <div><span>Conversion</span><strong>{{ business.lead_conversion }}%</strong></div>
+        <div><span>Open leads</span><strong>{{ business.open_leads }}</strong></div>
+        <div><span>Qualified+</span><strong>{{ business.qualified_leads }}</strong></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="vc-grid vc-grid-panels">
+    <section class="vc-card" aria-labelledby="vc-funnel-title">
+      <header class="vc-card-head">
+        <div><h2 id="vc-funnel-title">Revenue funnel</h2><p>Pricing intent to won demand, last 30 days</p></div>
+        <span class="vc-metric">${{ business.pipeline_value|floatformat:0|intcomma }}</span>
+      </header>
+      <ul class="vc-funnel">
+        {% for step in traffic.funnel %}
+          <li class="vc-funnel-step vc-funnel-step-{{ forloop.counter }}">
+            <div class="vc-funnel-label"><span>{{ step.label }}</span><strong>{{ step.count|intcomma }}</strong></div>
+            <div class="vc-funnel-track"><span style="width: {{ step.percent }}%"></span></div>
+            <small>{{ step.percent }}% of {{ traffic.funnel_basis }}</small>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="vc-card" aria-labelledby="vc-plan-mix-title">
+      <header class="vc-card-head">
+        <div><h2 id="vc-plan-mix-title">Active plan mix</h2><p>Subscriptions and booked MRR by plan</p></div>
+        <a class="vc-text-link" href="{% url 'admin:scanner_subscription_changelist' %}">Subscriptions</a>
+      </header>
+      <div class="vc-severity-body">
+        <div class="vc-donut">
+          <svg viewBox="0 0 120 120" role="img" aria-label="Subscription plan distribution">
+            <circle class="vc-donut-track" cx="60" cy="60" r="{{ business.plan_radius }}" fill="none" stroke-width="14"/>
+            {% for segment in business.plan_mix %}
+              <circle class="vc-donut-segment" cx="60" cy="60" r="{{ business.plan_radius }}" fill="none" stroke="{{ segment.color }}" stroke-width="14" stroke-dasharray="{{ segment.dash }} {{ segment.gap }}" stroke-dashoffset="{{ segment.offset }}" transform="rotate(-90 60 60)"><title>{{ segment.label }}: {{ segment.count }}</title></circle>
+            {% endfor %}
+            <text class="vc-donut-value" x="60" y="57" text-anchor="middle">{{ business.active_subscriptions }}</text>
+            <text class="vc-donut-label" x="60" y="72" text-anchor="middle">accounts</text>
+          </svg>
+        </div>
+        <ul class="vc-legend">
+          {% for segment in business.plan_mix %}
+            <li><span class="vc-legend-dot" style="background: {{ segment.color }}"></span><span class="vc-legend-name">{{ segment.label }}</span><span class="vc-legend-value">{{ segment.count }}</span><span class="vc-legend-percent">${{ segment.mrr|floatformat:0 }}</span></li>
+          {% empty %}<li class="vc-empty">No active subscriptions yet.</li>{% endfor %}
+        </ul>
+      </div>
+    </section>
+  </div>
+
+  <section class="vc-card" aria-labelledby="vc-plan-catalog-title">
+    <header class="vc-card-head">
+      <div><h2 id="vc-plan-catalog-title">Plan performance</h2><p>Public plans, subscription adoption and captured interest</p></div>
+      <a class="vc-text-link" href="{% url 'admin:scanner_plan_changelist' %}">Edit plans</a>
+    </header>
+    <div class="vc-table-wrap">
+      <table class="vc-table">
+        <thead><tr><th>Plan</th><th>Price</th><th class="vc-num">Subscriptions</th><th class="vc-num">Leads</th><th>State</th><th>Monthly value</th></tr></thead>
+        <tbody>
+          {% for plan in business.plan_rows %}
+            <tr>
+              <td><a href="{% url 'admin:scanner_plan_change' plan.id %}">{{ plan.name }}</a></td>
+              <td class="vc-muted">{{ plan.price }}</td>
+              <td class="vc-num">{{ plan.subscriptions }}</td>
+              <td class="vc-num">{{ plan.leads }}</td>
+              <td>{% if plan.active %}<span class="vc-state vc-state-live">Live</span>{% else %}<span class="vc-state">Hidden</span>{% endif %}</td>
+              <td>{{ plan.monthly_display }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="vc-empty">No plans configured.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="vc-grid vc-grid-panels">
+    <section class="vc-card" aria-labelledby="vc-leads-title">
+      <header class="vc-card-head">
+        <div><h2 id="vc-leads-title">Recent leads</h2><p>Inbound demand from the public site</p></div>
+        <a class="vc-text-link" href="{% url 'admin:scanner_lead_changelist' %}">Open inbox</a>
+      </header>
+      <div class="vc-table-wrap">
+        <table class="vc-table">
+          <thead><tr><th>Contact</th><th>Plan</th><th>Status</th><th>Value</th><th>Received</th></tr></thead>
+          <tbody>
+            {% for lead in business.recent_leads %}
+              <tr>
+                <td><a href="{% url 'admin:scanner_lead_change' lead.id %}">{{ lead.name }}</a><div class="vc-table-sub">{{ lead.company|default:lead.email }}</div></td>
+                <td>{{ lead.plan.name|default:"—" }}</td>
+                <td><span class="vc-state vc-state-{{ lead.status }}">{{ lead.get_status_display }}</span></td>
+                <td>{% if lead.estimated_value %}${{ lead.estimated_value|floatformat:0|intcomma }}{% else %}—{% endif %}</td>
+                <td class="vc-muted">{{ lead.created_at|date:"d M H:i" }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="vc-empty">No leads captured yet. The pricing page posts directly into this pipeline.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="vc-card" aria-labelledby="vc-activity-title">
+      <header class="vc-card-head">
+        <div><h2 id="vc-activity-title">Commercial activity</h2><p>Newest events across revenue, demand and operations</p></div>
+      </header>
+      <ul class="vc-activity">
+        {% for item in activity %}
+          <li class="vc-activity-item vc-activity-{{ item.kind }}">
+            <span class="vc-activity-marker" aria-hidden="true"></span>
+            <div class="vc-activity-body">
+              <div class="vc-activity-meta"><strong>{{ item.title }}</strong><time>{{ item.created_at|date:"d M H:i" }}</time></div>
+              <p>{{ item.detail|truncatechars:100 }}</p>
+            </div>
+          </li>
+        {% empty %}<li class="vc-empty">No commercial activity recorded yet.</li>{% endfor %}
+      </ul>
+    </section>
+  </div>
+
+  <div class="vc-grid vc-grid-panels">
+    <section class="vc-card" aria-labelledby="vc-subscriptions-title">
+      <header class="vc-card-head">
+        <div><h2 id="vc-subscriptions-title">Subscriptions</h2><p>Current recurring commitments</p></div>
+        <a class="vc-text-link" href="{% url 'admin:scanner_subscription_changelist' %}">View all</a>
+      </header>
+      <div class="vc-table-wrap">
+        <table class="vc-table">
+          <thead><tr><th>Account</th><th>Plan</th><th>Status</th><th class="vc-num">MRR</th><th>Renews</th></tr></thead>
+          <tbody>
+            {% for sub in business.recent_subscriptions %}
+              <tr>
+                <td><a href="{% url 'admin:scanner_subscription_change' sub.id %}">{{ sub.organization }}</a></td>
+                <td>{{ sub.plan.name }}</td>
+                <td><span class="vc-state vc-state-{{ sub.status }}">{{ sub.get_status_display }}</span></td>
+                <td class="vc-num">${{ sub.monthly_amount|floatformat:0|intcomma }}</td>
+                <td class="vc-muted">{{ sub.current_period_end|date:"d M"|default:"—" }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="vc-empty">No subscriptions recorded.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="vc-card" aria-labelledby="vc-invoices-title">
+      <header class="vc-card-head">
+        <div><h2 id="vc-invoices-title">Billing records</h2><p>Payments, open invoices and refunds</p></div>
+        <a class="vc-text-link" href="{% url 'admin:scanner_billingrecord_changelist' %}">View all</a>
+      </header>
+      <div class="vc-table-wrap">
+        <table class="vc-table">
+          <thead><tr><th>Issued</th><th>Description</th><th>Status</th><th class="vc-num">Amount</th><th>Paid</th></tr></thead>
+          <tbody>
+            {% for invoice in business.recent_invoices %}
+              <tr>
+                <td class="vc-muted">{{ invoice.issued_on|date:"d M" }}</td>
+                <td>{{ invoice.description|default:"Billing record"|truncatechars:34 }}</td>
+                <td><span class="vc-state vc-state-{{ invoice.status }}">{{ invoice.get_status_display }}</span></td>
+                <td class="vc-num">${{ invoice.amount|floatformat:0|intcomma }}</td>
+                <td class="vc-muted">{{ invoice.paid_on|date:"d M"|default:"—" }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="5" class="vc-empty">No billing records yet. Add one after a payment clears.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

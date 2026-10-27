@@ -1,0 +1,56 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrahead %}
+  {{ block.super }}
+  <script src="{% static 'admin/vulncult-chat.js' %}" defer></script>
+{% endblock %}
+
+{% block content_title %}{% endblock %}
+{% block content_subtitle %}{% endblock %}
+
+{% block content %}
+<div class="vc-chat-page" data-chat-url="{% url 'admin-ops-chat-messages' %}">
+  <header class="vc-page-head">
+    <div>
+      <p class="vc-eyebrow">Operations</p>
+      <h1>Operator chat</h1>
+      <p class="vc-sub">A shared, persistent log for review decisions and handoffs. Messages are visible to staff accounts.</p>
+    </div>
+    <div class="vc-head-actions">
+      <a class="vc-button vc-button-quiet" href="{% url 'admin:index' %}">Back to dashboard</a>
+    </div>
+  </header>
+
+  {% if error %}<p class="vc-error" role="alert">{{ error }}</p>{% endif %}
+
+  <div class="vc-chat-shell">
+    <div class="vc-chat-stream" id="vc-chat-stream" aria-live="polite">
+      {% for message in chat_messages %}
+        <article class="vc-chat-message" data-message-id="{{ message.id }}">
+          <div class="vc-chat-meta">
+            <strong>{{ message.author_name|default:"operator" }}</strong>
+            <time datetime="{{ message.created_at|date:'c' }}">{{ message.created_at|date:"d M Y, H:i" }}</time>
+          </div>
+          <p>{{ message.body|linebreaksbr }}</p>
+        </article>
+      {% empty %}
+        <p class="vc-empty">No messages yet. Start the operator log below.</p>
+      {% endfor %}
+    </div>
+
+    <form id="vc-chat-form" class="vc-chat-form" method="post" action="{% url 'admin-ops-chat' %}">
+      {% csrf_token %}
+      <label class="vc-sr-only" for="vc-chat-input">Message</label>
+      <textarea id="vc-chat-input" name="body" maxlength="{{ max_length }}" rows="3" placeholder="Write a review note, handoff, or question..." required></textarea>
+      <div class="vc-chat-actions">
+        <span id="vc-chat-status" class="vc-chat-status" role="status"></span>
+        <span class="vc-chat-hint">Visible to staff only</span>
+        <button type="submit" class="vc-button vc-button-primary">Send message</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+{% endblock %}

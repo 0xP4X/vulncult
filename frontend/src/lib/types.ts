@@ -1,0 +1,644 @@
+export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
+export type CheckStatus = 'pass' | 'warn' | 'fail' | 'confirmed' | 'unknown' | 'info';
+export type ScanProfile = 'free' | 'full' | 'web' | 'infrastructure' | 'php';
+
+export interface Check {
+  id: string;
+  title: string;
+  status: CheckStatus;
+  severity: Severity;
+  summary: string;
+  evidence?: Record<string, unknown>;
+  recommendation?: string;
+  duration_ms: number;
+  module: string;
+  module_name: string;
+  locked?: boolean;
+}
+
+export interface ReportAccess {
+  full_report: boolean;
+  subscriber: boolean;
+  plan: string;
+  plan_name: string;
+  upgrade_url: string;
+  preview: boolean;
+  locked_findings: number;
+  locked_checks: number;
+  locked_evidence: boolean;
+  locked_exports: boolean;
+  free_scan: {
+    daily_scan_limit: number;
+    preview_findings: number;
+    preview_checks: number;
+    modules: string[];
+  } | null;
+}
+
+export interface ScanTarget {
+  url: string;
+  resolved_ips: string[];
+  loopback: boolean;
+  php_version?: string | null;
+  sapi?: string | null;
+}
+
+export interface ScanSummary {
+  risk: Severity;
+  headline: string;
+  counts: {
+    total: number;
+    findings: number;
+    affected: number;
+    indicators: number;
+    passed: number;
+    informational: number;
+  };
+  severity_counts: Record<Severity, number>;
+  status_counts: Record<string, number>;
+  cves?: Record<string, { status: string; detail: string }>;
+  findings: Check[];
+  modules: string[];
+  target: ScanTarget;
+}
+
+export interface Run {
+  id: string;
+  created_at: string;
+  finished_at: string;
+  target: string;
+  path: string;
+  probe_path: string;
+  profile?: ScanProfile;
+  modules?: string[];
+  authorized: boolean;
+  summary: ScanSummary;
+  checks: Check[];
+  meta: Record<string, unknown>;
+  authorization?: AuthorizationRecord;
+  orchestration?: Orchestration;
+  access?: ReportAccess;
+}
+
+export interface RunListItem {
+  id: string;
+  created_at: string;
+  target: string;
+  profile?: ScanProfile;
+  modules?: string[];
+  risk?: Severity;
+  headline?: string;
+  findings?: number;
+}
+
+export interface ModuleInfo {
+  id: string;
+  name: string;
+  category: string;
+  severity: Severity;
+  checks: number;
+  description: string;
+  cves?: string[];
+  fixed_versions?: string[];
+}
+
+export interface ModulesResponse {
+  profiles: Record<string, string[]>;
+  modules: ModuleInfo[];
+}
+
+export interface Health {
+  ok: boolean;
+  service: string;
+  version: string;
+  time: string;
+  profiles: string[];
+  modules: string[];
+}
+
+export interface DocSummary {
+  slug: string;
+  title: string;
+  summary: string;
+}
+
+export interface DocDetail {
+  slug: string;
+  title: string;
+  html: string;
+}
+
+export interface VerifyPayload {
+  target: string;
+  profile: ScanProfile;
+  path?: string;
+  probe_path?: string;
+  authorized: boolean;
+  modules?: string[];
+  authorization_reference?: string;
+  authorization_contact?: string;
+}
+
+
+export type AdvisorySeverity = Severity | 'unknown';
+export type AdvisoryStatus =
+  | 'imported'
+  | 'reviewed'
+  | 'check_ready'
+  | 'lab_verified'
+  | 'retired';
+export type AdvisorySafetyClass = 'passive' | 'active_safe' | 'lab_only';
+
+export interface AdvisorySummary {
+  cve_id: string;
+  title: string;
+  severity: AdvisorySeverity;
+  cvss_score: number | null;
+  published: string | null;
+  known_exploited: boolean;
+  known_ransomware: boolean;
+  exploit_added: string | null;
+  status: AdvisoryStatus;
+  safety_class: AdvisorySafetyClass;
+  check_id: string;
+  products: string[];
+}
+
+export interface AdvisoryDetail extends AdvisorySummary {
+  description: string;
+  modified: string | null;
+  cvss_vector: string;
+  cwe_ids: string[];
+  references: Array<{ url: string; source?: string }>;
+  affected: Array<Record<string, unknown>>;
+  fixed_versions: string[];
+  source: string;
+  source_url: string;
+  required_action: string;
+  kev_due_date: string | null;
+  notes: string;
+}
+
+export interface AdvisoryStats {
+  total: number;
+  known_exploited: number;
+  with_checks: number;
+  check_ready: number;
+  lab_verified: number;
+  severity_counts: Partial<Record<AdvisorySeverity, number>>;
+}
+
+export interface AdvisoryList {
+  count: number;
+  limit: number;
+  offset: number;
+  stats: AdvisoryStats;
+  results: AdvisorySummary[];
+}
+
+export interface AdvisoryQuery {
+  q?: string;
+  severity?: string;
+  status?: string;
+  known_exploited?: boolean;
+  has_check?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+
+export interface Plan {
+  slug: string;
+  name: string;
+  description: string;
+  price: string;
+  cadence: string;
+  features: string[];
+  badge: string;
+  cta_label: string;
+  checkout_ready: boolean;
+  api_access?: boolean;
+  full_report?: boolean;
+  featured: boolean;
+}
+
+export interface LeadPayload {
+  name: string;
+  email: string;
+  company?: string;
+  role?: string;
+  plan?: string;
+  source?: string;
+  message?: string;
+  consent: boolean;
+  website?: string;
+}
+
+export interface LeadResponse {
+  ok: boolean;
+  message: string;
+}
+
+
+export interface LegalSummary {
+  slug: string;
+  title: string;
+  summary: string;
+  category: string;
+  version: string;
+}
+
+export interface LegalDetail extends LegalSummary {
+  html: string;
+}
+
+export interface ConsentResponse {
+  ok: boolean;
+  analytics: boolean;
+}
+
+export interface CheckoutResponse {
+  url: string;
+  reference?: string;
+}
+
+export interface OrchestrationAction {
+  check_id: string;
+  title: string;
+  module: string;
+  module_name: string;
+  severity: Severity;
+  status: CheckStatus;
+  confidence: 'high' | 'medium' | 'low';
+  priority_score: number;
+  priority: 'P1' | 'P2' | 'P3';
+  summary: string;
+  remediation: string;
+  evidence_digest: string;
+}
+
+export interface OrchestrationStage {
+  id: string;
+  label: string;
+  state: 'complete' | 'attention' | 'pending';
+  detail: string;
+}
+
+export interface Orchestration {
+  version: string;
+  mode: 'deterministic_grounded';
+  generated_at: string;
+  summary: {
+    decision: string;
+    risk: string;
+    checks: number;
+    failed: number;
+    passed: number;
+    ranked_actions: number;
+  };
+  coverage: {
+    requested_modules: string[];
+    catalog_modules: string[];
+    completed_modules: string[];
+    incomplete_modules: string[];
+    required_checks?: number;
+    completed_checks?: number;
+    missing_checks: Array<{
+      check_id: string;
+      module: string;
+      reason: string;
+    }>;
+    percent: number;
+    missing_modules: Array<{
+      id: string;
+      name: string;
+      category: string;
+      severity: string;
+      reason: string;
+    }>;
+  };
+  stages: OrchestrationStage[];
+  next_actions: OrchestrationAction[];
+  skipped_checks: Array<{
+    check_id: string;
+    title: string;
+    module: string;
+    reason: string;
+  }>;
+  limitations: string[];
+  evidence: {
+    algorithm: string;
+    manifest_digest: string;
+    checks: Array<{ check_id: string; digest: string }>;
+  };
+  model_layer: {
+    enabled: boolean;
+    role: string;
+    note: string;
+  };
+}
+
+export interface AssessmentBrief {
+  schema_version: string;
+  mode: 'deterministic_grounded';
+  run: {
+    id: string;
+    target: string;
+    profile: string;
+    created_at: string;
+    authorized: boolean;
+  };
+  headline: string;
+  executive_summary: string;
+  risk: string;
+  counts: {
+    checks: number;
+    findings: number;
+    actionable: number;
+    ranked_actions: number;
+    passed: number;
+    skipped: number;
+    modules: number;
+  };
+  coverage: {
+    percent: number;
+    requested_modules: string[];
+    completed_modules: string[];
+    missing_modules: Array<{ id: string; name: string }>;
+    skipped_checks: Array<{
+      check_id: string;
+      title: string;
+      module: string;
+      reason: string;
+    }>;
+  };
+  review: {
+    decision: string;
+    stages: OrchestrationStage[];
+  };
+  priority_actions: Array<{
+    check_id: string;
+    title: string;
+    module: string;
+    module_name: string;
+    severity: Severity;
+    status: CheckStatus;
+    priority: 'P1' | 'P2' | 'P3';
+    priority_score: number;
+    confidence: 'high' | 'medium' | 'low';
+    evidence_digest: string;
+    why: string;
+    remediation: string;
+    verification: string;
+    intents: string[];
+  }>;
+  intents: string[];
+  verification_plan: Array<{
+    check_id: string;
+    title: string;
+    verify: string;
+  }>;
+  guardrails: string[];
+  evidence: {
+    algorithm: string;
+    manifest_digest: string;
+  };
+  limitations: string[];
+}
+
+export interface AuthorizationRecord {
+  attested: boolean;
+  reference: string;
+  contact: string;
+  attested_at: string;
+  policy_version: string;
+}
+
+
+export interface AccountUser {
+  email: string;
+  name: string;
+  is_staff: boolean;
+  email_verified: boolean;
+  joined_at: string;
+}
+
+export interface AuthSession {
+  authenticated: boolean;
+  user: AccountUser | null;
+  entitlements?: AccountEntitlements | null;
+}
+
+export interface ApiKeyRecord {
+  id: string;
+  name: string;
+  prefix: string;
+  masked: string;
+  scopes: string[];
+  monthly_limit: number;
+  used_this_month: number;
+  remaining_this_month: number;
+  active: boolean;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+  expires_at: string | null;
+}
+
+export interface AccountLimits {
+  max_keys: number;
+  monthly_requests: number;
+}
+
+export interface AccountEntitlements {
+  authenticated: boolean;
+  staff: boolean;
+  subscriber: boolean;
+  plan: string;
+  plan_name: string;
+  status: string;
+  current_period_end: string | null;
+  full_report: boolean;
+  report_export: boolean;
+  api_access: boolean;
+  api_monthly_limit: number;
+}
+
+export interface SubscriptionRecord {
+  plan: string;
+  plan_name: string;
+  status: string;
+  provider: string;
+  monthly_amount: string;
+  currency: string;
+  started_on: string | null;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  cancel_requested_at: string | null;
+  cancellation_reason: string;
+  canceled_on: string | null;
+  is_current: boolean;
+  has_access: boolean;
+  grace_ends_on: string | null;
+  can_cancel: boolean;
+  can_resume: boolean;
+  can_manage_payment: boolean;
+}
+
+export interface BillingRecord {
+  id: number;
+  description: string;
+  amount: string;
+  currency: string;
+  status: string;
+  issued_on: string | null;
+  paid_on: string | null;
+  reference: string;
+}
+
+export interface CheckoutAvailability {
+  plan: string;
+  plan_name: string;
+  price: string;
+  currency: string;
+  available: boolean;
+  reason: string;
+}
+
+export interface AccountResponse {
+  user: AccountUser;
+  profile: {
+    company: string;
+    terms_version: string;
+    marketing_opt_in: boolean;
+    email_verified: boolean;
+  };
+  subscription: SubscriptionRecord | null;
+  entitlements: AccountEntitlements;
+  keys: ApiKeyRecord[];
+  reports: RunListItem[];
+  reports_total: number;
+  billing: BillingRecord[];
+  checkout: CheckoutAvailability;
+  limits: AccountLimits;
+  active_key_count: number;
+}
+
+export type AssessmentJobStatus = 'queued' | 'running' | 'succeeded' | 'failed';
+
+export interface AssessmentJob {
+  id: string;
+  status: AssessmentJobStatus;
+  progress: number;
+  stage: string;
+  target: string;
+  profile: ScanProfile;
+  modules: string[];
+  error: string;
+  run_id: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface CreateApiKeyResponse {
+  key: ApiKeyRecord;
+  secret: string;
+}
+
+
+export interface AnalyticsSummary {
+  reports_total: number;
+  targets_total: number;
+  findings_active: number;
+  checks_total: number;
+  coverage_percent: number | null;
+  scans_in_period: number;
+  findings_in_period: number;
+  latest_scan_at: string | null;
+  api_requests: number;
+  active_keys: number;
+  history_truncated: boolean;
+}
+
+export interface Posture {
+  score: number | null;
+  grade: string;
+  label: string;
+}
+
+export interface TrendPoint {
+  date: string;
+  scans: number;
+  findings: number;
+}
+
+export interface AccountFinding {
+  check_id: string;
+  title: string;
+  module: string;
+  module_name: string;
+  severity: Severity;
+  status: string;
+  summary: string;
+  recommendation: string;
+  asset_count: number;
+  assets: string[];
+  last_seen: string;
+  run_id: string;
+}
+
+export interface AccountTarget {
+  host: string;
+  target: string;
+  last_scan: string;
+  risk: Severity;
+  headline: string;
+  findings: number;
+  severity_counts: Record<Severity, number>;
+  scans: number;
+  profile: string;
+  modules: string[];
+  module_count: number;
+  coverage: number | null;
+  run_id: string;
+}
+
+export interface ModuleInsight {
+  module: string;
+  module_name: string;
+  checks: number;
+  passed: number;
+  findings: number;
+  assets: number;
+  pass_rate: number;
+  severity: Severity;
+}
+
+export interface ActivityItem {
+  id: string;
+  type: 'scan' | 'billing' | 'api_key';
+  title: string;
+  detail: string;
+  at: string;
+  href: string;
+}
+
+export interface AccountAnalytics {
+  generated_at: string;
+  period_days: number;
+  preview: boolean;
+  summary: AnalyticsSummary;
+  posture: Posture;
+  severity_counts: Record<Severity, number>;
+  risk_distribution: Array<{ severity: Severity; count: number }>;
+  trend: TrendPoint[];
+  comparison: {
+    scans_previous: number;
+    findings_previous: number;
+  };
+  findings: AccountFinding[];
+  targets: AccountTarget[];
+  modules: ModuleInsight[];
+  activity: ActivityItem[];
+}

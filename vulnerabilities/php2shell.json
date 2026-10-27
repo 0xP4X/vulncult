@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "id": "php2shell",
+  "name": "PHP2Shell",
+  "module": "php2shell",
+  "cves": [
+    {
+      "id": "CVE-2026-109618",
+      "cvss": 9.2,
+      "summary": "OOM handling leaves Zend engine state invalid and can lead to remote code execution.",
+      "sapis": ["apache mod_php", "php-fpm", "php-cgi", "litespeed", "cli-server"]
+    },
+    {
+      "id": "CVE-2026-109619",
+      "cvss": 9.2,
+      "summary": "Stale global state across FPM worker requests can lead to use-after-free and remote code execution.",
+      "sapis": ["php-fpm", "php-cgi", "litespeed"]
+    }
+  ],
+  "affected": {
+    "min_version": "5.4.0",
+    "max_version": "8.5.11",
+    "fixed_releases": ["8.2.35", "8.3.36", "8.4.27", "8.5.12"]
+  },
+  "deployment_risks": {
+    "mod_php": {
+      "severity": "critical",
+      "summary": "Affected PHP is running under Apache mod_php. The published OOM chain is pre-auth and requires no application vulnerability.",
+      "recommendation": "Upgrade PHP and restart Apache workers immediately. Until patched, restrict untrusted multipart requests at the edge."
+    },
+    "fpm": {
+      "severity": "critical",
+      "summary": "Affected PHP is running under FPM or a CGI-compatible SAPI. The published stale-state chain can cross worker requests and may be reachable without application code.",
+      "recommendation": "Upgrade PHP and restart all FPM pools. As an interim control, limit multipart request size and disable session.upload_progress where possible."
+    },
+    "unknown": {
+      "severity": "high",
+      "summary": "Affected PHP was detected, but the SAPI could not be confirmed. Treat the deployment as exposed until the runtime is verified.",
+      "recommendation": "Confirm the SAPI from server inventory, then upgrade PHP and restart every worker."
+    }
+  },
+  "recommendations": {
+    "upgrade": "Upgrade to a fixed PHP release for the deployed branch and restart every PHP worker.",
+    "fixed": "Keep PHP updated and confirm that all workers are running the patched binary.",
+    "interim": "Disable session.upload_progress where it is not required, keep session.use_only_cookies and session.use_strict_mode enabled, and restrict multipart request bodies at the edge.",
+    "residual": "The core CVE fixes do not sanitize session upload-progress filenames or remove application LFI sinks. Remove file-inclusion sinks and do not treat patching as sufficient for the session-filename chain."
+  },
+  "references": [
+    "https://www.cve.org/cverecord?id=CVE-2026-109618",
+    "https://www.cve.org/cverecord?id=CVE-2026-109619",
+    "https://github.com/php/php-src/security/advisories/GHSA-w8hw-w9fx-j79w",
+    "https://github.com/php/php-src/security/advisories/GHSA-6wmf-4rv5-p3rp"
+  ]
+}

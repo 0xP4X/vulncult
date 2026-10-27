@@ -1,0 +1,11 @@
+frontend/node_modules/
+runs/*.sqlite3
+runs/*.sqlite3-*
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Local environment configuration
+.env
+.env.local

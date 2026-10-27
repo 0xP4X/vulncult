@@ -1,0 +1,464 @@
+from __future__ import annotations
+
+"""OpenAPI 3.1 contract for the VulnCult public API (v1).
+
+The schema is authored in code rather than imported from Django URL patterns so
+that error shapes, scopes and quota semantics stay explicit. Rendered at
+/api/openapi.json and consumed by the docs page.
+"""
+
+from typing import Any
+
+OPENAPI_VERSION = "3.1.0"
+API_TITLE = "VulnCult API"
+API_VERSION = "1.0.0"
+API_DESCRIPTION = (
+    "Run bounded, authorization-attested assessments and retrieve evidence-grounded "
+    "reports. Every assessment requires an authorized target and a traceable "
+    "authorization reference; raw response evidence is never returned."
+)
+
+
+def _error_response(description: str, status: str) -> dict[str, Any]:
+    return {
+        "description": description,
+        "content": {
+            "application/json": {
+                "schema": {"$ref": "#/components/schemas/Error"},
+                "examples": {"status": {"value": {"status": status}}},
+            }
+        },
+    }
+
+
+def _auth_responses() -> dict[str, Any]:
+    return {
+        "401": _error_response("Missing or invalid API key.", "401"),
+        "403": _error_response(
+            "Key lacks the required scope, or no active subscription.", "403"
+        ),
+        "429": _error_response("Monthly quota or burst rate limit exceeded.", "429"),
+    }
+
+
+def build_openapi_schema(servers: list[str]) -> dict[str, Any]:
+    return {
+        "openapi": OPENAPI_VERSION,
+        "info": {
+            "title": API_TITLE,
+            "version": API_VERSION,
+            "description": API_DESCRIPTION,
+        },
+        "servers": [{"url": server} for server in servers],
+        "tags": [
+            {"name": "Assessments", "description": "Start and monitor bounded scans."},
+            {"name": "Reports", "description": "Retrieve and compare saved reports."},
+            {"name": "Account", "description": "API key usage and limits."},
+        ],
+        "paths": {
+            "/api/v1/verify": {
+                "post": {
+                    "operationId": "startAssessment",
+                    "summary": "Run an assessment against an authorized target.",
+                    "tags": ["Assessments"],
+                    "security": [{"bearerAuth": []}],
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/VerifyRequest"}
+                            }
+                        },
+                    },
+                    "responses": {
+                        "200": {
+                            "description": "Assessment completed synchronously; report returned.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/Report"}
+                                }
+                            },
+                        },
+                        "202": {
+                            "description": "Assessment queued for background execution.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/AssessmentJob"}
+                                }
+                            },
+                        },
+                        "400": _error_response(
+                            "Target rejected (scope, scheme or length), missing authorization, "
+                            "or unknown profile/module.",
+                            "400",
+                        ),
+                        **_auth_responses(),
+                        "409": _error_response(
+                            "Too many concurrent assessments for this account.", "409"
+                        ),
+                        "503": _error_response("Scanner capacity exhausted.", "503"),
+                    },
+                }
+            },
+            "/api/v1/runs": {
+                "get": {
+                    "operationId": "listRuns",
+                    "summary": "List runs owned by the API key's account, newest first.",
+                    "tags": ["Reports"],
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [
+                        {
+                            "name": "limit",
+                            "in": "query",
+                            "schema": {"type": "integer", "minimum": 1, "maximum": 100},
+                            "description": "Page size (default 20).",
+                        },
+                        {
+                            "name": "before",
+                            "in": "query",
+                            "schema": {"type": "string", "format": "date-time"},
+                            "description": "Return runs created strictly before this timestamp.",
+                        },
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "Run list with pagination cursor.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "properties": {
+                                            "runs": {
+                                                "type": "array",
+                                                "items": {"$ref": "#/components/schemas/RunSummary"},
+                                            },
+                                            "limit": {"type": "integer"},
+                                            "next_before": {
+                                                "type": ["string", "null"],
+                                                "format": "date-time",
+                                            },
+                                        },
+                                        "required": ["runs", "limit", "next_before"],
+                                    }
+                                }
+                            },
+                        },
+                        **_auth_responses(),
+                    },
+                }
+            },
+            "/api/v1/runs/{run_id}": {
+                "get": {
+                    "operationId": "getRun",
+                    "summary": "Retrieve the full report for a run.",
+                    "tags": ["Reports"],
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [
+                        {
+                            "name": "run_id",
+                            "in": "path",
+                            "required": True,
+                            "schema": {"type": "string", "maxLength": 64},
+                        }
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "Full report.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/Report"}
+                                }
+                            },
+                        },
+                        "402": _error_response(
+                            "Active full-report subscription required.", "402"
+                        ),
+                        "404": _error_response("Run not found for this account.", "404"),
+                        **_auth_responses(),
+                    },
+                }
+            },
+            "/api/v1/runs/{run_id}/brief": {
+                "get": {
+                    "operationId": "getRunBrief",
+                    "summary": "Retrieve the evidence-grounded assessment brief.",
+                    "tags": ["Reports"],
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [
+                        {
+                            "name": "run_id",
+                            "in": "path",
+                            "required": True,
+                            "schema": {"type": "string", "maxLength": 64},
+                        }
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "Assessment brief.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/AssessmentBrief"}
+                                }
+                            },
+                        },
+                        "402": _error_response(
+                            "Active full-report subscription required.", "402"
+                        ),
+                        "404": _error_response("Run not found for this account.", "404"),
+                        **_auth_responses(),
+                    },
+                }
+            },
+            "/api/v1/runs/{run_id}/compare/{base_id}": {
+                "get": {
+                    "operationId": "compareRuns",
+                    "summary": "Compare a run against a baseline run.",
+                    "tags": ["Reports"],
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [
+                        {
+                            "name": "run_id",
+                            "in": "path",
+                            "required": True,
+                            "schema": {"type": "string", "maxLength": 64},
+                        },
+                        {
+                            "name": "base_id",
+                            "in": "path",
+                            "required": True,
+                            "schema": {"type": "string", "maxLength": 64},
+                        },
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "Change review between the two reports.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/ChangeReview"}
+                                }
+                            },
+                        },
+                        "402": _error_response(
+                            "Active full-report subscription required.", "402"
+                        ),
+                        "404": _error_response("Run not found for this account.", "404"),
+                        **_auth_responses(),
+                    },
+                }
+            },
+            "/api/v1/usage": {
+                "get": {
+                    "operationId": "getUsage",
+                    "summary": "Current API key and monthly quota status.",
+                    "tags": ["Account"],
+                    "security": [{"bearerAuth": []}],
+                    "responses": {
+                        "200": {
+                            "description": "Key metadata and quota counters.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/Usage"}
+                                }
+                            },
+                        },
+                        **_auth_responses(),
+                    },
+                }
+            },
+        },
+        "components": {
+            "securitySchemes": {
+                "bearerAuth": {
+                    "type": "http",
+                    "scheme": "bearer",
+                    "description": (
+                        "Send the API key as `Authorization: Bearer <key>` or `X-API-Key: <key>`. "
+                        "Keys are prefixed `vc_live_` and shown once at creation."
+                    ),
+                }
+            },
+            "schemas": {
+                "Error": {
+                    "type": "object",
+                    "properties": {
+                        "error": {"type": "string"},
+                        "code": {
+                            "type": "string",
+                            "description": (
+                                "Stable machine-readable code such as missing_api_key, "
+                                "insufficient_scope, quota_exceeded or assessment_limit."
+                            ),
+                        },
+                    },
+                    "required": ["error"],
+                },
+                "VerifyRequest": {
+                    "type": "object",
+                    "properties": {
+                        "target": {
+                            "type": "string",
+                            "description": "Absolute http(s) URL of the authorized target.",
+                        },
+                        "profile": {
+                            "type": "string",
+                            "enum": ["full", "web", "infrastructure", "php", "free"],
+                            "description": "Module selection preset.",
+                        },
+                        "modules": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "Explicit module list; overrides profile.",
+                        },
+                        "path": {
+                            "type": "string",
+                            "default": "/",
+                            "description": "Request path to probe.",
+                        },
+                        "authorized": {
+                            "type": "boolean",
+                            "const": True,
+                            "description": "Must be true; requests are otherwise rejected.",
+                        },
+                        "authorization_reference": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "description": (
+                                "Change/ticket ID linking the assessment to written permission. "
+                                "Auto-generated when omitted."
+                            ),
+                        },
+                        "authorization_contact": {
+                            "type": "string",
+                            "maxLength": 200,
+                            "description": "Optional contact recorded alongside the attestation.",
+                        },
+                    },
+                    "required": ["target", "authorized"],
+                },
+                "Check": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string"},
+                        "title": {"type": "string"},
+                        "module": {"type": "string"},
+                        "module_name": {"type": "string"},
+                        "status": {
+                            "type": "string",
+                            "enum": ["pass", "fail", "warn", "unknown", "info", "confirmed"],
+                        },
+                        "severity": {
+                            "type": "string",
+                            "enum": ["critical", "high", "medium", "low", "info"],
+                        },
+                        "summary": {"type": "string"},
+                        "recommendation": {"type": "string"},
+                        "evidence": {"type": "object"},
+                        "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
+                        "duration_ms": {"type": ["integer", "null"]},
+                    },
+                    "required": ["id", "title", "status", "severity"],
+                },
+                "Report": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string"},
+                        "target": {"type": "string"},
+                        "profile": {"type": "string"},
+                        "risk": {
+                            "type": "string",
+                            "enum": ["critical", "high", "medium", "low", "info"],
+                        },
+                        "headline": {"type": "string"},
+                        "checks": {"type": "array", "items": {"$ref": "#/components/schemas/Check"}},
+                        "summary": {"type": "object"},
+                        "authorization": {"type": "object"},
+                        "orchestration": {"type": "object"},
+                        "modules": {"type": "array", "items": {"type": "string"}},
+                    },
+                    "required": ["id", "target", "risk", "checks"],
+                },
+                "RunSummary": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string"},
+                        "target": {"type": "string"},
+                        "profile": {"type": "string"},
+                        "risk": {"type": "string"},
+                        "findings": {"type": "integer"},
+                        "created_at": {"type": "string", "format": "date-time"},
+                        "modules": {"type": "array", "items": {"type": "string"}},
+                    },
+                    "required": ["id", "target", "created_at"],
+                },
+                "AssessmentJob": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string", "format": "uuid"},
+                        "status": {
+                            "type": "string",
+                            "enum": ["queued", "running", "succeeded", "failed"],
+                        },
+                        "stage": {"type": "string"},
+                        "progress": {"type": "integer", "minimum": 0, "maximum": 100},
+                        "run_id": {"type": ["string", "null"]},
+                        "error": {"type": "string"},
+                    },
+                    "required": ["id", "status", "progress"],
+                },
+                "AssessmentBrief": {
+                    "type": "object",
+                    "properties": {
+                        "executive_summary": {"type": "string"},
+                        "priority_actions": {"type": "array", "items": {"type": "object"}},
+                        "verification_plan": {"type": "array", "items": {"type": "object"}},
+                        "coverage": {"type": "object"},
+                        "guardrails": {"type": "array", "items": {"type": "string"}},
+                        "evidence": {"type": "object"},
+                    },
+                    "required": ["executive_summary", "priority_actions"],
+                },
+                "ChangeReview": {
+                    "type": "object",
+                    "properties": {
+                        "baseline": {"type": "object"},
+                        "current": {"type": "object"},
+                        "added": {"type": "array", "items": {"type": "object"}},
+                        "resolved": {"type": "array", "items": {"type": "object"}},
+                        "changed": {"type": "array", "items": {"type": "object"}},
+                    },
+                    "required": ["baseline", "current"],
+                },
+                "Usage": {
+                    "type": "object",
+                    "properties": {
+                        "key": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": "string"},
+                                "name": {"type": "string"},
+                                "prefix": {"type": "string"},
+                                "masked": {"type": "string"},
+                                "scopes": {"type": "array", "items": {"type": "string"}},
+                                "created_at": {"type": "string", "format": "date-time"},
+                                "last_used_at": {
+                                    "type": ["string", "null"],
+                                    "format": "date-time",
+                                },
+                                "expires_at": {"type": ["string", "null"], "format": "date-time"},
+                                "active": {"type": "boolean"},
+                            },
+                        },
+                        "limits": {
+                            "type": "object",
+                            "properties": {
+                                "monthly_requests": {"type": "integer"},
+                                "used_this_month": {"type": "integer"},
+                                "remaining_this_month": {"type": "integer"},
+                            },
+                        },
+                    },
+                    "required": ["key", "limits"],
+                },
+            },
+        },
+    }

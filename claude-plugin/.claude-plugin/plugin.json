@@ -1,0 +1,40 @@
+{
+  "name": "vulncult",
+  "displayName": "VulnCult",
+  "version": "0.1.0",
+  "description": "Evidence-grounded web security assessments, reports and change reviews from VulnCult.",
+  "author": {
+    "name": "VulnCult",
+    "email": "security@vulncult.com",
+    "url": "https://vulncult.com"
+  },
+  "homepage": "https://vulncult.com",
+  "keywords": ["security", "vulnerability", "assessment", "mcp"],
+  "userConfig": {
+    "api_url": {
+      "type": "string",
+      "title": "VulnCult API URL",
+      "description": "Base URL of the VulnCult API, for example http://127.0.0.1:8099 or https://vulncult.com.",
+      "default": "http://127.0.0.1:8099",
+      "required": true
+    },
+    "api_key": {
+      "type": "string",
+      "title": "VulnCult API key",
+      "description": "A dedicated API key with assess and reports scopes. Stored as a sensitive plugin option.",
+      "sensitive": true,
+      "required": true
+    }
+  },
+  "mcpServers": {
+    "api": {
+      "command": "python3",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/vulncult_mcp.py"],
+      "env": {
+        "VULNCULT_API_URL": "${user_config.api_url}",
+        "VULNCULT_API_KEY": "${user_config.api_key}"
+      },
+      "timeout": 120000
+    }
+  }
+}

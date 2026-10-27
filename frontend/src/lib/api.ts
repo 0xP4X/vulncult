@@ -1,0 +1,240 @@
+import type {
+  AccountAnalytics,
+  AccountResponse,
+  AdvisoryDetail,
+  AssessmentBrief,
+  AdvisoryList,
+  AdvisoryQuery,
+  AssessmentJob,
+  AuthSession,
+  CreateApiKeyResponse,
+  DocDetail,
+  DocSummary,
+  Health,
+  LeadPayload,
+  LeadResponse,
+  LegalDetail,
+  LegalSummary,
+  ModulesResponse,
+  Plan,
+  Run,
+  VerifyPayload,
+  ConsentResponse,
+  CheckoutResponse,
+} from './types';
+import { analyticsAllowed } from './consent';
+
+const API_BASE = import.meta.env.VITE_API_BASE ?? '';
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+
+  constructor(message: string, status: number, code = '') {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function csrfToken(): string {
+  const match = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : '';
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = (init?.method ?? 'GET').toUpperCase();
+  const headers = new Headers(init?.headers);
+  headers.set('Accept', 'application/json');
+  if (init?.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const token = csrfToken();
+    if (token) headers.set('X-CSRFToken', token);
+  }
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    method,
+    headers,
+    credentials: 'same-origin',
+  });
+
+  let payload: unknown = null;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    const object = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
+    const message = object && 'error' in object
+      ? String(object.error)
+      : `Request failed with HTTP ${response.status}`;
+    const code = object && 'code' in object ? String(object.code) : '';
+    throw new ApiError(message, response.status, code);
+  }
+
+  return payload as T;
+}
+
+export const api = {
+  authSession: () => request<AuthSession>('/api/auth/session'),
+  register: (payload: {
+    name: string;
+    email: string;
+    company?: string;
+    password: string;
+    consent: boolean;
+    marketing_opt_in?: boolean;
+  }) =>
+    request<AuthSession>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  login: (email: string, password: string) =>
+    request<AuthSession>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  logout: () =>
+    request<{ ok: boolean }>('/api/auth/logout', {
+      method: 'POST',
+      body: '{}',
+    }),
+  requestPasswordReset: (email: string) =>
+    request<{ ok: boolean }>('/api/auth/password-reset', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  confirmPasswordReset: (uid: string, token: string, password: string) =>
+    request<{ ok: boolean }>('/api/auth/password-reset/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ uid, token, password }),
+    }),
+  resendEmailVerification: () =>
+    request<{ ok: boolean; email_verified: boolean }>('/api/auth/email-verification', {
+      method: 'POST',
+      body: '{}',
+    }),
+  verifyEmail: (token: string) =>
+    request<{ ok: boolean; email_verified: boolean }>('/api/auth/email-verification/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
+  account: () => request<AccountResponse>('/api/account'),
+  accountAnalytics: (days = 30) =>
+    request<AccountAnalytics>(`/api/account/analytics?days=${encodeURIComponent(String(days))}`),
+  createAssessment: (payload: VerifyPayload) =>
+    request<AssessmentJob>('/api/account/assessments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  assessmentJob: (id: string) =>
+    request<AssessmentJob>(`/api/account/assessments/${encodeURIComponent(id)}`),
+  updateProfile: (payload: { name: string; company: string; marketing_opt_in?: boolean }) =>
+    request<AccountResponse>('/api/account/profile', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<{ ok: boolean }>('/api/account/password', {
+      method: 'POST',
+      body: JSON.stringify({
+        current_password: currentPassword,
+        new_password: newPassword,
+      }),
+    }),
+  deleteAccount: (password: string, confirm: string) =>
+    request<{ ok: boolean }>('/api/account/delete', {
+      method: 'POST',
+      body: JSON.stringify({ password, confirm }),
+    }),
+  cancelSubscription: (reason = '') =>
+    request<{ ok: boolean }>('/api/account/subscription/cancel', {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+  resumeSubscription: () =>
+    request<{ ok: boolean }>('/api/account/subscription/resume', {
+      method: 'POST',
+      body: '{}',
+    }),
+  managePayment: () =>
+    request<{ url: string }>('/api/account/subscription/manage', {
+      method: 'POST',
+      body: '{}',
+    }),
+  createApiKey: (name: string, expiresInDays?: number) =>
+    request<CreateApiKeyResponse>('/api/account/keys', {
+      method: 'POST',
+      body: JSON.stringify({ name, expires_in_days: expiresInDays }),
+    }),
+  revokeApiKey: (id: string) =>
+    request<{ key: AccountResponse['keys'][number] }>(
+      `/api/account/keys/${encodeURIComponent(id)}/revoke`,
+      { method: 'POST', body: '{}' },
+    ),
+  health: () => request<Health>('/api/health'),
+  modules: () => request<ModulesResponse>('/api/modules'),
+  plans: () => request<{ plans: Plan[] }>('/api/plans'),
+  legal: () => request<{ version: string; documents: LegalSummary[] }>('/api/legal'),
+  legalDoc: (slug: string) =>
+    request<LegalDetail>(`/api/legal/${encodeURIComponent(slug)}`),
+  consent: (analytics: boolean) =>
+    request<ConsentResponse>('/api/consent', {
+      method: 'POST',
+      body: JSON.stringify({ analytics }),
+    }),
+  checkout: (plan: string, returnTo = '/account/billing') =>
+    request<CheckoutResponse>('/api/checkout', {
+      method: 'POST',
+      body: JSON.stringify({ plan, return_to: returnTo }),
+    }),
+  lead: (payload: LeadPayload) =>
+    request<LeadResponse>('/api/leads', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  verify: (payload: VerifyPayload) =>
+    request<Run>('/api/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  run: (id: string) => request<Run>(`/api/runs/${encodeURIComponent(id)}`),
+  assessmentBrief: (id: string) =>
+    request<AssessmentBrief>(`/api/runs/${encodeURIComponent(id)}/brief`),
+  runPdfUrl: (id: string) => `${API_BASE}/api/runs/${encodeURIComponent(id)}/pdf`,
+  docs: () => request<DocSummary[]>('/api/docs'),
+  doc: (slug: string) => request<DocDetail>(`/api/docs/${encodeURIComponent(slug)}`),
+  advisories: (query: AdvisoryQuery = {}) => {
+    const params = new URLSearchParams();
+    if (query.q) params.set('q', query.q);
+    if (query.severity) params.set('severity', query.severity);
+    if (query.status) params.set('status', query.status);
+    if (query.known_exploited !== undefined) {
+      params.set('known_exploited', String(query.known_exploited));
+    }
+    if (query.has_check !== undefined) params.set('has_check', String(query.has_check));
+    if (query.limit !== undefined) params.set('limit', String(query.limit));
+    if (query.offset !== undefined) params.set('offset', String(query.offset));
+    const suffix = params.toString();
+    return request<AdvisoryList>(`/api/advisories${suffix ? `?${suffix}` : ''}`);
+  },
+  advisory: (cveId: string) =>
+    request<AdvisoryDetail>(`/api/advisories/${encodeURIComponent(cveId)}`),
+  track: (name: string, label = '', path = window.location.pathname) => {
+    if (!analyticsAllowed()) return;
+    const body = JSON.stringify({ name, label, path });
+    void fetch(`${API_BASE}/api/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body,
+      keepalive: true,
+    }).catch(() => {
+      /* Analytics must never block the user journey. */
+    });
+  },
+};

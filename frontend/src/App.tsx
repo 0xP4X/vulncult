@@ -1,0 +1,132 @@
+import { lazy, Suspense, type ReactNode } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { Layout } from './components/layout/Layout';
+
+const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })));
+const ModulesPage = lazy(() =>
+  import('./pages/ModulesPage').then((module) => ({ default: module.ModulesPage })),
+);
+const PricingPage = lazy(() =>
+  import('./pages/PricingPage').then((module) => ({ default: module.PricingPage })),
+);
+const AccountLayout = lazy(() =>
+  import('./pages/account/AccountLayout').then((module) => ({ default: module.AccountLayout })),
+);
+const AccountOverviewPage = lazy(() =>
+  import('./pages/account/OverviewPage').then((module) => ({ default: module.AccountOverviewPage })),
+);
+const AccountReportsPage = lazy(() =>
+  import('./pages/account/ReportsPage').then((module) => ({ default: module.AccountReportsPage })),
+);
+const NewAssessmentPage = lazy(() =>
+  import('./pages/account/NewAssessmentPage').then((module) => ({ default: module.NewAssessmentPage })),
+);
+const FindingsPage = lazy(() =>
+  import('./pages/account/FindingsPage').then((module) => ({ default: module.FindingsPage })),
+);
+const AssetsPage = lazy(() =>
+  import('./pages/account/AssetsPage').then((module) => ({ default: module.AssetsPage })),
+);
+const BillingPage = lazy(() =>
+  import('./pages/account/BillingPage').then((module) => ({ default: module.BillingPage })),
+);
+const ApiAccessPage = lazy(() =>
+  import('./pages/account/ApiAccessPage').then((module) => ({ default: module.ApiAccessPage })),
+);
+const SettingsPage = lazy(() =>
+  import('./pages/account/SettingsPage').then((module) => ({ default: module.SettingsPage })),
+);
+const CheckoutPage = lazy(() =>
+  import('./pages/account/CheckoutPage').then((module) => ({ default: module.CheckoutPage })),
+);
+const PasswordResetPage = lazy(() =>
+  import('./pages/account/PasswordResetPage').then((module) => ({ default: module.PasswordResetPage })),
+);
+const VerifyEmailPage = lazy(() =>
+  import('./pages/account/VerifyEmailPage').then((module) => ({ default: module.VerifyEmailPage })),
+);
+const ContactSalesPage = lazy(() =>
+  import('./pages/ContactSalesPage').then((module) => ({ default: module.ContactSalesPage })),
+);
+const HistoryPage = lazy(() =>
+  import('./pages/HistoryPage').then((module) => ({ default: module.HistoryPage })),
+);
+const IntelligencePage = lazy(() =>
+  import('./pages/IntelligencePage').then((module) => ({ default: module.IntelligencePage })),
+);
+const AdvisoryDetailPage = lazy(() =>
+  import('./pages/AdvisoryDetailPage').then((module) => ({ default: module.AdvisoryDetailPage })),
+);
+const DocsIndexPage = lazy(() =>
+  import('./pages/DocsIndexPage').then((module) => ({ default: module.DocsIndexPage })),
+);
+const DocsPage = lazy(() =>
+  import('./pages/DocsPage').then((module) => ({ default: module.DocsPage })),
+);
+const LegalIndexPage = lazy(() =>
+  import('./pages/LegalIndexPage').then((module) => ({ default: module.LegalIndexPage })),
+);
+const LegalDocumentPage = lazy(() =>
+  import('./pages/LegalDocumentPage').then((module) => ({ default: module.LegalDocumentPage })),
+);
+const TrustPage = lazy(() =>
+  import('./pages/TrustPage').then((module) => ({ default: module.TrustPage })),
+);
+const RunPage = lazy(() =>
+  import('./pages/RunPage').then((module) => ({ default: module.RunPage })),
+);
+const NotFoundPage = lazy(() =>
+  import('./pages/NotFoundPage').then((module) => ({ default: module.NotFoundPage })),
+);
+
+function Page({ children }: { children: ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-[55vh] items-center justify-center" role="status">
+          <span className="h-6 w-6 animate-spin rounded-full border-2 border-line border-t-brand-500" />
+          <span className="sr-only">Loading page</span>
+        </div>
+      }
+    >
+      {children}
+    </Suspense>
+  );
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Page><HomePage /></Page>} />
+        <Route path="platform" element={<Navigate to="/modules" replace />} />
+        <Route path="modules" element={<Page><ModulesPage /></Page>} />
+        <Route path="pricing" element={<Page><PricingPage /></Page>} />
+        <Route path="contact-sales" element={<Page><ContactSalesPage /></Page>} />
+        <Route path="checkout/:plan" element={<Page><CheckoutPage /></Page>} />
+        <Route path="reset-password" element={<Page><PasswordResetPage /></Page>} />
+        <Route path="verify-email" element={<Page><VerifyEmailPage /></Page>} />
+        <Route path="account" element={<Page><AccountLayout /></Page>}>
+          <Route index element={<Page><AccountOverviewPage /></Page>} />
+          <Route path="new" element={<Page><NewAssessmentPage /></Page>} />
+          <Route path="reports" element={<Page><AccountReportsPage /></Page>} />
+          <Route path="findings" element={<Page><FindingsPage /></Page>} />
+          <Route path="assets" element={<Page><AssetsPage /></Page>} />
+          <Route path="billing" element={<Page><BillingPage /></Page>} />
+          <Route path="api" element={<Page><ApiAccessPage /></Page>} />
+          <Route path="settings" element={<Page><SettingsPage /></Page>} />
+        </Route>
+        <Route path="history" element={<Page><HistoryPage /></Page>} />
+        <Route path="intelligence" element={<Page><IntelligencePage /></Page>} />
+        <Route path="intelligence/:cveId" element={<Page><AdvisoryDetailPage /></Page>} />
+        <Route path="docs" element={<Page><DocsIndexPage /></Page>} />
+        <Route path="docs/:slug" element={<Page><DocsPage /></Page>} />
+        <Route path="legal" element={<Page><LegalIndexPage /></Page>} />
+        <Route path="legal/:slug" element={<Page><LegalDocumentPage /></Page>} />
+        <Route path="trust" element={<Page><TrustPage /></Page>} />
+        <Route path="runs/:id" element={<Page><RunPage /></Page>} />
+        <Route path="*" element={<Page><NotFoundPage /></Page>} />
+      </Route>
+    </Routes>
+  );
+}
