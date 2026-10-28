@@ -61,8 +61,7 @@ const navigation = [
   {
     label: 'Integration',
     items: [
-      { label: 'API access', to: '/account/api', icon: Key },
-      { label: 'MCP server', to: '/account/api#mcp', icon: Plugs },
+      { label: 'Integration', to: '/account/api', icon: Plugs },
     ],
   },
   {

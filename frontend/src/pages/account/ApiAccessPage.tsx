@@ -208,8 +208,8 @@ print(response.json()["id"])`;
   return (
     <div className="space-y-5">
       <PageHeader
-        title="API access"
-        description="Scoped API keys, monthly request quotas and the local MCP server for Claude Code."
+        title="Integration"
+        description="API keys, quotas, MCP server and REST examples."
       />
 
       {!apiAccess ? (
