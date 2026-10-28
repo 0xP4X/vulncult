@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
   Bug,
+  CalendarCheck,
   CheckCircle,
   CreditCard,
   EnvelopeSimple,
@@ -13,6 +14,8 @@ import {
   Key,
   Plugs,
   Plus,
+  Scroll,
+  SealCheck,
   SignOut,
   WarningCircle,
 } from '@phosphor-icons/react';
@@ -51,6 +54,8 @@ const navigation = [
       { label: 'Reports', to: '/account/reports', icon: Files },
       { label: 'Findings', to: '/account/findings', icon: Bug },
       { label: 'Assets', to: '/account/assets', icon: Globe },
+      { label: 'Exceptions', to: '/account/exceptions', icon: SealCheck },
+      { label: 'Scheduled scans', to: '/account/schedules', icon: CalendarCheck },
     ],
   },
   {
@@ -64,6 +69,7 @@ const navigation = [
     label: 'Account',
     items: [
       { label: 'Billing', to: '/account/billing', icon: CreditCard },
+      { label: 'Audit log', to: '/account/audit', icon: Scroll },
       { label: 'Settings', to: '/account/settings', icon: Gear },
     ],
   },

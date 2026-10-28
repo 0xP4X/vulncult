@@ -37,6 +37,15 @@ const ApiAccessPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import('./pages/account/SettingsPage').then((module) => ({ default: module.SettingsPage })),
 );
+const ExceptionsPage = lazy(() =>
+  import('./pages/account/ExceptionsPage').then((module) => ({ default: module.ExceptionsPage })),
+);
+const SchedulesPage = lazy(() =>
+  import('./pages/account/SchedulesPage').then((module) => ({ default: module.SchedulesPage })),
+);
+const AuditPage = lazy(() =>
+  import('./pages/account/AuditPage').then((module) => ({ default: module.AuditPage })),
+);
 const CheckoutPage = lazy(() =>
   import('./pages/account/CheckoutPage').then((module) => ({ default: module.CheckoutPage })),
 );
@@ -116,6 +125,9 @@ export default function App() {
           <Route path="reports" element={<Page><AccountReportsPage /></Page>} />
           <Route path="findings" element={<Page><FindingsPage /></Page>} />
           <Route path="assets" element={<Page><AssetsPage /></Page>} />
+          <Route path="exceptions" element={<Page><ExceptionsPage /></Page>} />
+          <Route path="schedules" element={<Page><SchedulesPage /></Page>} />
+          <Route path="audit" element={<Page><AuditPage /></Page>} />
           <Route path="billing" element={<Page><BillingPage /></Page>} />
           <Route path="api" element={<Page><ApiAccessPage /></Page>} />
           <Route path="settings" element={<Page><SettingsPage /></Page>} />

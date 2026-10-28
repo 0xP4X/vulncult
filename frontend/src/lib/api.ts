@@ -21,7 +21,14 @@ import type {
   Run,
   SearchResponse,
   VerifyPayload,
+  AssetRecord,
+  AuditPageResponse,
   ComplianceReport,
+  ExceptionKind,
+  FindingException,
+  ScheduleFrequency,
+  ScheduleStatus,
+  ScanSchedule,
   ConsentResponse,
   CheckoutResponse,
 } from './types';
@@ -249,25 +256,65 @@ export const api = {
     });
   },
   // Enterprise features
-  accountExceptions: () => request(`/api/account/exceptions`),
-  accountExceptionCreate: (payload: { check_id: string; target_pattern?: string; scope?: string; kind: string; reason: string; approved_by?: string; expires_in_days?: number }) =>
-    request(`/api/account/exceptions/create`, {
+  accountExceptions: () =>
+    request<{ exceptions: FindingException[] }>('/api/account/exceptions'),
+  accountExceptionCreate: (payload: {
+    check_id: string;
+    target_pattern?: string;
+    scope?: 'finding' | 'check';
+    kind: ExceptionKind;
+    reason: string;
+    approved_by?: string;
+    expires_in_days?: number;
+  }) =>
+    request<{ ok: boolean; exception: FindingException }>('/api/account/exceptions/create', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  accountSchedules: () => request(`/api/account/schedules`),
-  accountScheduleCreate: (payload: { target: string; frequency: string; modules?: string[]; path?: string; profile?: string; authorized?: boolean }) =>
-    request(`/api/account/schedules/create`, {
+  accountExceptionRevoke: (id: number) =>
+    request<{ ok: boolean; exception: FindingException }>(
+      `/api/account/exceptions/${id}/revoke`,
+      { method: 'POST', body: '{}' },
+    ),
+  accountSchedules: () =>
+    request<{ schedules: ScanSchedule[] }>('/api/account/schedules'),
+  accountScheduleCreate: (payload: {
+    target: string;
+    frequency: ScheduleFrequency;
+    modules?: string[];
+    path?: string;
+    profile?: string;
+  }) =>
+    request<{ ok: boolean; schedule: ScanSchedule }>('/api/account/schedules/create', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  accountAssets: () => request(`/api/account/assets`),
-  accountAssetCreate: (payload: { target: string; authorized?: boolean; authorization_reference?: string; label?: string; tags?: string[] }) =>
-    request(`/api/account/assets/create`, {
+  accountScheduleUpdate: (id: number, payload: { status?: ScheduleStatus; frequency?: ScheduleFrequency; target?: string }) =>
+    request<{ ok: boolean; schedule: ScanSchedule }>(`/api/account/schedules/${id}`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  accountAssets: () => request<{ assets: AssetRecord[] }>('/api/account/assets'),
+  accountAssetCreate: (payload: {
+    target: string;
+    authorized?: boolean;
+    authorization_reference?: string;
+    label?: string;
+    tags?: string[];
+  }) =>
+    request<{ ok: boolean; asset: AssetRecord }>('/api/account/assets/create', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  accountAssetUpdate: (id: number, payload: Partial<Pick<AssetRecord, 'target' | 'label' | 'tags' | 'authorized' | 'authorization_reference'>>) =>
+    request<{ ok: boolean; asset: AssetRecord }>(`/api/account/assets/${id}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  accountAudit: (limit = 50, offset = 0) =>
+    request<AuditPageResponse>(`/api/account/audit?limit=${limit}&offset=${offset}`),
   accountExport: (runId: string, fmt: 'sarif' | 'csv' | 'json') =>
     request<{ url: string; run_id: string }>(`/api/runs/${encodeURIComponent(runId)}/export/${fmt}`),
-  accountCompliance: (runId: string) => request<ComplianceReport>(`/api/runs/${encodeURIComponent(runId)}/compliance`),
+  accountCompliance: (runId: string) =>
+    request<ComplianceReport>(`/api/runs/${encodeURIComponent(runId)}/compliance`),
 };

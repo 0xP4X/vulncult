@@ -564,6 +564,76 @@ export interface CheckoutAvailability {
   reason: string;
 }
 
+export type ExceptionKind = 'false_positive' | 'accepted_risk' | 'remediated';
+export type ExceptionStatus = 'active' | 'expired' | 'revoked';
+
+export interface FindingException {
+  id: number;
+  check_id: string;
+  target_pattern: string;
+  scope: 'finding' | 'check';
+  reason: string;
+  kind: ExceptionKind;
+  status: ExceptionStatus;
+  expires_at: string | null;
+  approved_by: string;
+  created_at: string;
+  effective: boolean;
+}
+
+export type ScheduleFrequency = 'daily' | 'weekly' | 'monthly';
+export type ScheduleStatus = 'active' | 'paused' | 'error';
+
+export interface ScanSchedule {
+  id: number;
+  target: string;
+  profile: string;
+  modules: string[];
+  path: string;
+  frequency: ScheduleFrequency;
+  status: ScheduleStatus;
+  next_run_at: string;
+  last_run_at: string | null;
+  last_run_id: string | null;
+  last_error: string;
+  run_count: number;
+  created_at: string;
+}
+
+export interface AssetRecord {
+  id: number;
+  kind: 'host' | 'url';
+  hostname: string;
+  target: string;
+  label: string;
+  tags: string[];
+  first_seen_at: string;
+  last_seen_at: string;
+  last_scanned_at: string | null;
+  scan_count: number;
+  latest_risk: Severity;
+  latest_run_id: string | null;
+  authorized: boolean;
+  authorization_reference: string;
+}
+
+export interface AuditEvent {
+  id: number;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  ip: string | null;
+  created_at: string;
+  metadata: Record<string, unknown>;
+}
+
+export interface AuditPageResponse {
+  total: number;
+  limit: number;
+  offset: number;
+  events: AuditEvent[];
+}
+
 export interface ComplianceReport {
   disclaimer: string;
   frameworks: Array<{
