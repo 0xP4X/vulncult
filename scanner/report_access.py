@@ -79,6 +79,7 @@ def report_for_viewer(
         "locked_checks": locked_checks,
         "locked_evidence": not full,
         "locked_exports": not full,
+        "report_export": bool(entitlements.get("report_export") and full),
         "free_scan": None if full else {
             "daily_scan_limit": int(getattr(settings, "FREE_SCAN_LIMIT", 1)),
             "preview_findings": preview_findings,

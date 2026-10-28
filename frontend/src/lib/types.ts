@@ -38,6 +38,7 @@ export interface ReportAccess {
   locked_checks: number;
   locked_evidence: boolean;
   locked_exports: boolean;
+  report_export?: boolean;
   free_scan: {
     daily_scan_limit: number;
     preview_findings: number;
@@ -518,7 +519,7 @@ export interface AccountEntitlements {
   status: string;
   current_period_end: string | null;
   full_report: boolean;
-  report_export: boolean;
+  report_export?: boolean;
   api_access: boolean;
   api_monthly_limit: number;
 }

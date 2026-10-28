@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Spinner } from './ui/Spinner';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -55,7 +57,7 @@ const profileLabels: Record<string, string> = {
   free: 'Free check',
 };
 
-type TabKey = 'overview' | 'findings' | 'checks' | 'actions';
+type TabKey = 'overview' | 'findings' | 'checks' | 'actions' | 'compliance';
 
 function countSeverities(checks: Check[]) {
   const counts: Record<Severity, number> = {
@@ -109,7 +111,10 @@ export function ReportView({ run }: { run: Run }) {
     { key: 'findings', label: 'Findings', count: findings.length },
     { key: 'checks', label: 'Checks', count: checks.length },
     ...(fullReport
-      ? [{ key: 'actions' as TabKey, label: 'Remediation', count: actionsCount }]
+      ? [
+          { key: 'actions' as TabKey, label: 'Remediation', count: actionsCount },
+          { key: 'compliance' as TabKey, label: 'Compliance' },
+        ]
       : []),
   ];
 
@@ -311,6 +316,10 @@ export function ReportView({ run }: { run: Run }) {
             ) : null}
           </div>
         ) : null}
+
+        {tab === 'compliance' && fullReport ? (
+          <CompliancePanel runId={run.id} />
+        ) : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5 border-t border-line bg-surface-soft/50 px-5 py-4 sm:px-7">
@@ -329,6 +338,18 @@ export function ReportView({ run }: { run: Run }) {
               <FilePdf className="h-4 w-4" />
               PDF
             </ButtonAnchor>
+            {run.access?.report_export ? (
+              <>
+                <ButtonAnchor href={api.runExportUrl(run.id, 'sarif')} variant="secondary" size="sm">
+                  <Download className="h-4 w-4" />
+                  SARIF
+                </ButtonAnchor>
+                <ButtonAnchor href={api.runExportUrl(run.id, 'csv')} variant="secondary" size="sm">
+                  <Download className="h-4 w-4" />
+                  CSV
+                </ButtonAnchor>
+              </>
+            ) : null}
           </>
         ) : (
           <ButtonLink to={upgradeUrl} variant="secondary" size="sm">
@@ -573,6 +594,90 @@ function FindingsTable({
           </ButtonLink>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+const complianceStatusTone: Record<string, string> = {
+  pass: 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300',
+  fail: 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300',
+  partial: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300',
+  not_assessed: 'border-line bg-surface-soft text-muted',
+};
+
+function CompliancePanel({ runId }: { runId: string }) {
+  const compliance = useQuery({
+    queryKey: ['run-compliance', runId],
+    queryFn: () => api.accountCompliance(runId),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
+  if (compliance.isLoading) {
+    return (
+      <div className="flex items-center justify-center px-5 py-14">
+        <Spinner className="h-5 w-5 text-brand-500" />
+        <span className="ml-3 text-[0.82rem] font-semibold text-muted">Mapping controls…</span>
+      </div>
+    );
+  }
+
+  if (compliance.isError || !compliance.data) {
+    return (
+      <p className="px-5 py-10 text-[0.82rem] leading-6 text-muted sm:px-7">
+        Compliance mapping is available on paid plans. Upgrade to see how this assessment maps to
+        PCI-DSS, SOC 2, ISO 27001 and HIPAA controls.
+      </p>
+    );
+  }
+
+  const { frameworks, disclaimer } = compliance.data;
+
+  return (
+    <div className="px-5 py-5 sm:px-7">
+      <p className="max-w-3xl text-[0.78rem] leading-6 text-muted">{disclaimer}</p>
+      <div className="mt-4 space-y-3">
+        {frameworks.map((framework) => (
+          <details key={framework.slug} className="group rounded border border-line">
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 transition hover:bg-surface-soft/60 [&::-webkit-details-marker]:hidden">
+              <div className="min-w-0 flex-1">
+                <p className="text-[0.84rem] font-semibold text-ink">
+                  {framework.name}{' '}
+                  <span className="font-normal text-muted">v{framework.version}</span>
+                </p>
+                <p className="mt-0.5 text-[0.72rem] text-muted">
+                  {framework.summary.passing} passing · {framework.summary.failing} failing ·{' '}
+                  {framework.summary.partial} partial · {framework.summary.not_assessed} not assessed
+                </p>
+              </div>
+              <CaretDown className="h-4 w-4 shrink-0 text-muted transition group-open:rotate-180" />
+            </summary>
+            <div className="divide-y divide-line border-t border-line">
+              {framework.controls.map((control) => (
+                <div key={control.id} className="flex items-start gap-3 px-4 py-2.5">
+                  <span className="w-14 shrink-0 font-mono text-[0.72rem] font-semibold text-muted-strong">
+                    {control.id}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[0.8rem] text-ink">{control.title}</p>
+                    <p className="mt-0.5 font-mono text-[0.68rem] text-muted">
+                      {control.checks.map((check) => check.id).join(', ') || 'no mapped checks'}
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      'shrink-0 rounded border px-2 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.05em]',
+                      complianceStatusTone[control.status],
+                    )}
+                  >
+                    {control.status.replace('_', ' ')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </details>
+        ))}
+      </div>
     </div>
   );
 }

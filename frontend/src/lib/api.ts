@@ -313,8 +313,8 @@ export const api = {
     }),
   accountAudit: (limit = 50, offset = 0) =>
     request<AuditPageResponse>(`/api/account/audit?limit=${limit}&offset=${offset}`),
-  accountExport: (runId: string, fmt: 'sarif' | 'csv' | 'json') =>
-    request<{ url: string; run_id: string }>(`/api/runs/${encodeURIComponent(runId)}/export/${fmt}`),
+  runExportUrl: (runId: string, fmt: 'sarif' | 'csv' | 'json') =>
+    `${API_BASE}/api/runs/${encodeURIComponent(runId)}/export/${fmt}`,
   accountCompliance: (runId: string) =>
     request<ComplianceReport>(`/api/runs/${encodeURIComponent(runId)}/compliance`),
 };
