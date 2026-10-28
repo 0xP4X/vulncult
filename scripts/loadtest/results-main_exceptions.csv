@@ -1,0 +1,14 @@
+Count,Message,Traceback,Nodes
+83712,'ScannerHeavyUser' object has no attribute '_authenticated',"  File ""/home/astra/.local/lib/python3.14/site-packages/locust/user/task.py"", line 363, in run
+    self.execute_next_task()
+    ~~~~~~~~~~~~~~~~~~~~~~^^
+  File ""/home/astra/.local/lib/python3.14/site-packages/locust/user/task.py"", line 396, in execute_next_task
+    self.execute_task(self._task_queue.popleft())
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File ""/home/astra/.local/lib/python3.14/site-packages/locust/user/task.py"", line 513, in execute_task
+    task(self.user)
+    ~~~~^^^^^^^^^^^
+  File ""/home/astra/Desktop/vulncult/scripts/loadtest/locustfile.py"", line 145, in scanner
+    if not self._authenticated:
+           ^^^^^^^^^^^^^^^^^^^
+",local

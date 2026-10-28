@@ -669,7 +669,7 @@ def _execute_verification(request: HttpRequest, *, api_key=None) -> JsonResponse
             metadata={
                 "profile": profile,
                 "risk": summary.get("risk"),
-                "findings": (summary.get("counts") or {}).get("findings", 0),
+                "findings": (summary.get("counts") or {}).get("affected", 0),
                 "run_id": result.get("id"),
                 "free_scan": free_scan,
             },

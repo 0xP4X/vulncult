@@ -23,6 +23,8 @@ export interface Check {
   module: string;
   module_name: string;
   locked?: boolean;
+  confidence?: 'high' | 'medium' | 'low';
+  impact_score?: number;
 }
 
 export interface ReportAccess {
@@ -98,6 +100,7 @@ export interface RunListItem {
   risk?: Severity;
   headline?: string;
   findings?: number;
+  indicators?: number;
 }
 
 export interface RunSearchResult {

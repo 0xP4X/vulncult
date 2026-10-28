@@ -47,7 +47,10 @@ class Run(models.Model):
     authorized = models.BooleanField(default=False)
     risk = models.CharField(max_length=16, default="info")
     headline = models.CharField(max_length=255, default="")
-    findings = models.PositiveIntegerField(default=0)
+    findings = models.PositiveIntegerField(default=0, help_text="Number of confirmed/fail vulnerabilities")
+    indicators = models.PositiveIntegerField(
+        default=0, help_text="Number of warning-level hardening indicators"
+    )
     report = models.JSONField()
 
     class Meta:
@@ -72,7 +75,8 @@ class Run(models.Model):
             authorized=bool(report.get("authorized")),
             risk=str(summary.get("risk") or "info"),
             headline=str(summary.get("headline") or ""),
-            findings=int(counts.get("findings") or 0),
+            findings=int(counts.get("affected") or 0),
+            indicators=int(counts.get("indicators") or 0),
             report=report,
             owner=owner,
         )
@@ -88,6 +92,8 @@ class Run(models.Model):
             "risk": self.risk,
             "headline": self.headline,
             "findings": self.findings,
+            "affected": self.findings,
+            "indicators": getattr(self, "indicators", 0),
         }
 
 

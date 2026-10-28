@@ -76,6 +76,11 @@ export function HistoryTable({
             </span>
             <span className="hidden text-[0.78rem] font-semibold text-muted-strong md:block">
               {run.findings ?? '—'}
+              {typeof run.indicators === 'number' && run.indicators > 0 ? (
+                <span className="ml-1 text-[0.68rem] font-medium text-amber-600">
+                  +{run.indicators}
+                </span>
+              ) : null}
             </span>
             <span className="hidden md:block">
               {run.risk ? <RiskBadge risk={run.risk} /> : null}

@@ -1,0 +1,25 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+GET,GET /api/account/assessments,HTTPError('405 Client Error: Method Not Allowed for url: GET /api/account/assessments'),366,2026-10-28T13:10:33Z,2026-10-28T13:15:29Z
+GET,GET /api/account/profile,RemoteDisconnected('Remote end closed connection without response'),1,2026-10-28T13:15:23Z,2026-10-28T13:15:23Z
+GET,GET /api/account/analytics,HTTPError('401 Client Error: Unauthorized for url: GET /api/account/analytics'),384,2026-10-28T13:10:34Z,2026-10-28T13:15:27Z
+GET,GET /api/account,HTTPError('401 Client Error: Unauthorized for url: GET /api/account'),377,2026-10-28T13:10:32Z,2026-10-28T13:15:29Z
+POST,POST /api/verify*,RemoteDisconnected('Remote end closed connection without response'),11,2026-10-28T13:15:20Z,2026-10-28T13:15:23Z
+POST,POST /api/verify*,HTTPError('401 Client Error: Unauthorized for url: POST /api/verify*'),1508,2026-10-28T13:10:32Z,2026-10-28T13:15:29Z
+GET,GET /api/account/analytics,RemoteDisconnected('Remote end closed connection without response'),3,2026-10-28T13:15:20Z,2026-10-28T13:15:23Z
+POST,POST /api/events,RemoteDisconnected('Remote end closed connection without response'),7,2026-10-28T13:15:20Z,2026-10-28T13:15:23Z
+POST,POST /api/events,HTTPError('429 Client Error: Too Many Requests for url: POST /api/events'),788,2026-10-28T13:11:07Z,2026-10-28T13:15:29Z
+POST,POST /api/auth/register,CatchResponseError('register returned 429'),540,2026-10-28T13:10:31Z,2026-10-28T13:12:05Z
+GET,GET /api/account/assessments,RemoteDisconnected('Remote end closed connection without response'),1,2026-10-28T13:15:23Z,2026-10-28T13:15:23Z
+GET,GET /api/account/keys,HTTPError('405 Client Error: Method Not Allowed for url: GET /api/account/keys'),384,2026-10-28T13:10:31Z,2026-10-28T13:15:29Z
+GET,GET /api/auth/session (warm),RemoteDisconnected('Remote end closed connection without response'),57,2026-10-28T13:12:05Z,2026-10-28T13:15:23Z
+GET,GET /api/account/webhooks,RemoteDisconnected('Remote end closed connection without response'),2,2026-10-28T13:15:20Z,2026-10-28T13:15:23Z
+POST,POST /api/auth/login,CatchResponseError('login returned 0'),37,2026-10-28T13:15:20Z,2026-10-28T13:15:23Z
+POST,POST /api/verify*,HTTPError('400 Client Error: Bad Request for url: POST /api/verify*'),44,2026-10-28T13:10:32Z,2026-10-28T13:14:48Z
+GET,GET /api/account/profile,HTTPError('405 Client Error: Method Not Allowed for url: GET /api/account/profile'),384,2026-10-28T13:10:32Z,2026-10-28T13:15:28Z
+POST,POST /api/verify*,HTTPError('429 Client Error: Too Many Requests for url: POST /api/verify*'),1394,2026-10-28T13:10:38Z,2026-10-28T13:15:28Z
+GET,GET /api/account/keys,RemoteDisconnected('Remote end closed connection without response'),2,2026-10-28T13:15:23Z,2026-10-28T13:15:23Z
+GET,GET /api/account,RemoteDisconnected('Remote end closed connection without response'),5,2026-10-28T13:15:20Z,2026-10-28T13:15:23Z
+POST,POST /api/auth/login,CatchResponseError('login returned 429'),7632,2026-10-28T13:10:31Z,2026-10-28T13:15:29Z
+GET,GET /api/auth/session (warm),"ConnectionResetError(104, 'Connection reset by peer')",4,2026-10-28T13:12:05Z,2026-10-28T13:14:43Z
+GET,GET /api/browse,RemoteDisconnected('Remote end closed connection without response'),39,2026-10-28T13:13:22Z,2026-10-28T13:15:23Z
+GET,GET /api/account/webhooks,HTTPError('401 Client Error: Unauthorized for url: GET /api/account/webhooks'),381,2026-10-28T13:10:36Z,2026-10-28T13:15:29Z

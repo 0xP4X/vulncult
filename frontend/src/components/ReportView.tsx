@@ -509,8 +509,16 @@ function FindingsTable({
                 <span className="block truncate text-[0.84rem] font-semibold text-ink">
                   {finding.title}
                 </span>
-                <span className="mt-0.5 block truncate font-mono text-[0.66rem] text-muted">
-                  {finding.id}
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 truncate font-mono text-[0.66rem] text-muted">
+                  <span>{finding.id}</span>
+                  {typeof finding.impact_score === 'number' ? (
+                    <span className="font-sans font-semibold text-muted-strong">
+                      {finding.impact_score.toFixed(1)}/10
+                    </span>
+                  ) : null}
+                  {finding.confidence ? (
+                    <span className="font-sans">{finding.confidence} confidence</span>
+                  ) : null}
                 </span>
               </span>
               <span className="hidden truncate text-[0.72rem] font-medium text-muted md:block">

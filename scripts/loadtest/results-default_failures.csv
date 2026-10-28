@@ -1,0 +1,9 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+POST,POST /api/auth/logout,"ConnectionRefusedError(111, 'Connection refused')",80,2026-10-28T12:50:28Z,2026-10-28T12:50:56Z
+POST,POST /api/verify*,"ConnectionRefusedError(111, 'Connection refused')",483,2026-10-28T12:50:27Z,2026-10-28T12:50:56Z
+POST,POST /api/auth/login,"ConnectionRefusedError(111, 'Connection refused')",80,2026-10-28T12:50:28Z,2026-10-28T12:50:56Z
+GET,GET /api/auth/session,"ConnectionRefusedError(111, 'Connection refused')",143,2026-10-28T12:50:28Z,2026-10-28T12:50:56Z
+GET,GET /api/auth/session (warm),"ConnectionRefusedError(111, 'Connection refused')",580,2026-10-28T12:50:27Z,2026-10-28T12:50:55Z
+GET,GET /api/browse,"ConnectionRefusedError(111, 'Connection refused')",807,2026-10-28T12:50:27Z,2026-10-28T12:50:56Z
+POST,POST /api/auth/register,CatchResponseError('register returned 0'),628,2026-10-28T12:50:27Z,2026-10-28T12:50:55Z
+GET,GET /api/account-*,"ConnectionRefusedError(111, 'Connection refused')",373,2026-10-28T12:50:27Z,2026-10-28T12:50:56Z

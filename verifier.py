@@ -415,7 +415,23 @@ class Check:
             "module": self.module,
             "module_name": module_name(self.module),
             "confidence": self.confidence or CONFIDENCE_BY_STATUS.get(self.status, "low"),
+            "impact_score": _impact_score(self),
         }
+
+
+# Weights model roughly how much each check's weakness shortens an attacker's
+# path. Base score is the severity weight; confidence and status scale it.
+_BASE_IMPACT: dict[str, float] = {"critical": 10.0, "high": 7.5, "medium": 5.0, "low": 2.5, "info": 1.0}
+_STATUS_MULT: dict[str, float] = {"confirmed": 1.0, "fail": 0.95, "warn": 0.5, "pass": 0.0, "info": 0.2, "unknown": 0.3}
+_CONF_MULT: dict[str, float] = {"high": 1.0, "medium": 0.8, "low": 0.6}
+
+
+def _impact_score(check: Check) -> float:
+    """Deterministic 0–10 impact score combining severity, status and confidence."""
+    base = _BASE_IMPACT.get(check.severity, 1.0)
+    status_mult = _STATUS_MULT.get(check.status, 0.3)
+    conf_mult = _CONF_MULT.get(check.confidence or CONFIDENCE_BY_STATUS.get(check.status, "low"), 0.6)
+    return round(max(0.0, min(10.0, base * status_mult * conf_mult)), 1)
 
 
 @contextmanager
@@ -3709,6 +3725,7 @@ def summarize(
     meta: dict[str, Any],
     modules: list[str],
 ) -> dict[str, Any]:
+    # "findings" in the report include items that need attention (fail/warn/confirmed)
     findings = [check for check in checks if check.status in ("fail", "warn", "confirmed")]
     findings.sort(
         key=lambda check: (
@@ -3717,7 +3734,17 @@ def summarize(
         ),
         reverse=True,
     )
-    risk = findings[0].severity if findings else "info"
+    # Risk/headline reflect actual vulnerabilities only (fail/confirmed). Warnings
+    # are hardening indicators tracked separately to avoid inflating risk.
+    vulnerable = [check for check in checks if check.status in ("fail", "confirmed")]
+    vulnerable.sort(
+        key=lambda check: (
+            SEVERITY_ORDER.get(check.severity, 0),
+            STATUS_ORDER.get(check.status, 0),
+        ),
+        reverse=True,
+    )
+    risk = vulnerable[0].severity if vulnerable else "info"
     severity_counts = {level: 0 for level in ("critical", "high", "medium", "low", "info")}
     status_counts = {value: 0 for value in ("pass", "warn", "fail", "confirmed", "unknown", "info")}
     for check in checks:

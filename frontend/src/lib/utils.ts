@@ -19,6 +19,27 @@ export function postureScore(findings: ReadonlyArray<{ severity: Severity }>) {
   return Math.max(0, Math.min(100, Math.round(100 - penalty)));
 }
 
+/**
+ * Weighted posture score (0–100) using per-finding impact scores when available.
+ * Impact is a 0–10 deterministic score combining severity, status and confidence,
+ * so a confirmed critical weighs far more than an unverified medium warning.
+ */
+export function weightedPostureScore(
+  findings: ReadonlyArray<{ severity: Severity; impact_score?: number }>,
+) {
+  if (!findings.some((finding) => typeof finding.impact_score === 'number')) {
+    return postureScore(findings);
+  }
+  // Cap so a long tail of low-impact items cannot zero the score on its own.
+  const penalty = findings.reduce((total, finding) => {
+    const impact = typeof finding.impact_score === 'number'
+      ? finding.impact_score
+      : (posturePenalties[finding.severity] ?? 0) / 2.5;
+    return total + impact * 3.2;
+  }, 0);
+  return Math.max(0, Math.min(100, Math.round(100 - penalty)));
+}
+
 export function postureLabel(score: number) {
   if (score >= 80) return 'Strong';
   if (score >= 60) return 'Moderate';
