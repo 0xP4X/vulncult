@@ -79,7 +79,7 @@ export function ExceptionsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Exceptions"
-        description="Waive findings that don't apply to your environment. Stored reports stay immutable — exceptions layer on top at read and export time, so re-scans keep reflecting reality."
+        description="Waive findings that don't apply to your environment."
       />
 
       <Card>

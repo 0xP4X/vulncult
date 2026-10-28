@@ -17,7 +17,7 @@ import { cn, formatRelative } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { ButtonLink } from '../../components/ui/Button';
 import { SeverityBadge } from '../../components/ui/Badge';
-import { Card, CardHeader, EmptyState, LockedNotice, PageHeader } from '../../components/account/Cards';
+import { Card, CardHeader, EmptyState, PageHeader } from '../../components/account/Cards';
 
 const severityOrder: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
 const filterOptions: Array<'all' | Severity> = ['all', 'critical', 'high', 'medium', 'low', 'info'];
@@ -67,7 +67,7 @@ export function FindingsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Findings"
-        description="Active findings from the latest scan of each target, grouped by check ID to prioritize fixes."
+        description="Active findings from the latest scan of each target."
         actions={
           <ButtonLink to="/account/new" size="sm">
             Re-test a target
@@ -75,17 +75,6 @@ export function FindingsPage() {
           </ButtonLink>
         }
       />
-
-      {analytics.data?.preview ? (
-        <LockedNotice
-          title="Preview findings only"
-          body="Free reports expose one finding and no remediation detail. Upgrade to see every finding, affected asset and recommendation."
-        >
-          <ButtonLink to="/checkout/business" size="sm">
-            Unlock full findings
-          </ButtonLink>
-        </LockedNotice>
-      ) : null}
 
       <Card>
         <div className="flex flex-col gap-3 border-b border-line p-4 lg:flex-row lg:items-center lg:justify-between">
@@ -216,28 +205,19 @@ export function FindingsPage() {
                   {selected.recommendation ? (
                     <p className="mt-1.5 text-[0.8125rem] leading-6 text-muted">{selected.recommendation}</p>
                   ) : (
-                    <div className="mt-1.5 rounded border border-amber-200 bg-amber-50/60 p-3.5 dark:border-amber-500/25 dark:bg-amber-500/[0.07]">
-                      <p className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-amber-900 dark:text-amber-200">
-                        <WarningCircle className="h-3.5 w-3.5" weight="fill" />
-                        Remediation is locked
-                      </p>
-                      <p className="mt-1 text-[0.8125rem] leading-5 text-amber-800 dark:text-amber-300">
-                        Upgrade to Business to see recommended changes, evidence and verification steps.
-                      </p>
-                    </div>
+                    <p className="mt-1.5 text-[0.8125rem] leading-6 text-muted">
+                      {analytics.data?.preview
+                        ? 'Upgrade to Business to see remediation steps.'
+                        : 'No remediation recorded for this check.'}
+                    </p>
                   )}
                 </div>
 
-                <div className="mt-5 flex flex-col gap-2">
+                <div className="mt-5">
                   <ButtonLink to={`/runs/${selected.run_id}`} size="sm">
                     Open source report
                     <ArrowUpRight className="h-3.5 w-3.5" />
                   </ButtonLink>
-                  {analytics.data?.preview ? (
-                    <ButtonLink to="/checkout/business" variant="secondary" size="sm">
-                      Unlock all findings
-                    </ButtonLink>
-                  ) : null}
                 </div>
               </aside>
             ) : null}
@@ -268,8 +248,7 @@ export function FindingsPage() {
 
       <p className="flex items-center gap-2 text-[0.8125rem] text-muted">
         <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-        Grouped by check ID across the latest result per target. Historical reports remain available in
-        Reports.
+        Grouped by check ID across the latest result per target.
       </p>
     </div>
   );

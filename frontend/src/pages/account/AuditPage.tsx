@@ -78,7 +78,7 @@ export function AuditPage() {
       <div className="space-y-5">
         <PageHeader
           title="Audit log"
-          description="A record of every consequential action on your account. The log is append-only — entries cannot be edited or removed."
+          description="A record of every consequential action on your account."
         />
         <EmptyState
           icon={Scroll}
@@ -93,7 +93,7 @@ export function AuditPage() {
     <div className="space-y-5">
       <PageHeader
         title="Audit log"
-        description="A record of every consequential action on your account. The log is append-only — entries cannot be edited or removed."
+        description="A record of every consequential action on your account."
       />
 
       <Card>

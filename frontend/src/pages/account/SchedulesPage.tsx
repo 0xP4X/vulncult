@@ -84,7 +84,7 @@ export function SchedulesPage() {
     <div className="space-y-5">
       <PageHeader
         title="Scheduled scans"
-        description="Recurring assessments run through the same assessment pipeline, so entitlements, concurrency limits and webhooks behave exactly like ad-hoc runs."
+        description="Recurring assessments that run through the same pipeline as manual scans."
       />
 
       <Card>

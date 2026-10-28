@@ -4,8 +4,6 @@ import { Link } from 'react-router-dom';
 import {
   ArrowUpRight,
   ChartLineUp,
-  Clock,
-  CreditCard,
   Crosshair,
   FileMagnifyingGlass,
   Gauge,
@@ -17,7 +15,7 @@ import {
 import type { Icon } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import type { AccountResponse } from '../../lib/types';
-import { cn, formatDay, formatRelative, getPlanName, targetHostname } from '../../lib/utils';
+import { cn, formatRelative, getPlanName, targetHostname } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { ButtonLink } from '../../components/ui/Button';
 import { RiskBadge, SeverityBadge } from '../../components/ui/Badge';
@@ -30,16 +28,7 @@ import {
   PageHeader,
   StatCard,
 } from '../../components/account/Cards';
-import { SeveritySplit, TrendChart } from './AccountCharts';
-
-function ActivityGlyph({ type }: { type: string }) {
-  const IconComponent = type === 'billing' ? CreditCard : type === 'api_key' ? Key : FileMagnifyingGlass;
-  return (
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-soft text-muted">
-      <IconComponent className="h-3.5 w-3.5" />
-    </span>
-  );
-}
+import { TrendChart } from './AccountCharts';
 
 function OnboardingCard({
   icon: IconComponent,
@@ -133,7 +122,7 @@ function OverviewSkeleton() {
           <div key={item} className="h-28 animate-pulse rounded-lg border border-line bg-surface" />
         ))}
       </div>
-      <div className="grid gap-4 xl:grid-cols-[1.5fr_0.8fr]">
+      <div className="grid gap-4 xl:grid-cols-2">
         <div className="h-72 animate-pulse rounded-lg border border-line bg-surface" />
         <div className="h-72 animate-pulse rounded-lg border border-line bg-surface" />
       </div>
@@ -178,11 +167,9 @@ export function AccountOverviewPage() {
 
   const summary = analytics.summary;
   const priorityFindings = analytics.findings.slice(0, 5);
-  const topTargets = analytics.targets.slice(0, 5);
   const severityTotal = Object.values(analytics.severity_counts).reduce((sum, count) => sum + count, 0);
   const coverage = summary.coverage_percent;
   const reports = account.reports;
-  const subscription = account.subscription;
   const planName = getPlanName(account);
   const scanDelta = summary.scans_in_period - analytics.comparison.scans_previous;
   const postureScore = analytics.posture.score;
@@ -193,7 +180,7 @@ export function AccountOverviewPage() {
         title="Dashboard"
         description={
           summary.targets_total
-            ? `${summary.targets_total} target${summary.targets_total === 1 ? '' : 's'}`
+            ? `${summary.targets_total} target${summary.targets_total === 1 ? '' : 's'} · ${planName}`
             : 'Run your first assessment.'
         }
         actions={
@@ -261,25 +248,25 @@ export function AccountOverviewPage() {
         />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(260px,0.85fr)]">
-        <Card className="p-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <ChartLineUp className="h-4 w-4 text-muted" weight="bold" />
-              <h2 className="font-display text-[0.9375rem] font-semibold text-ink">Scan activity</h2>
-            </div>
-            <span className="text-[0.8125rem] text-muted">
-              Last {days} days
-              {scanDelta !== 0 ? ` · ${scanDelta > 0 ? '+' : ''}${scanDelta} vs prior` : ''}
-            </span>
+      <Card className="p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <ChartLineUp className="h-4 w-4 text-muted" weight="bold" />
+            <h2 className="font-display text-[0.9375rem] font-semibold text-ink">Scan activity</h2>
           </div>
-          <div className="mt-3">
-            <TrendChart data={analytics.trend} />
-          </div>
-        </Card>
+          <span className="text-[0.8125rem] text-muted">
+            Last {days} days
+            {scanDelta !== 0 ? ` · ${scanDelta > 0 ? '+' : ''}${scanDelta} vs prior` : ''}
+          </span>
+        </div>
+        <div className="mt-3">
+          <TrendChart data={analytics.trend} />
+        </div>
+      </Card>
 
+      <div className="grid gap-4 xl:grid-cols-2">
         <Card>
-          <CardHeader icon={Crosshair} title="Priority fixes" href="/account/findings" />
+          <CardHeader icon={Crosshair} title="Priority fixes" href="/account/findings" linkLabel="All findings" />
           {priorityFindings.length ? (
             <div className="divide-y divide-line">
               {priorityFindings.map((finding) => (
@@ -313,66 +300,6 @@ export function AccountOverviewPage() {
             />
           )}
         </Card>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
-        <Card>
-          <CardHeader icon={Globe} title="Targets" href="/account/assets" linkLabel="All" />
-          {topTargets.length ? (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left">
-                <caption className="sr-only">Latest assessment result per tracked target</caption>
-                <thead className="border-b border-line bg-surface-soft/60">
-                  <tr>
-                    <th scope="col" className="px-5 py-2.5 text-[0.75rem] font-semibold text-muted">Target</th>
-                    <th scope="col" className="px-3 py-2.5 text-[0.75rem] font-semibold text-muted">Risk</th>
-                    <th scope="col" className="px-3 py-2.5 text-[0.75rem] font-semibold text-muted">Findings</th>
-                    <th scope="col" className="px-3 py-2.5 text-[0.75rem] font-semibold text-muted">Coverage</th>
-                    <th scope="col" className="px-5 py-2.5 text-right text-[0.75rem] font-semibold text-muted">Last</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {topTargets.map((target) => (
-                    <tr key={target.host} className="transition hover:bg-surface-soft/40">
-                      <td className="max-w-[220px] px-5 py-3">
-                        <Link
-                          to={`/runs/${target.run_id}`}
-                          className="block truncate text-[0.8125rem] font-medium text-ink hover:text-brand-600"
-                        >
-                          {target.host}
-                        </Link>
-                        <p className="mt-0.5 text-[0.8125rem] text-muted">
-                          {target.scans} scan{target.scans === 1 ? '' : 's'}
-                        </p>
-                      </td>
-                      <td className="px-3 py-3">
-                        <RiskBadge risk={target.risk} className="px-2 py-1 text-[0.6875rem]" />
-                      </td>
-                      <td className="px-3 py-3">
-                        <p className="text-[0.8125rem] font-semibold text-ink">{target.findings}</p>
-                        <div className="mt-1.5 w-16">
-                          <SeveritySplit counts={target.severity_counts} compact />
-                        </div>
-                      </td>
-                      <td className="px-3 py-3 text-[0.8125rem] font-medium text-ink">
-                        {target.coverage === null ? '—' : `${target.coverage}%`}
-                      </td>
-                      <td className="whitespace-nowrap px-5 py-3 text-right text-[0.8125rem] text-muted">
-                        {formatRelative(target.last_scan)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <EmptyState
-              icon={Globe}
-              title="No targets yet"
-              body="Run an assessment to start tracking targets."
-            />
-          )}
-        </Card>
 
         <Card>
           <CardHeader
@@ -388,7 +315,7 @@ export function AccountOverviewPage() {
           />
           {reports.length ? (
             <div className="divide-y divide-line">
-              {reports.slice(0, 4).map((report) => (
+              {reports.slice(0, 5).map((report) => (
                 <Link
                   key={report.id}
                   to={`/runs/${report.id}`}
@@ -420,52 +347,6 @@ export function AccountOverviewPage() {
               body="Sign in when you scan and the report will appear here."
             />
           )}
-        </Card>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-[1fr_0.55fr]">
-        <Card>
-          <CardHeader icon={Clock} title="Activity" />
-          {analytics.activity.length ? (
-            <div className="divide-y divide-line">
-              {analytics.activity.slice(0, 5).map((item) => (
-                <Link
-                  key={item.id}
-                  to={item.href}
-                  className="flex items-start gap-3 px-5 py-3 transition hover:bg-surface-soft/50"
-                >
-                  <ActivityGlyph type={item.type} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[0.8125rem] font-medium text-ink">{item.title}</p>
-                    <p className="mt-0.5 truncate text-[0.8125rem] text-muted">{item.detail}</p>
-                  </div>
-                  <span className="shrink-0 text-[0.8125rem] text-muted">{formatRelative(item.at)}</span>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <EmptyState icon={FileMagnifyingGlass} title="No activity yet" body="Scans and billing events appear here." />
-          )}
-        </Card>
-
-        <Card>
-          <CardHeader icon={CreditCard} title="Plan" href="/account/billing" />
-          <div className="p-4">
-            <p className="font-display text-[1.125rem] font-semibold tracking-tight text-ink">{planName}</p>
-            <p className="mt-1 text-[0.8125rem] text-muted">
-              {account.entitlements.subscriber && subscription
-                ? `${subscription.cancel_at_period_end ? 'Ends' : 'Renews'} ${formatDay(subscription.current_period_end)}`
-                : 'Limited preview'}
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <ButtonLink to="/account/billing" variant="secondary" size="sm">
-                Billing
-              </ButtonLink>
-              <ButtonLink to="/account/api" variant="secondary" size="sm">
-                API keys
-              </ButtonLink>
-            </div>
-          </div>
         </Card>
       </div>
     </div>

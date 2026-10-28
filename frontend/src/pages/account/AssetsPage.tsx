@@ -64,7 +64,7 @@ export function AssetsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Assets"
-        description="Each asset is grouped by hostname and shows the latest saved assessment. Re-testing adds a new report without losing history."
+        description="One card per hostname, showing the latest saved assessment."
         actions={
           <ButtonLink to="/account/new" size="sm">
             <Plus className="h-3.5 w-3.5" weight="bold" />
@@ -74,12 +74,12 @@ export function AssetsPage() {
       />
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard label="Assets tracked" value={targets.length} detail="Hostnames with at least one saved report" icon={Globe} />
-        <StatCard label="Needs attention" value={needsAttention} detail="Assets with critical or high findings" icon={Crosshair} />
+        <StatCard label="Assets tracked" value={targets.length} detail="Hostnames with saved reports" icon={Globe} />
+        <StatCard label="Needs attention" value={needsAttention} detail="Critical or high findings" icon={Crosshair} />
         <StatCard
           label="Average coverage"
           value={coverage === null ? '—' : `${coverage}%`}
-          detail="Requested modules completed"
+          detail="Modules complete"
           icon={ShieldCheck}
         />
       </div>
