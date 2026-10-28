@@ -27,7 +27,6 @@ import { Button, ButtonAnchor, ButtonLink } from './ui/Button';
 import { Badge, Dot, RiskBadge, SeverityBadge, StatusBadge } from './ui/Badge';
 import { PostureScore } from './ui/PostureScore';
 import { AssessmentBriefPanel } from './AssessmentBriefPanel';
-import { OrchestrationPanel } from './OrchestrationPanel';
 
 const severityOrder: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
 
@@ -309,11 +308,112 @@ export function ReportView({ run }: { run: Run }) {
         {tab === 'checks' ? <ChecksTable checks={checks} fullReport={fullReport} /> : null}
 
         {tab === 'actions' ? (
-          <div>
-            <AssessmentBriefPanel runId={run.id} enabled={fullReport} />
+          <div className="px-5 py-5 sm:px-7">
             {fullReport && run.orchestration ? (
-              <OrchestrationPanel plan={run.orchestration} />
-            ) : null}
+              <>
+                <h2 className="text-[0.82rem] font-bold text-ink">Remediation</h2>
+                {run.orchestration.summary?.decision ? (
+                  <p className="mt-1.5 max-w-3xl text-[0.8rem] leading-6 text-muted">
+                    {run.orchestration.summary.decision}
+                  </p>
+                ) : null}
+
+                <div className="mt-4 grid grid-cols-3 gap-2">
+                  <div className="rounded border border-line bg-surface p-3">
+                    <p className="text-[0.58rem] font-bold tracking-[0.04em] text-muted">
+                      Coverage
+                    </p>
+                    <p className="mt-0.5 font-display text-lg font-bold tracking-tight text-ink">
+                      {run.orchestration.coverage?.percent ?? 0}%
+                    </p>
+                  </div>
+                  <div className="rounded border border-line bg-surface p-3">
+                    <p className="text-[0.58rem] font-bold tracking-[0.04em] text-muted">
+                      Failed checks
+                    </p>
+                    <p className="mt-0.5 font-display text-lg font-bold tracking-tight text-ink">
+                      {run.orchestration.summary?.failed ?? 0}
+                    </p>
+                  </div>
+                  <div className="rounded border border-line bg-surface p-3">
+                    <p className="text-[0.58rem] font-bold tracking-[0.04em] text-muted">
+                      Ranked actions
+                    </p>
+                    <p className="mt-0.5 font-display text-lg font-bold tracking-tight text-ink">
+                      {run.orchestration.summary?.ranked_actions ?? run.orchestration.next_actions?.length ?? 0}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-[0.78rem] font-bold text-ink">Actions</h3>
+                    <span className="text-[0.66rem] font-semibold text-muted">Highest priority first</span>
+                  </div>
+                  {run.orchestration.next_actions?.length ? (
+                    <ol className="mt-2 space-y-1.5">
+                      {run.orchestration.next_actions.slice(0, 6).map((action, index) => (
+                        <li
+                          key={action.check_id}
+                          className="flex items-start gap-2.5 rounded border border-line bg-canvas/40 px-3 py-2.5"
+                        >
+                          <span className="mt-0.5 font-mono text-[0.64rem] font-bold text-muted">
+                            {String(index + 1).padStart(2, '0')}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <SeverityBadge severity={action.severity} />
+                              <span className="rounded bg-surface-soft px-1.5 py-0.5 text-[0.58rem] font-bold tracking-[0.04em] text-muted">
+                                {action.priority} · {action.confidence}
+                              </span>
+                              <span className="text-[0.66rem] font-medium text-muted">{action.module_name}</span>
+                            </div>
+                            <p className="mt-1 text-[0.8rem] font-semibold text-ink">{action.title}</p>
+                            <p className="mt-0.5 text-[0.74rem] leading-5 text-muted">
+                              {action.remediation || action.summary}
+                            </p>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="mt-2 flex items-start gap-2 rounded border border-line bg-canvas/40 px-3 py-2.5 text-[0.78rem] leading-6 text-muted">
+                      <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                      No actionable findings recorded.
+                    </p>
+                  )}
+                </div>
+
+                {run.orchestration.coverage?.missing_modules?.length ? (
+                  <details className="group mt-4 rounded border border-line px-3 py-2.5">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[0.76rem] font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                      <span>{run.orchestration.coverage.missing_modules.length} modules not requested</span>
+                      <ArrowRight className="h-3.5 w-3.5 text-muted transition group-open:rotate-90" aria-hidden="true" />
+                    </summary>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {run.orchestration.coverage.missing_modules.map((module) => (
+                        <span
+                          key={module.id}
+                          className="rounded border border-line bg-surface px-2 py-0.5 text-[0.66rem] font-medium text-muted"
+                        >
+                          {module.name}
+                        </span>
+                      ))}
+                    </div>
+                  </details>
+                ) : null}
+
+                <p className="mt-4 text-[0.66rem] leading-5 text-muted">
+                  Evidence manifest{' '}
+                  <code className="font-mono text-[0.64rem] text-muted-strong">
+                    {run.orchestration.evidence?.manifest_digest?.slice(0, 16)}…
+                  </code>
+                  {' '}· Human review required
+                </p>
+              </>
+            ) : (
+              <AssessmentBriefPanel runId={run.id} enabled={fullReport} />
+            )}
           </div>
         ) : null}
 
