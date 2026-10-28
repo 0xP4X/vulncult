@@ -12,6 +12,7 @@ from django.core.cache import cache
 
 from lab import LabManager
 from scanner.models import CheckResult, Finding, Run
+from opensearchpy import OpenSearch
 from verifier import sanitize_report
 
 logger = logging.getLogger(__name__)
@@ -108,6 +109,244 @@ api_limiter = RateLimiter(
 scan_semaphore = threading.BoundedSemaphore(max(1, settings.MAX_CONCURRENT_RUNS))
 _lab_manager: LabManager | None = None
 _lab_lock = threading.Lock()
+_opensearch: OpenSearch | None = None
+_opensearch_lock = threading.Lock()
+
+
+def _opensearch_client() -> OpenSearch | None:
+    """Build a client once; return None when search is disabled or unreachable."""
+    global _opensearch
+    if not settings.OPENSEARCH_ENABLED or not settings.OPENSEARCH_URL:
+        return None
+    if _opensearch is not None:
+        return _opensearch
+    with _opensearch_lock:
+        if _opensearch is None:
+            try:
+                client = OpenSearch(
+                    hosts=[settings.OPENSEARCH_URL],
+                    http_auth=(settings.OPENSEARCH_USERNAME, settings.OPENSEARCH_PASSWORD)
+                    if settings.OPENSEARCH_USERNAME
+                    else None,
+                    use_ssl=settings.OPENSEARCH_URL.startswith("https"),
+                    verify_certs=settings.OPENSEARCH_VERIFY_CERTS,
+                    timeout=5,
+                )
+                ensure_search_index(client)
+                _opensearch = client
+            except Exception:
+                logger.exception("opensearch client unavailable; search disabled")
+                return None
+    return _opensearch
+
+
+RUN_INDEX_SETTINGS = {
+    "settings": {
+        "index": {"number_of_shards": 1, "number_of_replicas": 0},
+        "analysis": {
+            "analyzer": {
+                "vv_path": {"type": "pattern", "pattern": "[/\\\\.]"},
+            }
+        },
+    },
+    "mappings": {
+        "properties": {
+            "run_id": {"type": "keyword"},
+            "owner_id": {"type": "keyword"},
+            "target": {"type": "text", "analyzer": "vv_path"},
+            "url": {"type": "text", "analyzer": "vv_path"},
+            "profile": {"type": "keyword"},
+            "risk": {"type": "keyword"},
+            "headline": {"type": "text"},
+            "findings": {"type": "integer"},
+            "checks": {"type": "integer"},
+            "authorized": {"type": "boolean"},
+            "modules": {"type": "keyword"},
+            "created_at": {"type": "date"},
+            "findings_flat": {
+                "type": "nested",
+                "properties": {
+                    "check_id": {"type": "keyword"},
+                    "title": {"type": "text"},
+                    "summary": {"type": "text"},
+                    "recommendation": {"type": "text"},
+                    "severity": {"type": "keyword"},
+                    "status": {"type": "keyword"},
+                    "module": {"type": "keyword"},
+                    "cves": {"type": "keyword"},
+                }
+            },
+        }
+    },
+}
+
+
+def ensure_search_index(client: OpenSearch) -> None:
+    if not client.indices.exists(index=settings.OPENSEARCH_INDEX):
+        client.indices.create(
+            index=settings.OPENSEARCH_INDEX,
+            body=RUN_INDEX_SETTINGS,
+            ignore=400,
+        )
+
+
+def run_document(run: Run) -> dict[str, Any]:
+    report = run.report if isinstance(run.report, dict) else {}
+    summary = report.get("summary") or {}
+    checks = report.get("checks") or []
+    findings = [
+        {
+            "check_id": check.get("id") or "",
+            "title": check.get("title") or "",
+            "summary": check.get("summary") or "",
+            "recommendation": check.get("recommendation") or "",
+            "severity": check.get("severity") or "",
+            "status": check.get("status") or "",
+            "module": check.get("module") or "",
+            "cves": check.get("cves") or [],
+        }
+        for check in checks
+        if check.get("status") in {"fail", "warn", "confirmed"}
+    ]
+    return {
+        "run_id": run.id,
+        "owner_id": str(run.owner_id) if run.owner_id else "",
+        "target": run.target,
+        "url": run.target,
+        "profile": run.profile,
+        "risk": run.risk,
+        "headline": run.headline,
+        "findings": run.findings,
+        "checks": len(checks),
+        "authorized": run.authorized,
+        "modules": run.modules,
+        "created_at": run.created_at.isoformat(),
+        "findings_flat": findings,
+    }
+
+
+def index_run(run: Run) -> None:
+    """Best-effort: search failures must not fail a scan."""
+    client = _opensearch_client()
+    if client is None:
+        return
+    try:
+        client.index(
+            index=settings.OPENSEARCH_INDEX,
+            id=run.id,
+            body=run_document(run),
+            refresh="wait_for",
+        )
+    except Exception:
+        logger.exception("failed to index run %s in opensearch", run.id)
+
+
+def remove_run(run_id: str) -> None:
+    client = _opensearch_client()
+    if client is None:
+        return
+    try:
+        client.delete(index=settings.OPENSEARCH_INDEX, id=run_id, ignore=[404])
+    except Exception:
+        logger.exception("failed to remove run %s from opensearch", run_id)
+
+
+def search_runs(
+    query: str,
+    *,
+    owner_id: int | None = None,
+    staff: bool = False,
+    limit: int = 20,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """Full-text search over runs the viewer is allowed to see."""
+    client = _opensearch_client()
+    if client is None:
+        return {"results": [], "total": 0, "error": "search unavailable"}
+    filters: list[dict[str, Any]] = []
+    if not staff:
+        filters.append(
+            {"term": {"owner_id": str(owner_id)}} if owner_id else {"term": {"owner_id": ""}}
+        )
+    body: dict[str, Any] = {
+        "query": {
+            "bool": {
+                "filter": filters,
+                "should": [
+                    {
+                        "match": {
+                            "target": {
+                                "query": query,
+                                "fuzziness": "AUTO",
+                                "operator": "and",
+                            }
+                        }
+                    },
+                    {"match": {"headline": {"query": query, "fuzziness": "AUTO"}}},
+                    {
+                        "nested": {
+                            "path": "findings_flat",
+                            "query": {
+                                "multi_match": {
+                                    "query": query,
+                                    "fields": [
+                                        "findings_flat.title",
+                                        "findings_flat.summary",
+                                        "findings_flat.recommendation",
+                                        "findings_flat.cves",
+                                    ],
+                                    "fuzziness": "AUTO",
+                                }
+                            },
+                            "inner_hits": {
+                                "size": 3,
+                                "_source": [
+                                    "findings_flat.check_id",
+                                    "findings_flat.title",
+                                    "findings_flat.severity",
+                                    "findings_flat.cves",
+                                ],
+                            },
+                        }
+                    },
+                ],
+                "minimum_should_match": 1,
+            }
+        },
+        "size": min(50, max(1, limit)),
+        "from": max(0, offset),
+    }
+    try:
+        response = client.search(index=settings.OPENSEARCH_INDEX, body=body)
+    except Exception:
+        logger.exception("opensearch query failed")
+        return {"results": [], "total": 0, "error": "search query failed"}
+    hits = response.get("hits", {})
+    total = int(hits.get("total", {}).get("value", 0))
+    results = []
+    for hit in hits.get("hits", []):
+        source = hit.get("_source", {})
+        matched = []
+        for inner in (
+            hit.get("inner_hits", {})
+            .get("findings_flat", {})
+            .get("hits", {})
+            .get("hits", [])
+        ):
+            matched.append(inner.get("_source", {}))
+        results.append(
+            {
+                "run_id": source.get("run_id"),
+                "target": source.get("target"),
+                "profile": source.get("profile"),
+                "risk": source.get("risk"),
+                "headline": source.get("headline"),
+                "findings": source.get("findings"),
+                "created_at": source.get("created_at"),
+                "matched_findings": matched,
+            }
+        )
+    return {"results": results, "total": total}
 
 
 def get_lab_manager() -> LabManager:
@@ -133,6 +372,9 @@ def save_run(report: dict[str, Any], max_runs: int | None = None, owner=None) ->
     stale_ids = list(scope.order_by("-created_at").values_list("id", flat=True)[keep:])
     if stale_ids:
         Run.objects.filter(id__in=stale_ids).delete()
+        for stale_id in stale_ids:
+            remove_run(stale_id)
+    index_run(run)
     return run
 
 

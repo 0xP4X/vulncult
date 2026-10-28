@@ -53,7 +53,7 @@ function CodeSample({ title, code }: { title: string; code: string }) {
         <p className="text-[0.8125rem] font-semibold text-ink">{title}</p>
         <CopyButton value={code} />
       </div>
-      <pre className="max-h-64 overflow-auto bg-surface-soft/40 px-3.5 py-3 text-[0.8125rem] leading-6 text-ink dark:bg-navy-900 dark:text-slate-200">
+      <pre className="max-h-64 overflow-auto bg-surface-soft px-3.5 py-3 text-[0.8125rem] leading-6 text-ink dark:bg-surface-soft">
         <code>{code}</code>
       </pre>
     </div>

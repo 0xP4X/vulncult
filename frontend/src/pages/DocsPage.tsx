@@ -4,6 +4,88 @@ import { ArrowLeft, BookOpen, FileText } from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import { cn } from '../lib/utils';
 import { Container } from '../components/ui/Container';
+import type { DocBlock } from '../lib/types';
+
+function DocBlockView({ block }: { block: DocBlock }) {
+  if (block.type === 'heading') {
+    return (
+      <h3 className="mt-8 mb-3 font-display text-lg font-bold tracking-tight text-ink first:mt-0">
+        {block.text}
+      </h3>
+    );
+  }
+  if (block.type === 'paragraph') {
+    return (
+      <p
+        className="mb-4 text-[0.9rem] leading-7 text-muted"
+        dangerouslySetInnerHTML={{ __html: block.html }}
+      />
+    );
+  }
+  if (block.type === 'list') {
+    const Tag = block.ordered ? 'ol' : 'ul';
+    return (
+      <Tag
+        className={cn(
+          'mb-5 space-y-2 pl-5 text-[0.9rem] leading-7 text-muted',
+          block.ordered ? 'list-decimal' : 'list-disc',
+        )}
+      >
+        {block.items.map((item, index) => (
+          <li key={index} dangerouslySetInnerHTML={{ __html: item }} />
+        ))}
+      </Tag>
+    );
+  }
+  if (block.type === 'quote') {
+    return (
+      <blockquote
+        className="mb-5 border-l-2 border-brand-500 pl-4 text-[0.9rem] leading-7 text-muted"
+        dangerouslySetInnerHTML={{ __html: block.html }}
+      />
+    );
+  }
+  if (block.type === 'code') {
+    return (
+      <pre className="mb-5 overflow-auto rounded-md border border-line bg-surface-soft p-4 text-[0.8rem] leading-6 text-ink">
+        <code>{block.code}</code>
+      </pre>
+    );
+  }
+  if (block.type === 'table') {
+    return (
+      <div className="mb-6 overflow-auto rounded-md border border-line">
+        <table className="w-full text-left text-[0.84rem]">
+          <thead className="bg-surface-soft">
+            <tr>
+              {block.head.map((cell, index) => (
+                <th
+                  key={index}
+                  className="px-4 py-2.5 font-semibold text-ink"
+                  dangerouslySetInnerHTML={{ __html: cell }}
+                />
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {block.rows.map((row, rowIndex) => (
+              <tr key={rowIndex} className="border-t border-line">
+                {row.map((cell, cellIndex) => (
+                  <td
+                    key={cellIndex}
+                    className="px-4 py-2.5 text-muted"
+                    dangerouslySetInnerHTML={{ __html: cell }}
+                  />
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+  return null;
+}
 
 export function DocsPage() {
   const { slug = '' } = useParams();
@@ -33,7 +115,7 @@ export function DocsPage() {
               Documents
             </p>
             <nav className="mt-3 flex gap-1.5 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
-              {(docs.data ?? []).map((item) => (
+              {(docs.data?.documents ?? []).map((item) => (
                 <Link
                   key={item.slug}
                   to={`/docs/${item.slug}`}
@@ -76,10 +158,37 @@ export function DocsPage() {
                 </Link>
               </div>
             ) : (
-              <div
-                className="prose-docs"
-                dangerouslySetInnerHTML={{ __html: doc.data?.html ?? '' }}
-              />
+              <>
+                <header className="mb-8">
+                  {doc.data?.category ? (
+                    <p className="mb-2 text-[0.68rem] font-bold tracking-[0.08em] uppercase text-muted">
+                      {doc.data.category}
+                    </p>
+                  ) : null}
+                  <h1 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+                    {doc.data?.title}
+                  </h1>
+                  {doc.data?.summary ? (
+                    <p className="mt-3 max-w-2xl text-[0.95rem] leading-7 text-muted">
+                      {doc.data.summary}
+                    </p>
+                  ) : null}
+                </header>
+                <div className="space-y-6">
+                  {(doc.data?.sections ?? []).map((section, sectionIndex) => (
+                    <section key={sectionIndex}>
+                      {section.heading ? (
+                        <h2 className="mb-4 mt-10 font-display text-xl font-bold tracking-tight text-ink first:mt-0">
+                          {section.heading}
+                        </h2>
+                      ) : null}
+                      {section.blocks.map((block, blockIndex) => (
+                        <DocBlockView key={blockIndex} block={block} />
+                      ))}
+                    </section>
+                  ))}
+                </div>
+              </>
             )}
           </article>
         </div>

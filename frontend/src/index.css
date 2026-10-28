@@ -1,57 +1,88 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/roboto";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --canvas: #f6f8fa;
-  --surface: #ffffff;
-  --surface-soft: #eef2f6;
+  --canvas: #fbfaf9;
+  --surface: #faf9f8;
+  --surface-soft: #f4f2ef;
   --surface-raised: #ffffff;
-  --ink: #101828;
-  --muted: #5b6675;
-  --muted-strong: #3d4859;
-  --line: #e1e6ec;
-  --line-strong: #cbd3dd;
-  --brand-50: #fff4ef;
-  --brand-100: #ffe4d9;
-  --brand-200: #ffc7b3;
-  --brand-300: #ffa184;
-  --brand-400: #fa7750;
-  --brand-500: #e8512e;
-  --brand-600: #cc3d1c;
-  --brand-700: #a93015;
-  --navy-700: #1d304c;
-  --navy-800: #15243a;
-  --navy-900: #0e1a2b;
+  --ink: #191c20;
+  --muted: #6b7280;
+  --muted-strong: #24292f;
+  --line: #e2dfdb;
+  --line-strong: #8b949e;
+  --navy-50: #f0f4f8;
+  --navy-700: #1f2328;
+  --navy-900: #0b0b0c;
+  --lime: #a3e46d;
+  --lime-soft: rgba(163, 228, 109, 0.12);
+  --brand-50: #edf7f2;
+  --brand-100: #d6eee2;
+  --brand-200: #a9ddc7;
+  --brand-300: #6cc4a5;
+  --brand-400: #2f9e6d;
+  --brand-500: #0d8a63;
+  --brand-600: #0b7354;
+  --brand-700: #095c43;
+
+  --posture-good-from: #0d8a63;
+  --posture-good-to: #0d8a63;
+  --posture-fair-from: #c98a1b;
+  --posture-fair-to: #c98a1b;
+  --posture-poor-from: #cd5a28;
+  --posture-poor-to: #cd5a28;
+  --posture-bad-from: #c0392b;
+  --posture-bad-to: #c0392b;
+
+  --severity-critical: #ef4444;
+  --severity-high: #f97316;
+  --severity-medium: #f59e0b;
+  --severity-low: #22c55e;
+  --severity-info: #64748b;
+  --status-pass: #10b981;
+  --status-confirmed: #3b82f6;
+  --status-warn: #f59e0b;
 }
 
 .dark {
-  --canvas: #0c1118;
-  --surface: #121924;
-  --surface-soft: #171f2c;
-  --surface-raised: #1a2331;
-  --ink: #f3f5f8;
-  --muted: #9aa4b2;
-  --muted-strong: #c3cad4;
-  --line: #243040;
-  --line-strong: #324156;
-  --brand-50: rgba(232, 81, 46, 0.1);
-  --brand-100: rgba(232, 81, 46, 0.16);
-  --brand-200: rgba(232, 81, 46, 0.28);
-  --brand-300: #ffa184;
-  --brand-400: #fa7750;
-  --brand-500: #f2623d;
-  --brand-600: #ff7955;
-  --brand-700: #ff9a7c;
-  --navy-700: #243853;
-  --navy-800: #17263b;
-  --navy-900: #0e1a2b;
+  --canvas: #0d1117;
+  --surface: #0d1117;
+  --surface-soft: #16181c;
+  --surface-raised: #1a1d22;
+  --ink: #e4e7ea;
+  --muted: #9aa1a9;
+  --muted-strong: #cfd3d8;
+  --line: #24272c;
+  --line-strong: #5b6169;
+  --navy-50: #17191d;
+  --navy-700: #1f2328;
+  --navy-900: #0b0b0c;
+  --lime: #a3e46d;
+  --lime-soft: rgba(163, 228, 109, 0.1);
+  --brand-50: rgba(13, 138, 99, 0.14);
+  --brand-100: rgba(13, 138, 99, 0.18);
+  --brand-200: rgba(13, 138, 99, 0.28);
+  --brand-300: #6cc4a5;
+  --brand-400: #2f9e6d;
+  --brand-500: #4ade80;
+  --brand-600: #86efac;
+  --brand-700: #bbf7d0;
+
+  --posture-good-from: #4ade80;
+  --posture-good-to: #4ade80;
+  --posture-fair-from: #fbbf24;
+  --posture-fair-to: #fbbf24;
+  --posture-poor-from: #fb923c;
+  --posture-poor-to: #fb923c;
+  --posture-bad-from: #f87171;
+  --posture-bad-to: #f87171;
 }
 
 @theme inline {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Roboto Variable", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
 
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -63,6 +94,10 @@
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
 
+  --color-navy-700: var(--navy-700);
+  --color-navy-900: var(--navy-900);
+  --color-lime: var(--lime);
+
   --color-brand-50: var(--brand-50);
   --color-brand-100: var(--brand-100);
   --color-brand-200: var(--brand-200);
@@ -72,58 +107,32 @@
   --color-brand-600: var(--brand-600);
   --color-brand-700: var(--brand-700);
 
-  --color-navy-700: var(--navy-700);
-  --color-navy-800: var(--navy-800);
-  --color-navy-900: var(--navy-900);
+  --color-posture-good-from: var(--posture-good-from);
+  --color-posture-good-to: var(--posture-good-to);
+  --color-posture-fair-from: var(--posture-fair-from);
+  --color-posture-fair-to: var(--posture-fair-to);
+  --color-posture-poor-from: var(--posture-poor-from);
+  --color-posture-poor-to: var(--posture-poor-to);
+  --color-posture-bad-from: var(--posture-bad-from);
+  --color-posture-bad-to: var(--posture-bad-to);
 
-  --shadow-soft: 0 1px 2px rgba(23, 26, 31, 0.04), 0 16px 40px -24px rgba(23, 26, 31, 0.18);
-  --shadow-card: 0 1px 2px rgba(23, 26, 31, 0.04), 0 24px 60px -32px rgba(23, 26, 31, 0.22);
-  --shadow-float: 0 18px 48px -18px rgba(23, 26, 31, 0.28);
+  --color-severity-critical: var(--severity-critical);
+  --color-severity-high: var(--severity-high);
+  --color-severity-medium: var(--severity-medium);
+  --color-severity-low: var(--severity-low);
+  --color-severity-info: var(--severity-info);
+  --color-status-pass: var(--status-pass);
+  --color-status-warn: var(--status-warn);
+  --color-status-confirmed: var(--status-confirmed);
 
-  --animate-fade-up: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-fade-in: fade-in 0.4s ease-out both;
-  --animate-float: float 7s ease-in-out infinite;
-  --animate-pulse-soft: pulse-soft 2.4s ease-in-out infinite;
-}
+  --shadow-soft: none;
+  --shadow-card: none;
+  --shadow-float: none;
 
-@keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
-}
-
-@keyframes pulse-soft {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
+  --animate-fade-up: none;
+  --animate-fade-in: none;
+  --animate-float: none;
+  --animate-pulse-soft: none;
 }
 
 @layer base {
@@ -171,7 +180,7 @@
   .prose-docs h3,
   .prose-docs h4 {
     color: var(--ink);
-    font-family: var(--font-display);
+    font-family: var(--font-sans);
     letter-spacing: -0.02em;
     line-height: 1.25;
   }

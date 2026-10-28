@@ -122,11 +122,25 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "description": "Flags session cookies missing Secure, HttpOnly or SameSite protections.",
     },
     {
+        "id": "cookies_deep",
+        "name": "Cookie deep analysis",
+        "category": "Web",
+        "severity": "medium",
+        "description": "Inspects cookie prefixes, domain/path scope, expiration and cross-site leakage.",
+    },
+    {
         "id": "cors",
         "name": "CORS policy",
         "category": "Web",
         "severity": "high",
         "description": "Detects reflected origins and wildcard policies that expose authenticated data.",
+    },
+    {
+        "id": "cors_deep",
+        "name": "CORS deep analysis",
+        "category": "Web",
+        "severity": "high",
+        "description": "Tests null-origin, preflight, and credential-bearing origin reflection behavior.",
     },
     {
         "id": "methods",
@@ -136,11 +150,25 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "description": "Reviews advertised methods and highlights risky options such as TRACE.",
     },
     {
+        "id": "methods_deep",
+        "name": "HTTP methods (deep)",
+        "category": "Web",
+        "severity": "medium",
+        "description": "Probes a wider method set and checks Allow/Access-Control headers for consistency.",
+    },
+    {
         "id": "disclosure",
         "name": "Server disclosure",
         "category": "Web",
         "severity": "low",
         "description": "Identifies banners and version headers that help attackers fingerprint the stack.",
+    },
+    {
+        "id": "tech_fingerprint",
+        "name": "Technology fingerprint",
+        "category": "Web",
+        "severity": "low",
+        "description": "Fingerprints frameworks, CMS, and libraries from headers, cookies, and body markers.",
     },
     {
         "id": "listing",
@@ -157,11 +185,109 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "description": "Confirms encrypted transport and evaluates HTTP Strict Transport Security.",
     },
     {
+        "id": "hsts_preload",
+        "name": "HSTS preload eligibility",
+        "category": "Transport",
+        "severity": "low",
+        "description": "Checks whether the HSTS policy meets browser preload-list requirements.",
+    },
+    {
+        "id": "redirects",
+        "name": "Redirect chain",
+        "category": "Transport",
+        "severity": "medium",
+        "description": "Reviews redirect chains for open redirects, protocol downgrades, and loops.",
+    },
+    {
         "id": "exposure",
         "name": "Sensitive files",
         "category": "Exposure",
         "severity": "high",
         "description": "Checks a short list of high-signal paths such as .git, .env and server status pages.",
+    },
+    {
+        "id": "securitytxt",
+        "name": "security.txt",
+        "category": "Exposure",
+        "severity": "low",
+        "description": "Validates RFC 9116 security.txt presence, fields, and expiry.",
+    },
+    {
+        "id": "robots",
+        "name": "robots.txt & sitemap",
+        "category": "Exposure",
+        "severity": "low",
+        "description": "Parses robots.txt for disallowed paths and referenced sitemaps.",
+    },
+    {
+        "id": "api_discovery",
+        "name": "API discovery",
+        "category": "Exposure",
+        "severity": "medium",
+        "description": "Looks for OpenAPI/Swagger, GraphQL, and well-known API metadata endpoints.",
+    },
+    {
+        "id": "infoleak",
+        "name": "Information leakage",
+        "category": "Web",
+        "severity": "medium",
+        "description": "Detects source maps, comments, debug output, and verbose error messages.",
+    },
+    {
+        "id": "mixed_content",
+        "name": "Mixed content",
+        "category": "Web",
+        "severity": "medium",
+        "description": "Detects HTTP subresources referenced from an HTTPS page.",
+    },
+    {
+        "id": "csp_deep",
+        "name": "CSP deep analysis",
+        "category": "Web",
+        "severity": "medium",
+        "description": "Analyzes CSP directives for bypasses, missing defaults, and unsafe sources.",
+    },
+    {
+        "id": "clickjacking",
+        "name": "Clickjacking",
+        "category": "Web",
+        "severity": "medium",
+        "description": "Checks frame-ancestors and X-Frame-Options for framing protection.",
+    },
+    {
+        "id": "subresource",
+        "name": "Subresource integrity",
+        "category": "Web",
+        "severity": "medium",
+        "description": "Verifies integrity attributes on externally loaded scripts and stylesheets.",
+    },
+    {
+        "id": "js_deps",
+        "name": "JavaScript dependencies",
+        "category": "Web",
+        "severity": "info",
+        "description": "Inventories client-side scripts and known library versions (passive).",
+    },
+    {
+        "id": "cache_headers",
+        "name": "Cache control",
+        "category": "Web",
+        "severity": "low",
+        "description": "Detects sensitive responses cached by shared or browser caches.",
+    },
+    {
+        "id": "cdn_waf",
+        "name": "CDN & WAF hints",
+        "category": "Edge",
+        "severity": "info",
+        "description": "Identifies CDN, reverse proxy, and WAF providers from response headers.",
+    },
+    {
+        "id": "email_auth",
+        "name": "Email authentication",
+        "category": "Email",
+        "severity": "medium",
+        "description": "Checks SPF, DKIM, and DMARC DNS records for the target domain.",
     },
     {
         "id": "php2shell",
@@ -177,20 +303,42 @@ MODULE_CATALOG: list[dict[str, Any]] = [
 PROFILES: dict[str, list[str]] = {
     "full": [module["id"] for module in MODULE_CATALOG],
     "free": ["headers", "cookies"],
-    "web": ["headers", "cookies", "cors", "methods", "disclosure", "listing"],
-    "infrastructure": ["tls", "methods", "disclosure", "exposure"],
+    "web": ["headers", "cookies", "cookies_deep", "cors", "cors_deep", "methods", "methods_deep", "disclosure", "tech_fingerprint", "listing", "securitytxt", "robots", "api_discovery", "infoleak", "mixed_content", "csp_deep", "clickjacking", "subresource", "js_deps", "cache_headers"],
+    "transport": ["tls", "hsts_preload", "redirects"],
+    "exposure": ["exposure", "securitytxt", "robots", "api_discovery", "infoleak", "mixed_content"],
+    "email": ["email_auth"],
+    "edge": ["cdn_waf"],
+    "infrastructure": ["tls", "methods", "disclosure", "exposure", "cdn_waf"],
     "php": ["php2shell"],
 }
 
 MODULE_CHECK_IDS: dict[str, list[str]] = {
     "headers": ["security_headers"],
     "cookies": ["cookies"],
+    "cookies_deep": ["cookie_attributes_deep"],
     "cors": ["cors"],
+    "cors_deep": ["cors_deep"],
     "methods": ["http_methods"],
+    "methods_deep": ["http_methods_deep"],
     "disclosure": ["server_disclosure"],
+    "tech_fingerprint": ["tech_fingerprint"],
     "listing": ["directory_listing"],
     "tls": ["tls", "hsts", "tls_certificate", "tls_protocols"],
+    "hsts_preload": ["hsts_preload"],
+    "redirects": ["redirect_chain"],
     "exposure": ["exposed_files"],
+    "securitytxt": ["security_txt"],
+    "robots": ["robots_txt"],
+    "api_discovery": ["api_discovery"],
+    "infoleak": ["info_leak"],
+    "mixed_content": ["mixed_content"],
+    "csp_deep": ["csp_deep"],
+    "clickjacking": ["clickjacking"],
+    "subresource": ["subresource_integrity"],
+    "js_deps": ["js_dependencies"],
+    "cache_headers": ["cache_control"],
+    "cdn_waf": ["cdn_waf"],
+    "email_auth": ["email_authentication"],
     "php2shell": [
         "version",
         "deployment",
@@ -2327,6 +2475,1134 @@ def check_exposed_files(target: Target) -> Check:
     )
 
 
+def _csp_directives(value: str) -> dict[str, list[str]]:
+    directives: dict[str, list[str]] = {}
+    for part in (value or "").split(";"):
+        tokens = part.strip().split()
+        if not tokens:
+            continue
+        directives[tokens[0].lower()] = tokens[1:]
+    return directives
+
+def _csp_effective(directives: dict[str, list[str]], name: str) -> list[str] | None:
+    if name in directives:
+        return directives[name]
+    if name in {"script-src", "style-src", "img-src", "connect-src", "font-src", "media-src", "object-src"}:
+        return directives.get("default-src")
+    return None
+
+# --------------------------------------------------------------------------
+# Exposure
+# --------------------------------------------------------------------------
+
+def check_security_txt(target: Target) -> Check:
+    started = time.monotonic()
+    urls = [target.base_url + "/.well-known/security.txt", target.base_url + "/security.txt"]
+    chosen = ""
+    body = ""
+    status_code: Any = None
+    for url in urls:
+        response = request_once("GET", url, timeout=6.0, verify_tls=target.verify_tls)
+        if response["ok"] and response["status"] == 200 and "contact" in (response["body"] or "").lower():
+            chosen, body, status_code = url, response["body"] or "", response["status"]
+            break
+        if status_code is None:
+            status_code = response["status"]
+    duration = int((time.monotonic() - started) * 1000)
+    if not chosen:
+        return Check(
+            id="security_txt",
+            title="security.txt policy",
+            status="warn",
+            severity="low",
+            summary="No RFC 9116 security.txt policy was found.",
+            evidence={"tested": urls, "status": status_code},
+            recommendation="Publish /.well-known/security.txt with a Contact field and an Expires date.",
+            duration_ms=duration,
+        )
+    fields: dict[str, list[str]] = {}
+    for line in body.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or ":" not in line:
+            continue
+        name, _, value = line.partition(":")
+        fields.setdefault(name.strip().lower(), []).append(value.strip())
+    expires_raw = (fields.get("expires") or [""])[0]
+    expired = False
+    if expires_raw:
+        try:
+            expires_at = datetime.fromisoformat(expires_raw.replace("Z", "+00:00"))
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            expired = expires_at < datetime.now(timezone.utc)
+        except ValueError:
+            expired = False
+    has_contact = bool(fields.get("contact"))
+    evidence = {
+        "url": chosen,
+        "fields": {name: values for name, values in fields.items() if name != "expires"},
+        "expires": expires_raw,
+        "expired": expired,
+    }
+    if not has_contact:
+        return Check(
+            id="security_txt",
+            title="security.txt policy",
+            status="warn",
+            severity="low",
+            summary="security.txt is published but has no Contact field.",
+            evidence=evidence,
+            recommendation="Add at least one Contact field so researchers can reach you.",
+            duration_ms=duration,
+        )
+    if not expires_raw:
+        return Check(
+            id="security_txt",
+            title="security.txt policy",
+            status="warn",
+            severity="low",
+            summary="security.txt is published but has no Expires field.",
+            evidence=evidence,
+            recommendation="Add an Expires field so the policy is refreshed deliberately.",
+            duration_ms=duration,
+        )
+    if expired:
+        return Check(
+            id="security_txt",
+            title="security.txt policy",
+            status="warn",
+            severity="low",
+            summary=f"security.txt is published but expired on {expires_raw}.",
+            evidence=evidence,
+            recommendation="Update the Expires date and re-review the policy.",
+            duration_ms=duration,
+        )
+    return Check(
+        id="security_txt",
+        title="security.txt policy",
+        status="pass",
+        severity="info",
+        summary="A current security.txt policy with Contact and Expires fields is published.",
+        evidence=evidence,
+        recommendation="Keep the policy current and review it each release cycle.",
+        duration_ms=duration,
+    )
+
+def check_robots_txt(target: Target) -> Check:
+    started = time.monotonic()
+    url = target.base_url + "/robots.txt"
+    response = request_once("GET", url, timeout=6.0, verify_tls=target.verify_tls)
+    duration = int((time.monotonic() - started) * 1000)
+    body = response["body"] or ""
+    if not response["ok"] or response["status"] != 200 or "<html" in body[:200].lower():
+        return Check(
+            id="robots_txt",
+            title="robots.txt & sitemap",
+            status="info",
+            severity="info",
+            summary="No robots.txt file was returned.",
+            evidence={"url": url, "status": response["status"], "error": response["error"]},
+            recommendation="Publish robots.txt if crawler guidance is intended.",
+            duration_ms=duration,
+        )
+    disallowed: list[str] = []
+    allowed: list[str] = []
+    sitemaps: list[str] = []
+    for line in body.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if ":" not in line:
+            continue
+        name, _, value = line.partition(":")
+        name = name.strip().lower()
+        value = value.strip()
+        if not value:
+            continue
+        if name == "disallow":
+            disallowed.append(value)
+        elif name == "allow":
+            allowed.append(value)
+        elif name == "sitemap":
+            sitemaps.append(value)
+    evidence = {
+        "url": url,
+        "disallow": disallowed[:50],
+        "allow": allowed[:50],
+        "sitemaps": sitemaps[:20],
+        "disallow_count": len(disallowed),
+    }
+    sensitive = [
+        path
+        for path in disallowed
+        if re.match(r"^/(admin|backup|config|private|internal|api|db|sql|logs?|tmp)", path, re.IGNORECASE)
+    ]
+    if sensitive:
+        return Check(
+            id="robots_txt",
+            title="robots.txt & sitemap",
+            status="warn",
+            severity="low",
+            summary=(
+                "robots.txt discloses "
+                f"{len(sensitive)} sensitive-looking path(s): "
+                + ", ".join(sensitive[:5])
+                + "."
+            ),
+            evidence={**evidence, "sensitive_paths": sensitive[:20]},
+            recommendation=(
+                "robots.txt is public. Do not use it to hide sensitive paths — "
+                "enforce access control on the paths themselves."
+            ),
+            duration_ms=duration,
+        )
+    if sitemaps:
+        return Check(
+            id="robots_txt",
+            title="robots.txt & sitemap",
+            status="info",
+            severity="info",
+            summary=f"robots.txt publishes {len(sitemaps)} sitemap reference(s).",
+            evidence=evidence,
+            recommendation="Keep sitemaps current and confirm they do not expose internal URLs.",
+            duration_ms=duration,
+        )
+    return Check(
+        id="robots_txt",
+        title="robots.txt & sitemap",
+        status="info",
+        severity="info",
+        summary="robots.txt is published without sitemap references.",
+        evidence=evidence,
+        recommendation="Add a Sitemap directive when you maintain a sitemap.",
+        duration_ms=duration,
+    )
+
+def check_api_discovery(target: Target) -> Check:
+    started = time.monotonic()
+    probes = [
+        ("/openapi.json", lambda b, c: '"openapi"' in b[:4000]),
+        ("/swagger.json", lambda b, c: '"swagger"' in b[:4000]),
+        ("/api-docs", lambda b, c: "swagger" in b[:4000].lower() or "openapi" in b[:4000].lower()),
+        ("/swagger-ui.html", lambda b, c: "swagger" in b[:4000].lower()),
+        ("/graphql", lambda b, c: ('"__typename"' in b or "graphql" in b[:2000].lower()) and "<!doctype html>" not in b[:200].lower()),
+        ("/.well-known/openid-configuration", lambda b, c: '"issuer"' in b[:4000] and b.strip().startswith("{")),
+        ("/.well-known/change-password", lambda b, c: c in (302, 303) and "<!doctype html>" not in b[:200].lower()),
+    ]
+    hits: list[dict[str, Any]] = []
+    attempts: list[dict[str, Any]] = []
+    for path, test in probes:
+        timeout = _budget_timeout(6.0)
+        if timeout is None:
+            break
+        url = target.base_url + path
+        response = request_once("GET", url, timeout=timeout, verify_tls=target.verify_tls)
+        body = response["body"] or ""
+        hit = bool(response["ok"] and response["status"] == 200 and test(body, response["status"]))
+        attempts.append({"path": path, "status": response["status"], "detected": hit})
+        if hit:
+            hits.append({"path": path, "status": response["status"], "bytes": len(body)})
+    duration = int((time.monotonic() - started) * 1000)
+    evidence = {"attempts": attempts, "hits": hits}
+    if hits:
+        return Check(
+            id="api_discovery",
+            title="API metadata discovery",
+            status="warn",
+            severity="low",
+            summary=(
+                "Public API metadata is reachable at "
+                + ", ".join(hit["path"] for hit in hits)
+                + "."
+            ),
+            evidence=evidence,
+            recommendation=(
+                "Confirm the schema is meant to be public. Restrict interactive documentation "
+                "in production if the API is not an advertised product surface."
+            ),
+            duration_ms=duration,
+        )
+    return Check(
+        id="api_discovery",
+        title="API metadata discovery",
+        status="pass",
+        severity="info",
+        summary="No public API schema or documentation endpoints were found.",
+        evidence=evidence,
+        recommendation="Keep schema endpoints private unless the API is intentionally public.",
+        duration_ms=duration,
+    )
+
+# --------------------------------------------------------------------------
+# Web policy depth
+# --------------------------------------------------------------------------
+
+def check_cookies_deep(target: Target, meta: dict[str, Any]) -> Check:
+    raw_cookies = meta.get("set_cookie") or []
+    if not raw_cookies:
+        return Check(
+            id="cookie_attributes_deep",
+            title="Cookie scope and lifetime",
+            status="info",
+            severity="info",
+            summary="No cookies were set by the landing page.",
+            evidence={"cookies": []},
+            recommendation="Re-check after authenticating to inspect session cookies.",
+        )
+    parsed: list[dict[str, Any]] = []
+    problems: list[str] = []
+    for raw in raw_cookies[:20]:
+        parts = [part.strip() for part in str(raw).split(";")]
+        name = parts[0].split("=", 1)[0].strip()
+        attrs = {}
+        for part in parts[1:]:
+            key, _, value = part.partition("=")
+            attrs[key.strip().lower()] = value.strip()
+        flags = {key for key in attrs}
+        domain = attrs.get("domain", "")
+        path = attrs.get("path", "")
+        max_age = attrs.get("max-age", "")
+        same_site = attrs.get("samesite", "")
+        prefixed = name.startswith("__Host-") or name.startswith("__Secure-")
+        entry = {
+            "name": name,
+            "domain": domain,
+            "path": path,
+            "max_age": max_age,
+            "same_site": same_site,
+            "secure": "secure" in flags,
+            "http_only": "httponly" in flags,
+            "prefixed": prefixed,
+        }
+        parsed.append(entry)
+        if same_site.lower() not in {"lax", "strict", "none"}:
+            problems.append(f"{name} has no SameSite attribute")
+        elif same_site.lower() == "none" and "secure" not in flags:
+            problems.append(f"{name} uses SameSite=None without Secure")
+        if not domain and _session_cookie(name) and "secure" not in flags:
+            problems.append(f"{name} is a session cookie without Secure")
+        if name.startswith("__Host-") and (domain or path not in {"", "/"} or "secure" not in flags):
+            problems.append(f"{name} violates the __Host- prefix contract")
+        if name.startswith("__Secure-") and "secure" not in flags:
+            problems.append(f"{name} violates the __Secure- prefix contract")
+    evidence = {"cookies": parsed, "problems": problems}
+    if problems:
+        return Check(
+            id="cookie_attributes_deep",
+            title="Cookie scope and lifetime",
+            status="warn",
+            severity="medium",
+            summary=f"{len(problems)} cookie scope or prefix issue(s) detected.",
+            evidence=evidence,
+            recommendation="Tighten cookie scope: explicit Path, no parent-domain wildcards, and correct prefixes.",
+        )
+    return Check(
+        id="cookie_attributes_deep",
+        title="Cookie scope and lifetime",
+        status="pass",
+        severity="info",
+        summary=f"Cookie scope looks correct across {len(parsed)} cookie(s).",
+        evidence=evidence,
+        recommendation="Keep cookie prefixes and scopes aligned with the authentication design.",
+    )
+
+def check_cors_deep(target: Target, path: str) -> Check:
+    started = time.monotonic()
+    url = target.base_url + path
+    results: dict[str, Any] = {}
+    findings: list[str] = []
+
+    null_response = request_once(
+        "GET", url, headers={"Origin": "null"}, timeout=6.0, verify_tls=target.verify_tls
+    )
+    if null_response["ok"]:
+        acao = _get_header(null_response["headers"], "Access-Control-Allow-Origin")
+        results["null_origin"] = acao
+        if acao == "null":
+            findings.append("the target trusts the null origin")
+    preflight = request_once(
+        "OPTIONS",
+        url,
+        headers={
+            "Origin": "https://scanner.vulncult.invalid",
+            "Access-Control-Request-Method": "DELETE",
+            "Access-Control-Request-Headers": "authorization",
+        },
+        timeout=6.0,
+        verify_tls=target.verify_tls,
+    )
+    if preflight["ok"]:
+        results["preflight"] = {
+            "status": preflight["status"],
+            "allow_origin": _get_header(preflight["headers"], "Access-Control-Allow-Origin"),
+            "allow_methods": _get_header(preflight["headers"], "Access-Control-Allow-Methods"),
+            "allow_headers": _get_header(preflight["headers"], "Access-Control-Allow-Headers"),
+            "allow_credentials": _get_header(
+                preflight["headers"], "Access-Control-Allow-Credentials"
+            ),
+        }
+        if results["preflight"]["allow_origin"] == "*" and results["preflight"][
+            "allow_credentials"
+        ].lower() == "true":
+            findings.append("preflight combines a wildcard origin with credentials")
+        allowed_methods = (results["preflight"]["allow_methods"] or "").upper()
+        if "*" in allowed_methods:
+            findings.append("preflight allows any method")
+    duration = int((time.monotonic() - started) * 1000)
+    evidence = {"url": url, "results": results}
+    if findings:
+        return Check(
+            id="cors_deep",
+            title="CORS edge cases",
+            status="fail",
+            severity="high",
+            summary="CORS edge-case review found: " + "; ".join(findings) + ".",
+            evidence=evidence,
+            recommendation="Reject the null origin, use an explicit method allowlist, and never pair wildcards with credentials.",
+            duration_ms=duration,
+        )
+    return Check(
+        id="cors_deep",
+        title="CORS edge cases",
+        status="pass",
+        severity="info",
+        summary="Null-origin and preflight probes returned no permissive CORS policy.",
+        evidence=evidence,
+        recommendation="Keep the allowlist explicit and re-test after origin changes.",
+        duration_ms=duration,
+    )
+
+def check_http_methods_deep(target: Target, path: str) -> Check:
+    started = time.monotonic()
+    url = target.base_url + path
+    probed = ("GET", "HEAD", "OPTIONS", "TRACE", "PUT", "DELETE", "PATCH", "CONNECT")
+    observed: dict[str, Any] = {}
+    risky: list[str] = []
+    for method in probed:
+        timeout = _budget_timeout(5.0)
+        if timeout is None:
+            break
+        response = request_once(method, url, timeout=timeout, verify_tls=target.verify_tls)
+        observed[method] = {"status": response["status"], "error": response["error"]}
+        if method == "TRACE" and response["ok"] and response["status"] < 400:
+            risky.append("TRACE is accepted")
+        if method in {"PUT", "DELETE", "PATCH"} and response["ok"] and response["status"] < 300:
+            risky.append(f"{method} returned {response['status']} on the landing page")
+    duration = int((time.monotonic() - started) * 1000)
+    allow = _get_header(
+        (request_once("OPTIONS", url, timeout=5.0, verify_tls=target.verify_tls)["headers"]), "Allow"
+    )
+    evidence = {"url": url, "probed": observed, "allow": allow}
+    if risky:
+        return Check(
+            id="http_methods_deep",
+            title="HTTP method surface (deep)",
+            status="warn",
+            severity="medium",
+            summary="Risky method behavior: " + "; ".join(risky) + ".",
+            evidence=evidence,
+            recommendation="Disable TRACE and reject state-changing methods on static or public paths.",
+            duration_ms=duration,
+        )
+    return Check(
+        id="http_methods_deep",
+        title="HTTP method surface (deep)",
+        status="pass",
+        severity="info",
+        summary="No risky HTTP method behavior was observed across " + str(len(observed)) + " methods.",
+        evidence=evidence,
+        recommendation="Keep unused methods rejected at the edge.",
+        duration_ms=duration,
+    )
+
+def check_csp_deep(target: Target, meta: dict[str, Any]) -> Check:
+    value = _get_header(meta.get("headers") or {}, "Content-Security-Policy")
+    if not value:
+        return Check(
+            id="csp_deep",
+            title="Content Security Policy depth",
+            status="warn",
+            severity="medium",
+            summary="No Content-Security-Policy header is present to analyze.",
+            evidence={"value": ""},
+            recommendation="Define a CSP with default-src 'self' and no unsafe-inline or unsafe-eval.",
+        )
+    directives = _csp_directives(value)
+    problems: list[str] = []
+    notes: list[str] = []
+    if "default-src" not in directives:
+        problems.append("default-src is not declared")
+    script = _csp_effective(directives, "script-src") or []
+    lowered_script = [token.lower() for token in script]
+    if "'unsafe-inline'" in lowered_script:
+        problems.append("script-src allows 'unsafe-inline'")
+    if "'unsafe-eval'" in lowered_script:
+        problems.append("script-src allows 'unsafe-eval'")
+    if "*" in script:
+        problems.append("script-src allows any host (*)")
+    if "data:" in lowered_script:
+        problems.append("script-src allows data: URIs")
+    object_src = _csp_effective(directives, "object-src") or []
+    if not object_src:
+        problems.append("object-src is not restricted")
+    elif "'none'" not in [token.lower() for token in object_src]:
+        notes.append("object-src is not 'none'")
+    if "frame-ancestors" not in directives:
+        problems.append("frame-ancestors is not declared")
+    if "base-uri" not in directives:
+        problems.append("base-uri is not declared")
+    if "upgrade-insecure-requests" not in directives and target.scheme == "https":
+        notes.append("upgrade-insecure-requests is not declared")
+    evidence = {
+        "value": value[:2000],
+        "directives": {name: tokens[:12] for name, tokens in directives.items()},
+        "problems": problems,
+        "notes": notes,
+    }
+    if problems:
+        return Check(
+            id="csp_deep",
+            title="Content Security Policy depth",
+            status="warn",
+            severity="medium",
+            summary=f"{len(problems)} CSP weakness(es): " + "; ".join(problems[:4]) + ".",
+            evidence=evidence,
+            recommendation="Remove unsafe sources, declare object-src 'none', and set frame-ancestors and base-uri.",
+        )
+    if notes:
+        return Check(
+            id="csp_deep",
+            title="Content Security Policy depth",
+            status="pass",
+            severity="info",
+            summary="CSP is well-formed with minor hardening opportunities.",
+            evidence=evidence,
+            recommendation="Consider adding upgrade-insecure-requests and tightening object-src.",
+        )
+    return Check(
+        id="csp_deep",
+        title="Content Security Policy depth",
+        status="pass",
+        severity="info",
+        summary="CSP directives are restrictive and complete.",
+        evidence=evidence,
+        recommendation="Re-review the policy whenever third-party scripts are added.",
+    )
+
+def check_clickjacking(target: Target, meta: dict[str, Any]) -> Check:
+    headers = meta.get("headers") or {}
+    xfo = _get_header(headers, "X-Frame-Options")
+    csp = _get_header(meta.get("headers") or {}, "Content-Security-Policy")
+    ancestors: list[str] | None = None
+    if csp:
+        ancestors = _csp_directives(csp).get("frame-ancestors")
+    evidence = {"xfo": xfo, "frame_ancestors": ancestors or []}
+    xfo_ok = xfo.strip().upper() in {"DENY", "SAMEORIGIN"}
+    csp_ok = bool(ancestors) and "*" not in ancestors
+    if xfo_ok and csp_ok:
+        return Check(
+            id="clickjacking",
+            title="Clickjacking protection",
+            status="pass",
+            severity="info",
+            summary="Framing is restricted by both X-Frame-Options and CSP frame-ancestors.",
+            evidence=evidence,
+            recommendation="Keep both controls aligned as the application evolves.",
+        )
+    if xfo_ok or csp_ok:
+        return Check(
+            id="clickjacking",
+            title="Clickjacking protection",
+            status="pass",
+            severity="info",
+            summary="Framing is restricted by one of X-Frame-Options or CSP frame-ancestors.",
+            evidence=evidence,
+            recommendation="Add the missing control so legacy and modern browsers are both covered.",
+        )
+    if xfo or ancestors:
+        return Check(
+            id="clickjacking",
+            title="Clickjacking protection",
+            status="warn",
+            severity="medium",
+            summary="Framing protection is present but not restrictive.",
+            evidence=evidence,
+            recommendation="Use X-Frame-Options DENY or SAMEORIGIN and frame-ancestors 'self'.",
+        )
+    return Check(
+        id="clickjacking",
+        title="Clickjacking protection",
+        status="fail",
+        severity="medium",
+        summary="No X-Frame-Options or CSP frame-ancestors directive was returned.",
+        evidence=evidence,
+        recommendation="Add X-Frame-Options DENY or SAMEORIGIN and a CSP frame-ancestors directive.",
+    )
+
+def check_mixed_content(target: Target, meta: dict[str, Any]) -> Check:
+    if target.scheme != "https":
+        return Check(
+            id="mixed_content",
+            title="Mixed content",
+            status="info",
+            severity="info",
+            summary="Mixed content only applies to HTTPS pages.",
+            evidence={"scheme": target.scheme},
+            recommendation="Serve the page over HTTPS before evaluating mixed content.",
+        )
+    body = meta.get("body_head") or ""
+    pattern = re.compile(
+        r"""(?:src|href)\s*=\s*["'](http://[^"'>\s]+)""",
+        re.IGNORECASE,
+    )
+    insecure = sorted(set(pattern.findall(body)))
+    evidence = {"insecure_references": insecure[:25], "count": len(insecure)}
+    if insecure:
+        return Check(
+            id="mixed_content",
+            title="Mixed content",
+            status="warn",
+            severity="medium",
+            summary=f"{len(insecure)} HTTP subresource reference(s) found on an HTTPS page.",
+            evidence=evidence,
+            recommendation="Serve every subresource over HTTPS or use scheme-relative URLs.",
+        )
+    return Check(
+        id="mixed_content",
+        title="Mixed content",
+        status="pass",
+        severity="info",
+        summary="No insecure HTTP subresource references were found in the page markup.",
+        evidence=evidence,
+        recommendation="Keep CSP upgrade-insecure-requests enabled as a safety net.",
+    )
+
+def check_subresource_integrity(target: Target, meta: dict[str, Any]) -> Check:
+    body = meta.get("body_head") or ""
+    tag_pattern = re.compile(r"<(script|link)\b[^>]*>", re.IGNORECASE)
+    external = 0
+    with_integrity = 0
+    samples: list[dict[str, str]] = []
+    for match in tag_pattern.finditer(body):
+        tag = match.group(0)
+        lowered = tag.lower()
+        if match.group(1).lower() == "link" and "stylesheet" not in lowered:
+            continue
+        url_match = re.search(r'(?:src|href)\s*=\s*["\']([^"\']+)["\']', tag, re.IGNORECASE)
+        if not url_match:
+            continue
+        url = url_match.group(1)
+        if url.startswith("/") or url.startswith("./") or url.startswith("#"):
+            continue
+        external += 1
+        has_integrity = "integrity=" in lowered
+        if has_integrity:
+            with_integrity += 1
+        if len(samples) < 12:
+            samples.append({"url": url[:200], "integrity": str(has_integrity).lower()})
+    evidence = {
+        "external_resources": external,
+        "with_integrity": with_integrity,
+        "samples": samples,
+    }
+    if external == 0:
+        return Check(
+            id="subresource_integrity",
+            title="Subresource integrity",
+            status="info",
+            severity="info",
+            summary="No externally hosted scripts or stylesheets were found in the page markup.",
+            evidence=evidence,
+            recommendation="Add integrity attributes if third-party assets are introduced.",
+        )
+    missing = external - with_integrity
+    if missing:
+        return Check(
+            id="subresource_integrity",
+            title="Subresource integrity",
+            status="warn",
+            severity="medium",
+            summary=f"{missing} of {external} externally hosted asset(s) lack an integrity attribute.",
+            evidence=evidence,
+            recommendation="Add SRI hashes and crossorigin attributes to third-party scripts and stylesheets.",
+        )
+    return Check(
+        id="subresource_integrity",
+        title="Subresource integrity",
+        status="pass",
+        severity="info",
+        summary=f"All {external} externally hosted asset(s) use subresource integrity.",
+        evidence=evidence,
+        recommendation="Regenerate hashes whenever a pinned asset version changes.",
+    )
+
+def check_info_leak(target: Target, meta: dict[str, Any]) -> Check:
+    body = meta.get("body_head") or ""
+    markers: dict[str, str] = {}
+    rules = [
+        ("stack trace", re.compile(r"(Traceback \(most recent call last\)|at [\w.$]+\([\w.]+\.java:\d+\))")),
+        ("sql error", re.compile(r"(SQL syntax.*MySQL|ORA-\d{5}|PostgreSQL.*ERROR|sqlite3\.OperationalError)", re.IGNORECASE)),
+        ("debug output", re.compile(r"(Whoops!|Django\s+DEBUG\s*=|DEBUG\s*=\s*True|Xdebug)", re.IGNORECASE)),
+        ("internal path", re.compile(r"(/var/www/|C:\\\\inetpub\\\\|/home/\w+/public_html)")),
+        ("source map", re.compile(r"sourceMappingURL=[^\s\"']+\.map")),
+        ("private key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
+        ("cloud key", re.compile(r"(AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35})")),
+    ]
+    for label, pattern in rules:
+        match = pattern.search(body)
+        if match:
+            markers[label] = match.group(0)[:120]
+    evidence = {"markers": markers, "body_bytes": len(body)}
+    if markers:
+        severity = "high" if {"private key", "cloud key"} & set(markers) else "medium"
+        return Check(
+            id="info_leak",
+            title="Information leakage",
+            status="fail" if severity == "high" else "warn",
+            severity=severity,
+            summary="The landing page discloses: " + ", ".join(markers) + ".",
+            evidence=evidence,
+            recommendation="Disable debug output, remove source maps from production, and rotate any exposed secret.",
+        )
+    return Check(
+        id="info_leak",
+        title="Information leakage",
+        status="pass",
+        severity="info",
+        summary="No debug output, stack traces, or credential markers were found in the landing page.",
+        evidence=evidence,
+        recommendation="Keep debug output and source maps out of production builds.",
+    )
+
+def check_tech_fingerprint(target: Target, meta: dict[str, Any]) -> Check:
+    headers = meta.get("headers") or {}
+    body = (meta.get("body_head") or "").lower()
+    signals: dict[str, str] = {}
+    header_rules = {
+        "X-Powered-By": "framework",
+        "X-Generator": "cms",
+        "X-AspNet-Version": "aspnet",
+        "X-Drupal-Cache": "drupal",
+        "X-Varnish": "varnish",
+    }
+    for header, label in header_rules.items():
+        value = _get_header(headers, header)
+        if value:
+            signals[f"{label}:{header}"] = value[:120]
+    body_rules = {
+        "wp-content": "wordpress",
+        "wp-includes": "wordpress",
+        "drupal-settings-json": "drupal",
+        "cdn.shopify.com": "shopify",
+        "__next_data__": "nextjs",
+        "data-reactroot": "react",
+        "ng-version": "angular",
+        "vue.js": "vue",
+        "jquery": "jquery",
+    }
+    for marker, label in body_rules.items():
+        if marker in body:
+            signals.setdefault(f"body:{label}", marker)
+    evidence = {"signals": signals, "count": len(signals)}
+    if signals:
+        return Check(
+            id="tech_fingerprint",
+            title="Technology fingerprint",
+            status="info",
+            severity="info",
+            summary="Passive fingerprint signals: " + ", ".join(sorted(signals)) + ".",
+            evidence=evidence,
+            recommendation="Remove unnecessary version headers and keep detected components patched.",
+        )
+    return Check(
+        id="tech_fingerprint",
+        title="Technology fingerprint",
+        status="pass",
+        severity="info",
+        summary="No strong technology fingerprint signals were found.",
+        evidence=evidence,
+        recommendation="Keep version banners suppressed.",
+    )
+
+def check_cache_control(target: Target, meta: dict[str, Any]) -> Check:
+    headers = meta.get("headers") or {}
+    cache_control = _get_header(headers, "Cache-Control")
+    pragma = _get_header(headers, "Pragma")
+    expires = _get_header(headers, "Expires")
+    lowered = cache_control.lower()
+    no_store = "no-store" in lowered
+    private = "private" in lowered
+    evidence = {"cache_control": cache_control, "pragma": pragma, "expires": expires}
+    if no_store:
+        return Check(
+            id="cache_control",
+            title="Cache control",
+            status="pass",
+            severity="info",
+            summary="The landing page is marked no-store.",
+            evidence=evidence,
+            recommendation="Keep no-store on authenticated and sensitive responses.",
+        )
+    if private:
+        return Check(
+            id="cache_control",
+            title="Cache control",
+            status="pass",
+            severity="info",
+            summary="The landing page is marked private.",
+            evidence=evidence,
+            recommendation="Confirm shared caches cannot store authenticated responses.",
+        )
+    if not cache_control and not pragma and not expires:
+        return Check(
+            id="cache_control",
+            title="Cache control",
+            status="info",
+            severity="info",
+            summary="No cache directives were returned; browser heuristics apply.",
+            evidence=evidence,
+            recommendation="Set an explicit Cache-Control policy instead of relying on heuristics.",
+        )
+    return Check(
+        id="cache_control",
+        title="Cache control",
+        status="info",
+        severity="info",
+        summary="A public or time-based cache policy is in effect.",
+        evidence=evidence,
+        recommendation="Verify authenticated responses are not covered by the same public policy.",
+    )
+
+def check_redirect_chain(target: Target, path: str) -> Check:
+    started = time.monotonic()
+    url = target.base_url + path
+    chain: list[dict[str, Any]] = []
+    visited: set[str] = set()
+    current = url
+    final_status: Any = None
+    loop = False
+    downgrade = False
+    external = ""
+    for _ in range(8):
+        if current in visited:
+            loop = True
+            break
+        visited.add(current)
+        timeout = _budget_timeout(6.0)
+        if timeout is None:
+            break
+        response = request_once("GET", current, timeout=timeout, verify_tls=target.verify_tls)
+        final_status = response["status"]
+        chain.append(
+            {
+                "url": current,
+                "status": response["status"],
+                "location": _get_header(response["headers"], "Location"),
+            }
+        )
+        if not response["ok"] or response["status"] not in {301, 302, 303, 307, 308}:
+            break
+        location = _get_header(response["headers"], "Location")
+        if not location:
+            break
+        nxt = urljoin(current, location)
+        parsed = urlsplit(nxt)
+        if urlsplit(current).scheme == "https" and parsed.scheme == "http":
+            downgrade = True
+        if parsed.hostname and target.host and parsed.hostname.lower() != target.host.lower():
+            external = nxt
+        current = nxt
+    duration = int((time.monotonic() - started) * 1000)
+    evidence = {"chain": chain, "loop": loop, "downgrade": downgrade, "external": external}
+    if loop:
+        return Check(
+            id="redirect_chain",
+            title="Redirect chain",
+            status="warn",
+            severity="medium",
+            summary="The redirect chain loops.",
+            evidence=evidence,
+            recommendation="Break the redirect loop and keep a single canonical hop.",
+            duration_ms=duration,
+        )
+    if downgrade:
+        return Check(
+            id="redirect_chain",
+            title="Redirect chain",
+            status="fail",
+            severity="high",
+            summary="The redirect chain downgrades from HTTPS to HTTP.",
+            evidence=evidence,
+            recommendation="Never redirect an HTTPS request to a plain HTTP URL.",
+            duration_ms=duration,
+        )
+    if len(chain) > 2:
+        return Check(
+            id="redirect_chain",
+            title="Redirect chain",
+            status="warn",
+            severity="low",
+            summary=f"The landing page takes {len(chain) - 1} redirect(s) to resolve.",
+            evidence=evidence,
+            recommendation="Collapse the chain to a single canonical redirect.",
+            duration_ms=duration,
+        )
+    return Check(
+        id="redirect_chain",
+        title="Redirect chain",
+        status="pass",
+        severity="info",
+        summary=(
+            f"The landing page resolves in {len(chain) - 1} redirect(s)."
+            if len(chain) > 1
+            else "The landing page responds without redirects."
+        ),
+        evidence=evidence,
+        recommendation="Keep redirects canonical and same-origin.",
+        duration_ms=duration,
+    )
+
+def check_hsts_preload(target: Target, meta: dict[str, Any]) -> Check:
+    value = _get_header(meta.get("headers") or {}, "Strict-Transport-Security")
+    if target.scheme != "https":
+        return Check(
+            id="hsts_preload",
+            title="HSTS preload eligibility",
+            status="info",
+            severity="info",
+            summary="HSTS preload only applies to HTTPS origins.",
+            evidence={"scheme": target.scheme},
+            recommendation="Serve the target over HTTPS first.",
+        )
+    if not value:
+        return Check(
+            id="hsts_preload",
+            title="HSTS preload eligibility",
+            status="warn",
+            severity="low",
+            summary="No HSTS header is present, so preload eligibility cannot be met.",
+            evidence={"value": ""},
+            recommendation="Enable HSTS with max-age=63072000; includeSubDomains; preload.",
+        )
+    lowered = value.lower()
+    match = re.search(r"max-age=(\d+)", lowered)
+    age = int(match.group(1)) if match else 0
+    checks = {
+        "max_age_ge_1y": age >= 31536000,
+        "include_subdomains": "includesubdomains" in lowered,
+        "preload_directive": "preload" in lowered,
+    }
+    evidence = {"value": value, "max_age": age, "criteria": checks}
+    if all(checks.values()):
+        return Check(
+            id="hsts_preload",
+            title="HSTS preload eligibility",
+            status="pass",
+            severity="info",
+            summary="The HSTS policy meets the browser preload requirements.",
+            evidence=evidence,
+            recommendation="Submit the domain to hstspreload.org once every subdomain is HTTPS-only.",
+        )
+    missing = [name for name, ok in checks.items() if not ok]
+    return Check(
+        id="hsts_preload",
+        title="HSTS preload eligibility",
+        status="warn",
+        severity="low",
+        summary="The HSTS policy does not yet meet preload requirements: " + ", ".join(missing) + ".",
+        evidence=evidence,
+        recommendation="Set max-age=63072000; includeSubDomains; preload only after every subdomain is HTTPS-only.",
+    )
+
+def check_js_dependencies(target: Target, meta: dict[str, Any]) -> Check:
+    body = meta.get("body_head") or ""
+    pattern = re.compile(r'<script\b[^>]*src\s*=\s*["\']([^"\']+)["\']', re.IGNORECASE)
+    urls = sorted(set(pattern.findall(body)))
+    libraries: dict[str, str] = {}
+    rules = {
+        "jquery": re.compile(r"jquery[.-]?(\d+\.\d+(?:\.\d+)?)", re.IGNORECASE),
+        "bootstrap": re.compile(r"bootstrap[.-]?(\d+\.\d+(?:\.\d+)?)", re.IGNORECASE),
+        "react": re.compile(r"react[.-]?(\d+\.\d+(?:\.\d+)?)", re.IGNORECASE),
+        "vue": re.compile(r"vue[.-]?(\d+\.\d+(?:\.\d+)?)", re.IGNORECASE),
+        "angular": re.compile(r"angular[.-]?(\d+\.\d+(?:\.\d+)?)", re.IGNORECASE),
+        "lodash": re.compile(r"lodash[.-]?(\d+\.\d+(?:\.\d+)?)", re.IGNORECASE),
+        "moment": re.compile(r"moment[.-]?(\d+\.\d+(?:\.\d+)?)", re.IGNORECASE),
+    }
+    for url in urls:
+        for name, rule in rules.items():
+            match = rule.search(url)
+            if match:
+                libraries.setdefault(name, match.group(1))
+    evidence = {"scripts": urls[:40], "script_count": len(urls), "libraries": libraries}
+    if libraries:
+        return Check(
+            id="js_dependencies",
+            title="JavaScript dependency inventory",
+            status="info",
+            severity="info",
+            summary=(
+                f"{len(urls)} script(s) loaded; identified "
+                + ", ".join(f"{name} {version}" for name, version in libraries.items())
+                + "."
+            ),
+            evidence=evidence,
+            recommendation="Verify identified library versions against the current release and remove unused scripts.",
+        )
+    return Check(
+        id="js_dependencies",
+        title="JavaScript dependency inventory",
+        status="info",
+        severity="info",
+        summary=f"{len(urls)} client script(s) loaded; no versioned library filenames were identified.",
+        evidence=evidence,
+        recommendation="Pin and review client-side dependencies as part of the release process.",
+    )
+
+def check_cdn_waf(target: Target, meta: dict[str, Any]) -> Check:
+    headers = meta.get("headers") or {}
+    providers: dict[str, str] = {}
+    rules = {
+        "Cloudflare": ("cf-ray", "server"),
+        "Akamai": ("x-akamai-transformed", "akamai-grn"),
+        "Fastly": ("x-served-by", "x-fastly-request-id"),
+        "AWS CloudFront": ("x-amz-cf-id", "x-amz-cf-pop"),
+        "Azure Front Door": ("x-azure-ref", "x-fd-int-roxy-purgeid"),
+        "Sucuri": ("x-sucuri-id", "x-sucuri-cache"),
+        "Imperva": ("x-iwaf", "x-cdn"),
+        "Varnish": ("x-varnish", "via"),
+    }
+    for provider, names in rules.items():
+        for name in names:
+            value = _get_header(headers, name)
+            if value and (provider != "Cloudflare" or name != "server" or "cloudflare" in value.lower()):
+                providers[provider] = f"{name}: {value[:100]}"
+                break
+    waf_markers = {
+        name: _get_header(headers, name)
+        for name in ("x-sucuri-id", "x-akamai-transformed", "x-iwaf", "cf-mitigated")
+    }
+    waf_markers = {name: value for name, value in waf_markers.items() if value}
+    evidence = {"providers": providers, "waf_markers": waf_markers}
+    if providers or waf_markers:
+        return Check(
+            id="cdn_waf",
+            title="CDN & WAF hints",
+            status="info",
+            severity="info",
+            summary="Edge infrastructure identified: " + ", ".join(sorted(providers) or ["WAF header only"]) + ".",
+            evidence=evidence,
+            recommendation="Confirm the edge is expected, terminates TLS correctly, and forwards client IPs safely.",
+        )
+    return Check(
+        id="cdn_waf",
+        title="CDN & WAF hints",
+        status="info",
+        severity="info",
+        summary="No CDN or WAF provider was identified from response headers.",
+        evidence=evidence,
+        recommendation="Document whether an edge proxy fronts this origin.",
+    )
+
+def check_email_authentication(target: Target) -> Check:
+    host = (target.host or "").strip().lower()
+    try:
+        ipaddress.ip_address(host)
+        return Check(
+            id="email_authentication",
+            title="Email authentication records",
+            status="info",
+            severity="info",
+            summary="Email authentication applies to a domain, not an IP address target.",
+            evidence={"host": host},
+            recommendation="Run this module against the domain name that sends mail.",
+        )
+    except ValueError:
+        pass
+    try:
+        import dns.resolver  # type: ignore
+        import dns.exception  # type: ignore
+    except ImportError:
+        return Check(
+            id="email_authentication",
+            title="Email authentication records",
+            status="unknown",
+            severity="info",
+            summary="dnspython is not installed, so DNS email records could not be queried.",
+            evidence={"host": host},
+            recommendation="Install dnspython to enable SPF, DKIM, and DMARC checks.",
+        )
+    started = time.monotonic()
+
+    def lookup(name: str) -> list[str]:
+        try:
+            answers = dns.resolver.resolve(name, "TXT", lifetime=5.0)
+        except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer, dns.resolver.NoNameservers, dns.exception.Timeout, Exception):
+            return []
+        records = []
+        for answer in answers:
+            text = b"".join(getattr(answer, "strings", []) or [])
+            records.append(text.decode("utf-8", "replace") if text else str(answer))
+        return records
+
+    root_records = lookup(host)
+    spf = [record for record in root_records if record.lower().startswith("v=spf1")]
+    dmarc = lookup(f"_dmarc.{host}")
+    dmarc = [record for record in dmarc if "v=dmarc1" in record.lower()]
+    dkim_selectors = ("default", "google", "selector1", "selector2", "k1", "s1")
+    dkim_found: list[str] = []
+    for selector in dkim_selectors:
+        records = lookup(f"{selector}._domainkey.{host}")
+        if any("v=dkim1" in record.lower() or "p=" in record.lower() for record in records):
+            dkim_found.append(selector)
+    duration = int((time.monotonic() - started) * 1000)
+    spf_all = ""
+    if spf:
+        match = re.search(r"([~\-+?]all)\b", spf[0], re.IGNORECASE)
+        spf_all = match.group(1) if match else ""
+    dmarc_policy = ""
+    if dmarc:
+        match = re.search(r"\bp\s*=\s*(none|quarantine|reject)", dmarc[0], re.IGNORECASE)
+        dmarc_policy = match.group(1).lower() if match else ""
+    evidence = {
+        "host": host,
+        "spf": spf,
+        "dmarc": dmarc,
+        "dmarc_policy": dmarc_policy,
+        "dkim_selectors_found": dkim_found,
+        "dkim_selectors_tested": list(dkim_selectors),
+    }
+    problems: list[str] = []
+    if not spf:
+        problems.append("no SPF record")
+    elif spf_all.lower() in {"+all", "?all"}:
+        problems.append(f"SPF ends with {spf_all}, which authorizes any sender")
+    if not dmarc:
+        problems.append("no DMARC record")
+    elif dmarc_policy == "none":
+        problems.append("DMARC policy is p=none (monitor only)")
+    if not dkim_found:
+        problems.append("no DKIM record found for common selectors")
+    if problems:
+        severity = "high" if (not spf and not dmarc) else "medium"
+        return Check(
+            id="email_authentication",
+            title="Email authentication records",
+            status="warn",
+            severity=severity,
+            summary="Email authentication gaps: " + "; ".join(problems) + ".",
+            evidence=evidence,
+            recommendation="Publish SPF, DKIM, and a DMARC policy of quarantine or reject with reporting enabled.",
+            duration_ms=duration,
+        )
+    return Check(
+        id="email_authentication",
+        title="Email authentication records",
+        status="pass",
+        severity="info",
+        summary=f"SPF, DKIM ({', '.join(dkim_found)}) and DMARC ({dmarc_policy}) are published.",
+        evidence=evidence,
+        recommendation="Keep records current and monitor DMARC aggregate reports.",
+        duration_ms=duration,
+    )
+
 def lab_proof(target: Target, session_paths: list[str]) -> Check:
     if not target.is_loopback:
         return Check(
@@ -2724,6 +4000,42 @@ def _run_scan(
             checks.append(check_directory_listing(target, meta))
         if not restricted and "exposure" in requested:
             checks.append(check_exposed_files(target))
+        if not restricted and "securitytxt" in requested:
+            checks.append(check_security_txt(target))
+        if not restricted and "robots" in requested:
+            checks.append(check_robots_txt(target))
+        if not restricted and "api_discovery" in requested:
+            checks.append(check_api_discovery(target))
+        if not restricted and "cookies_deep" in requested:
+            checks.append(check_cookies_deep(target, meta))
+        if not restricted and "cors_deep" in requested:
+            checks.append(check_cors_deep(target, path))
+        if not restricted and "methods_deep" in requested:
+            checks.append(check_http_methods_deep(target, path))
+        if not restricted and "csp_deep" in requested:
+            checks.append(check_csp_deep(target, meta))
+        if not restricted and "clickjacking" in requested:
+            checks.append(check_clickjacking(target, meta))
+        if not restricted and "mixed_content" in requested:
+            checks.append(check_mixed_content(target, meta))
+        if not restricted and "subresource" in requested:
+            checks.append(check_subresource_integrity(target, meta))
+        if not restricted and "infoleak" in requested:
+            checks.append(check_info_leak(target, meta))
+        if not restricted and "tech_fingerprint" in requested:
+            checks.append(check_tech_fingerprint(target, meta))
+        if not restricted and "cache_headers" in requested:
+            checks.append(check_cache_control(target, meta))
+        if not restricted and "redirects" in requested:
+            checks.append(check_redirect_chain(target, path))
+        if "hsts_preload" in requested:
+            checks.append(check_hsts_preload(target, meta))
+        if not restricted and "cdn_waf" in requested:
+            checks.append(check_cdn_waf(target, meta))
+        if not restricted and "js_deps" in requested:
+            checks.append(check_js_dependencies(target, meta))
+        if "email_auth" in requested:
+            checks.append(check_email_authentication(target))
         if not restricted and "php2shell" in requested:
             checks.append(check_version(target, meta))
             checks.append(check_deployment(target, meta))

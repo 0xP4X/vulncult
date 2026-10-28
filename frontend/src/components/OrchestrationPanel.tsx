@@ -132,7 +132,7 @@ export function OrchestrationPanel({ plan }: { plan?: Orchestration }) {
           </ol>
         ) : (
           <p className="mt-2.5 flex items-start gap-2 rounded border border-line bg-canvas/50 px-3.5 py-3 text-[0.78rem] leading-6 text-muted">
-            <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
+            <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
             No actionable findings were recorded. Review coverage and skipped checks before treating
             this as complete.
           </p>
@@ -143,7 +143,7 @@ export function OrchestrationPanel({ plan }: { plan?: Orchestration }) {
         <details className="group mt-4 rounded border border-line bg-canvas/50 px-3.5 py-3">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[0.78rem] font-semibold text-ink [&::-webkit-details-marker]:hidden">
             <span className="flex items-center gap-2">
-              <WarningCircle className="h-4 w-4 text-amber-500" aria-hidden="true" />
+              <WarningCircle className="h-4 w-4 text-amber-600" aria-hidden="true" />
               {plan.coverage.missing_modules.length} catalog modules were not requested
             </span>
             <ArrowRight className="h-3.5 w-3.5 text-muted transition group-open:rotate-90" aria-hidden="true" />
@@ -171,7 +171,7 @@ export function OrchestrationPanel({ plan }: { plan?: Orchestration }) {
           </code>
         </span>
         <span className="flex shrink-0 items-center gap-1.5 font-semibold">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
           Human review required
           <Clock className="ml-1 h-3 w-3" aria-hidden="true" />
         </span>

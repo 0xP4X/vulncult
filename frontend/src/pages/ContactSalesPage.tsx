@@ -98,7 +98,7 @@ export function ContactSalesPage() {
                 <h2 className="font-display text-[1.1rem] font-bold text-ink">Tell us about your scope</h2>
                 <p className="mt-1 text-[0.74rem] text-muted">We usually reply within one business day.</p>
               </div>
-              <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-500" weight="bold" />
+              <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600" weight="bold" />
             </div>
             <LeadCaptureForm
               plans={plans.length ? plans : fallbackPlans}

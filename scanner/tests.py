@@ -520,19 +520,46 @@ class ApiTests(TestCase):
     def test_docs_endpoint_lists_only_public_documents(self) -> None:
         listing = self.client.get("/api/docs")
         self.assertEqual(listing.status_code, 200)
-        documents = listing.json()
+        payload = listing.json()
+        documents = payload["documents"]
         slugs = {document["slug"] for document in documents}
-        self.assertIn("01-VERIFICATION.md", slugs)
-        self.assertIn("04-API-ACCESS.md", slugs)
-        self.assertIn("08-DESIGN-SYSTEM.md", slugs)
+        self.assertIn("verification-method", slugs)
+        self.assertIn("api-access", slugs)
+        self.assertIn("design-system", slugs)
         self.assertNotIn("06-PAYMENTS.md", slugs)
         self.assertNotIn("07-COMPETITIVE-INTELLIGENCE.md", slugs)
+        categories = payload["categories"]
+        self.assertEqual([category["name"] for category in categories][0], "Get started")
+        self.assertTrue(all(category["documents"] for category in categories))
         first = documents[0]["slug"]
         detail = self.client.get(f"/api/docs/{first}")
         self.assertEqual(detail.status_code, 200)
-        self.assertIn("html", detail.json())
-        api_access = self.client.get("/api/docs/04-API-ACCESS.md")
-        self.assertIn('<div class="table-scroll">', api_access.json()["html"])
+        detail_json = detail.json()
+        self.assertIn("sections", detail_json)
+        self.assertTrue(
+            any(
+                block.get("html")
+                for section in detail_json["sections"]
+                for block in section.get("blocks", [])
+                if block.get("type") == "paragraph"
+            )
+        )
+        api_access = self.client.get("/api/docs/api-access")
+        sections = api_access.json()["sections"]
+        self.assertTrue(
+            any(
+                block.get("type") == "table"
+                for section in sections
+                for block in section.get("blocks", [])
+            )
+        )
+        # Filename links inside authored Markdown resolve to public slugs.
+        overview = self.client.get("/api/docs/platform-overview").json()["sections"]
+        overview_html = " ".join(
+            block.get("html", "") for section in overview for block in section.get("blocks", [])
+        )
+        self.assertIn('href="/docs/api-access"', overview_html)
+        self.assertNotIn(".md", overview_html)
         for private in ("06-PAYMENTS.md", "07-COMPETITIVE-INTELLIGENCE.md"):
             self.assertEqual(self.client.get(f"/api/docs/{private}").status_code, 404)
 

@@ -290,7 +290,7 @@ export function IntelligencePage() {
           )}
 
           <p className="mt-6 flex items-start gap-2 text-[0.78rem] leading-6 text-muted">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
             <span>
               Imported advisories describe known vulnerabilities. A detection check is only
               marked ready after implementation, and lab verified after a controlled proof.

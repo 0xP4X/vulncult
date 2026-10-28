@@ -1,22 +1,44 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, CaretDown, ArrowsClockwise, ShieldCheck, Trash } from '@phosphor-icons/react';
-import { cn } from '../lib/utils';
+import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CaretDown,
+  ArrowsClockwise,
+  ShieldCheck,
+  Trash,
+  MagnifyingGlass,
+} from '@phosphor-icons/react';
+import { cn, formatRelative, targetHostname, titleCase } from '../lib/utils';
+import { api } from '../lib/api';
+import type { RunListItem, RunSearchResult, Severity } from '../lib/types';
 import { Container } from '../components/ui/Container';
 import { PageHero } from '../components/ui/PageHero';
 import { Button, ButtonLink } from '../components/ui/Button';
+import { SeverityBadge } from '../components/ui/Badge';
 import { HistoryTable } from '../components/HistoryTable';
 import { clearLocalRuns, readLocalRuns } from '../lib/history';
+import { SearchInput } from '../components/SearchInput';
 
 export function HistoryPage() {
+  const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(10);
-  const runs = useQuery({
+
+  const local = useQuery({
     queryKey: ['local-runs'],
     queryFn: async () => readLocalRuns(),
     staleTime: 0,
   });
-  const allRuns = runs.data ?? [];
-  const visibleRuns = allRuns.slice(0, limit);
+
+  const searching = query.trim().length >= 2;
+  const search = useQuery({
+    queryKey: ['run-search', query.trim()],
+    queryFn: () => api.search(query.trim(), 25),
+    enabled: searching,
+    staleTime: 30_000,
+    retry: false,
+  });
 
   function clearHistory() {
     if (!window.confirm('Remove assessment history from this browser? Reports remain available by link.')) {
@@ -24,7 +46,7 @@ export function HistoryPage() {
     }
     clearLocalRuns();
     setLimit(10);
-    void runs.refetch();
+    void local.refetch();
   }
 
   return (
@@ -32,57 +54,228 @@ export function HistoryPage() {
       <PageHero
         eyebrow="Recent activity"
         title="Assessment history."
-        description="Recent assessments started in this browser are listed here. Open a report to review findings or continue remediation."
+        description="Track down a past report by target, finding or CVE. Recent assessments from this browser are listed below."
       >
-        <div className="flex flex-wrap items-center gap-2.5">
-          <ButtonLink to="/#scanner" size="md">
-            New assessment
-            <ArrowRight className="h-4 w-4" />
-          </ButtonLink>
-          <Button
-            type="button"
-            variant="secondary"
-            size="md"
-            onClick={() => void runs.refetch()}
-            disabled={runs.isFetching}
-          >
-            <ArrowsClockwise className={cn('h-4 w-4', runs.isFetching && 'animate-spin')} />
-            Refresh
-          </Button>
-          {allRuns.length ? (
-            <Button type="button" variant="ghost" size="md" onClick={clearHistory}>
-              <Trash className="h-4 w-4" />
-              Clear history
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="Search by target, finding or CVE (e.g. HSTS, CVE-2024)"
+          />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <ButtonLink to="/#scanner" size="md">
+              New assessment
+              <ArrowRight className="h-4 w-4" />
+            </ButtonLink>
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={() => void local.refetch()}
+              disabled={local.isFetching}
+            >
+              <ArrowsClockwise className={cn('h-4 w-4', local.isFetching && 'animate-spin')} />
+              Refresh
             </Button>
-          ) : null}
+            {local.data?.length ? (
+              <Button type="button" variant="ghost" size="md" onClick={clearHistory}>
+                <Trash className="h-4 w-4" />
+                Clear history
+              </Button>
+            ) : null}
+          </div>
         </div>
       </PageHero>
 
       <section className="py-14 sm:py-16">
         <Container>
-          <HistoryTable runs={visibleRuns} loading={runs.isLoading} />
-          {allRuns.length > limit ? (
-            <div className="mt-5 flex flex-col items-center gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setLimit((value) => value + 10)}
-              >
-                Load older assessments
-                <CaretDown className="h-4 w-4" />
-              </Button>
-              <span className="text-[0.72rem] font-medium text-muted">
-                Showing {Math.min(limit, allRuns.length)} of {allRuns.length}
-              </span>
-            </div>
-          ) : null}
-          <p className="mt-6 flex items-start gap-2 text-[0.78rem] leading-6 text-muted">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-            This list is stored only in this browser. Clearing it does not delete the reports.
-          </p>
+          {searching ? (
+            <SearchPanel
+              query={query.trim()}
+              results={search.data?.results ?? []}
+              total={search.data?.total ?? 0}
+              loading={search.isLoading}
+              error={search.isError ? (search.error as Error).message : null}
+            />
+          ) : (
+            <>
+              <HistoryTable
+                runs={(local.data ?? []).slice(0, limit)}
+                loading={local.isLoading}
+              />
+              {(local.data ?? []).length > limit ? (
+                <div className="mt-5 flex flex-col items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setLimit((value) => value + 10)}
+                  >
+                    Load older assessments
+                    <CaretDown className="h-4 w-4" />
+                  </Button>
+                  <span className="text-[0.72rem] font-medium text-muted">
+                    Showing {Math.min(limit, local.data?.length ?? 0)} of {local.data?.length}
+                  </span>
+                </div>
+              ) : null}
+              <p className="mt-6 flex items-start gap-2 text-[0.78rem] leading-6 text-muted">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                This list is stored only in this browser. Clearing it does not delete the reports.
+              </p>
+            </>
+          )}
         </Container>
       </section>
     </>
   );
 }
+
+function SearchPanel({
+  query,
+  results,
+  total,
+  loading,
+  error,
+}: {
+  query: string;
+  results: RunSearchResult[];
+  total: number;
+  loading: boolean;
+  error: string | null;
+}) {
+  if (loading) {
+    return (
+      <div className="space-y-2 rounded-md border border-line bg-surface p-3 shadow-soft">
+        {[0, 1, 2].map((index) => (
+          <div
+            key={index}
+            className="h-16 animate-pulse rounded-md bg-surface-soft"
+            aria-hidden="true"
+          />
+        ))}
+        <span className="sr-only">Searching assessment reports</span>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <EmptyState
+        icon={<MagnifyingGlass className="h-5 w-5" />}
+        title="Search is unavailable"
+        body="Full-text search could not be reached. Your recent assessments from this browser are still listed when you clear the search."
+      />
+    );
+  }
+
+  if (!results.length) {
+    return (
+      <EmptyState
+        icon={<MagnifyingGlass className="h-5 w-5" />}
+        title={`No reports match “${query}”`}
+        body="Try a different target, finding title, module name or CVE identifier."
+      />
+    );
+  }
+
+  return (
+    <>
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="text-[0.7rem] font-bold tracking-[0.08em] text-muted uppercase">
+          Search results
+        </h2>
+        <span className="text-[0.72rem] font-medium text-muted">
+          {total} report{total === 1 ? '' : 's'}
+        </span>
+      </div>
+      <div className="overflow-hidden rounded-md border border-line bg-surface shadow-soft">
+        <div className="divide-y divide-line">
+          {results.map((result) => (
+            <SearchResultRow key={result.run_id} result={result} />
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function SearchResultRow({ result }: { result: RunSearchResult }) {
+  return (
+    <Link
+      to={`/runs/${result.run_id}`}
+      className="group block px-5 py-4 transition hover:bg-surface-soft/70"
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <p className="min-w-0 truncate text-[0.85rem] font-semibold text-ink">
+          {targetHostname(result.target)}
+        </p>
+        {result.risk ? <SeverityBadge severity={result.risk} /> : null}
+        <span className="text-[0.72rem] text-muted">
+          {result.profile ? titleCase(result.profile) : 'Scan'}
+        </span>
+        <span className="ml-auto flex items-center gap-3 text-[0.72rem] text-muted">
+          <span>{result.findings ?? 0} findings</span>
+          <span>{formatRelative(result.created_at)}</span>
+          <ArrowUpRight className="h-4 w-4 transition group-hover:text-brand-500" />
+        </span>
+      </div>
+      {result.headline ? (
+        <p className="mt-1 truncate text-[0.78rem] text-muted">{result.headline}</p>
+      ) : null}
+      {result.matched_findings?.length ? (
+        <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
+          {result.matched_findings.map((finding) => (
+            <li key={finding.check_id} className="flex items-center gap-1.5 text-[0.72rem]">
+              <span
+                aria-hidden="true"
+                className={cn('h-1.5 w-1.5 shrink-0 rounded-full', severityDot(finding.severity))}
+              />
+              <span className="font-medium text-muted-strong">{finding.title}</span>
+              {finding.cves?.length ? (
+                <span className="text-muted">{finding.cves.join(', ')}</span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Link>
+  );
+}
+
+function EmptyState({
+  icon,
+  title,
+  body,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  body: string;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line-strong bg-surface px-6 py-14 text-center">
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-soft text-muted">
+        {icon}
+      </span>
+      <p className="text-sm font-bold text-ink">{title}</p>
+      <p className="max-w-sm text-[0.82rem] leading-6 text-muted">{body}</p>
+    </div>
+  );
+}
+
+function severityDot(severity: Severity | string) {
+  switch (severity) {
+    case 'critical':
+      return 'bg-red-600';
+    case 'high':
+      return 'bg-orange-600';
+    case 'medium':
+      return 'bg-amber-600';
+    case 'low':
+      return 'bg-green-600';
+    default:
+      return 'bg-muted';
+  }
+}
+
+export type { RunListItem };

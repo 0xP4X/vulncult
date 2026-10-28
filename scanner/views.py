@@ -23,7 +23,12 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_safe
 
 from scanner.brief import build_assessment_brief
-from scanner.documents import DocumentNotFound, list_documents, render_document
+from scanner.documents import (
+    DocumentNotFound,
+    list_categories,
+    list_documents,
+    render_document,
+)
 from scanner.entitlements import has_full_report, has_report_export, user_entitlements
 from scanner.legal import LegalDocumentNotFound, list_legal_documents, render_legal_document
 from scanner.models import Advisory, ConsentRecord, Lead, Plan, Run, TrafficEvent
@@ -38,6 +43,7 @@ from scanner.services import (
     rate_limiter,
     save_run,
     scan_semaphore,
+    search_runs,
 )
 from scanner.telemetry import analytics_allowed, record_event
 from verifier import (
@@ -208,7 +214,10 @@ def openapi_schema(request: HttpRequest) -> JsonResponse:
 
 @require_safe
 def docs(request: HttpRequest) -> JsonResponse:
-    return JsonResponse(list_documents(), safe=False)
+    return JsonResponse(
+        {"categories": list_categories(), "documents": list_documents()},
+        safe=False,
+    )
 
 
 @require_safe
@@ -703,6 +712,41 @@ def runs(request: HttpRequest) -> JsonResponse:
     if not request.user.is_staff:
         return error("authentication required", 403)
     return JsonResponse(list_runs(), safe=False)
+
+
+@require_safe
+def search(request: HttpRequest) -> JsonResponse:
+    """Full-text search over assessment reports (OpenSearch-backed)."""
+    query = request.GET.get("q", "").strip()
+    if not query:
+        return error("a search term is required", 400, code="missing_query")
+    if not settings.OPENSEARCH_ENABLED:
+        return error("search is not available on this deployment", 503, code="search_disabled")
+    try:
+        limit = min(max(1, int(request.GET.get("limit", "20"))), 50)
+        offset = max(0, int(request.GET.get("offset", "0")))
+    except ValueError:
+        return error("limit and offset must be integers", 400)
+    viewer = request.user if request.user.is_authenticated else None
+    staff = bool(viewer and viewer.is_staff)
+    result = search_runs(
+        query,
+        owner_id=viewer.pk if viewer else None,
+        staff=staff,
+        limit=limit,
+        offset=offset,
+    )
+    if result.get("error") and not result.get("results"):
+        return error(result["error"], 503, code="search_unavailable")
+    return JsonResponse(
+        {
+            "query": query,
+            "total": result.get("total", 0),
+            "limit": limit,
+            "offset": offset,
+            "results": result.get("results", []),
+        }
+    )
 
 
 def _run_for_viewer(request: HttpRequest, run_id: str) -> tuple[Run | None, JsonResponse | None]:

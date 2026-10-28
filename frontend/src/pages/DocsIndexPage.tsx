@@ -9,16 +9,21 @@ export function DocsIndexPage() {
   const [query, setQuery] = useState('');
   const docs = useQuery({ queryKey: ['docs'], queryFn: api.docs, staleTime: 60_000 });
 
-  const filtered = useMemo(() => {
+  const documentsByCategory = useMemo(() => {
     const value = query.trim().toLowerCase();
-    if (!value) return docs.data ?? [];
-    return (docs.data ?? []).filter(
-      (doc) =>
-        doc.title.toLowerCase().includes(value) ||
-        doc.summary.toLowerCase().includes(value) ||
-        doc.slug.toLowerCase().includes(value),
-    );
-  }, [docs.data, query]);
+    const categories = (docs.data?.categories ?? []).map((category) => {
+      const name = category.name as string;
+      const items = (category.documents as Array<{ slug: string; title: string }>)
+        .filter(
+          (doc) =>
+            !value ||
+            doc.title.toLowerCase().includes(value) ||
+            doc.slug.toLowerCase().includes(value),
+        );
+      return { name, items };
+    });
+    return categories.filter((category) => category.items.length > 0);
+  }, [docs.data?.categories, query]);
 
   return (
     <>
@@ -64,30 +69,39 @@ export function DocsIndexPage() {
             <div className="rounded-md border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300">
               Could not load documentation. Refresh the page and try again.
             </div>
-          ) : filtered.length ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((doc) => (
-                <Link
-                  key={doc.slug}
-                  to={`/docs/${doc.slug}`}
-                  className="group flex min-h-[176px] flex-col rounded-md border border-line bg-surface p-5 shadow-soft transition duration-200 hover:border-brand-200 hover:shadow-card"
+          ) : documentsByCategory.length ? (
+            <>
+              {documentsByCategory.map((category) => (
+                <section
+                  key={category.name as string}
+                  className="mt-10 first:mt-0"
                 >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-md bg-brand-50 text-brand-600 transition group-hover:bg-brand-500 group-hover:text-white dark:bg-white/5 dark:text-brand-300 dark:group-hover:bg-brand-500 dark:group-hover:text-white">
-                    <FileText className="h-[18px] w-[18px]" />
-                  </span>
-                  <h2 className="mt-4 font-display text-[1rem] font-bold leading-6 tracking-tight text-ink">
-                    {doc.title}
+                  <h2 className="text-[0.7rem] font-bold tracking-[0.08em] uppercase text-muted">
+                    {category.name}
                   </h2>
-                  <p className="mt-2 line-clamp-2 text-[0.8rem] leading-6 text-muted">
-                    {doc.summary}
-                  </p>
-                  <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-[0.75rem] font-bold text-brand-600 dark:text-brand-400">
-                    Open document
-                    <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
-                  </span>
-                </Link>
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {(category.items as Array<{ slug: string; title: string }>).map((doc) => (
+                      <Link
+                        key={doc.slug}
+                        to={`/docs/${doc.slug}`}
+                        className="group flex min-h-[176px] flex-col rounded-md border border-line bg-surface p-5 shadow-soft transition duration-200 hover:border-brand-200 hover:shadow-card"
+                      >
+                        <span className="flex h-10 w-10 items-center justify-center rounded-md bg-brand-50 text-brand-600 transition group-hover:bg-brand-500 group-hover:text-white dark:bg-white/5 dark:text-brand-300 dark:group-hover:bg-brand-500 dark:group-hover:text-white">
+                          <FileText className="h-[18px] w-[18px]" />
+                        </span>
+                        <h3 className="mt-4 font-display text-[1rem] font-bold leading-6 tracking-tight text-ink">
+                          {doc.title}
+                        </h3>
+                        <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-[0.75rem] font-bold text-brand-600 dark:text-brand-400">
+                          Open document
+                          <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </section>
               ))}
-            </div>
+            </>
           ) : (
             <div className="rounded-md border border-dashed border-line-strong bg-surface p-12 text-center">
               <p className="text-sm font-bold text-ink">No matching documents</p>
@@ -96,7 +110,7 @@ export function DocsIndexPage() {
           )}
 
           <p className="mt-8 flex items-center gap-2 text-[0.78rem] font-medium text-muted">
-            <ShieldCheck className="h-4 w-4 text-emerald-500" />
+            <ShieldCheck className="h-4 w-4 text-emerald-600" />
             Documentation is versioned with the scanner. Report inaccuracies to{' '}
             <a href="mailto:security@vulncult.com" className="font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400">
               security@vulncult.com

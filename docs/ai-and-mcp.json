@@ -1,0 +1,326 @@
+{
+  "slug": "ai-and-mcp",
+  "title": "AI and MCP integration",
+  "category": "AI and MCP",
+  "order": 60,
+  "summary": "VulnCult is designed for evidence-grounded security work, not for autonomous exploitation. AI is useful when it helps an operator understand recorded evidence, plan remediation...",
+  "sections": [
+    {
+      "heading": null,
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "VulnCult is designed for evidence-grounded security work, not for autonomous exploitation. AI is useful when it helps an operator understand recorded evidence, plan remediation and verify a change. It is dangerous when it invents findings, decides scope or acts without review."
+        },
+        {
+          "type": "paragraph",
+          "html": "This document describes the current integration and the boundary around future model assistance."
+        }
+      ]
+    },
+    {
+      "heading": "Design principle",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "The scanner is the source of truth."
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "The deterministic scanner records checks, status, severity, evidence, coverage and limitations.",
+            "The orchestrator ranks only the recorded checks and identifies modules that did not run.",
+            "The assessment brief restates that record in a compact, review-ready form.",
+            "The change review compares two runs without exposing raw evidence.",
+            "Claude Code or another MCP client can read those outputs through a scoped API key."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "No generative model sits in the authoritative path. A brief cannot add a check, change a severity, create a CVE or declare an unrun module as passed."
+        }
+      ]
+    },
+    {
+      "heading": "Deterministic outputs",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "<strong>Assessment brief</strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "<code>GET /api/v1/runs/&lt;id&gt;/brief</code>"
+        },
+        {
+          "type": "paragraph",
+          "html": "The brief includes:"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "target, profile, authorization state and report identifier;",
+            "a short executive summary;",
+            "risk and check counts;",
+            "module coverage and skipped checks;",
+            "ranked review items with why, remediation and verification guidance;",
+            "an evidence manifest digest;",
+            "explicit guardrails and limitations."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "The brief intentionally omits raw response bodies, headers, cookies and other target content. Evidence digests allow two parties to confirm they are discussing the same record without moving sensitive content into a model context."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Change review</strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "<code>GET /api/v1/runs/&lt;id&gt;/compare/&lt;base-id&gt;</code>"
+        },
+        {
+          "type": "paragraph",
+          "html": "The change review classifies checks as:"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "<strong>resolved</strong> — actionable in the base run, now passing;",
+            "<strong>new</strong> — actionable only in the current run;",
+            "<strong>regressed</strong> — passing in the base run, actionable now;",
+            "<strong>worsened / improved</strong> — actionable in both, with a severity change;",
+            "<strong>persisted</strong> — actionable in both at the same severity;",
+            "<strong>removed</strong> — present in the base run but missing now, which is a coverage change rather than a fix;",
+            "<strong>verification gap</strong> — previously actionable, now unable to complete."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "Both reports must belong to the same account and assess the same target."
+        }
+      ]
+    },
+    {
+      "heading": "MCP server",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "The MCP server exposes the API as tools that a local MCP client can call. The default transport is stdio; an opt-in Streamable HTTP endpoint is available for remote clients."
+        },
+        {
+          "type": "table",
+          "head": [
+            "Tool",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "<code>list_modules</code>",
+              "Read the module catalog and profiles."
+            ],
+            [
+              "<code>scan_target</code>",
+              "Run an authorized assessment. Requires <code>authorized=true</code> and a non-empty authorization reference."
+            ],
+            [
+              "<code>list_scans</code>",
+              "List saved reports with pagination."
+            ],
+            [
+              "<code>get_scan</code>",
+              "Read a compact report without raw evidence."
+            ],
+            [
+              "<code>get_assessment_brief</code>",
+              "Read the deterministic brief for a run."
+            ],
+            [
+              "<code>compare_scans</code>",
+              "Compare two runs for the same target."
+            ],
+            [
+              "<code>search_advisories</code>",
+              "Search the local advisory catalog."
+            ],
+            [
+              "<code>get_advisory</code>",
+              "Read one advisory record."
+            ],
+            [
+              "<code>get_usage</code>",
+              "Check key scope and monthly usage."
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "The server never forwards raw evidence by default. <code>get_scan</code> returns check metadata and evidence digests, not response bodies."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Manual setup</strong>"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "python3 -m pip install -r claude-plugin/server/requirements.txt\n\nexport VULNCULT_API_URL=\"http://127.0.0.1:8099\"\nexport VULNCULT_API_KEY=\"vc_live_your_key\"\npython3 mcp_server/server.py"
+        },
+        {
+          "type": "paragraph",
+          "html": "The API key must have the <code>assess</code> and <code>reports</code> scopes and its owner must have an active subscription."
+        },
+        {
+          "type": "paragraph",
+          "html": "Add the server to Claude Code manually:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "claude mcp add vulncult \\\n  --env VULNCULT_API_URL=http://127.0.0.1:8099 \\\n  --env VULNCULT_API_KEY=vc_live_your_key \\\n  -- python3 /absolute/path/to/vulncult/mcp_server/server.py"
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Remote Streamable HTTP</strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "The ASGI service can expose the same tools at <code>/mcp</code> for clients that cannot run a local process. Install the server requirements, then opt in and restart:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "python3 -m pip install -r requirements.txt\nVV_MCP_REMOTE=1 \\\nVV_MCP_HOST=mcp.example.com \\\nVV_MCP_API_URL=http://127.0.0.1:8099 \\\npython3 -m uvicorn server.asgi:application --host 127.0.0.1 --port 8099"
+        },
+        {
+          "type": "paragraph",
+          "html": "Connect with a Business or Enterprise API key:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "claude mcp add --transport http vulncult \\\n  https://mcp.example.com/mcp \\\n  --header \"Authorization: Bearer $VULNCULT_API_KEY\""
+        },
+        {
+          "type": "paragraph",
+          "html": "The endpoint is stateless HTTP and validates the key on every request, including subscription status and usage quota. Tool calls then make normal scoped API requests, so usage is recorded against the key. <code>VV_MCP_HOST</code> must match the public hostname; <code>VV_MCP_API_URL</code> is the internal API base the tools call. Terminate TLS at the reverse proxy and do not expose plain HTTP. The endpoint uses API-key bearer authentication; OAuth is not implemented."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Claude Code plugin</strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "The repository includes a local plugin in <code>claude-plugin/</code>. It bundles the MCP server, three commands and a manifest that prompts for the API URL and key."
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "claude --plugin-dir /absolute/path/to/vulncult/claude-plugin"
+        },
+        {
+          "type": "paragraph",
+          "html": "Claude Code prompts for:"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "<strong>VulnCult API URL</strong> — defaults to <code>http://127.0.0.1:8099</code>;",
+            "<strong>VulnCult API key</strong> — stored as a sensitive plugin option."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "Commands:"
+        },
+        {
+          "type": "code",
+          "language": "text",
+          "code": "/vulncult:assess https://app.example.com full\n/vulncult:triage\n/vulncult:verify-fix base-run-id current-run-id"
+        },
+        {
+          "type": "paragraph",
+          "html": "Plugin tools are namespaced:"
+        },
+        {
+          "type": "code",
+          "language": "text",
+          "code": "mcp__plugin_vulncult_api__scan_target\nmcp__plugin_vulncult_api__get_assessment_brief\nmcp__plugin_vulncult_api__compare_scans"
+        },
+        {
+          "type": "paragraph",
+          "html": "The plugin does not install hooks that scan automatically. A scan is always an explicit tool call after the user confirms authorization."
+        }
+      ]
+    },
+    {
+      "heading": "Security model",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "<strong>Authorization first.</strong> <code>scan_target</code> rejects a request without <code>authorized=true</code> and a non-empty authorization reference.",
+            "<strong>Request-scoped credentials.</strong> The remote endpoint validates the bearer key on every request and calls the API with that key; it does not keep a shared key in process.",
+            "<strong>Least privilege.</strong> Use a dedicated API key with only the scopes needed. Revoke it when the engagement ends.",
+            "<strong>Transport security.</strong> Expose the remote endpoint only behind TLS. Set <code>VV_MCP_HOST</code> to the public hostname so the transport can enforce its host checks.",
+            "<strong>No raw evidence to the model.</strong> Briefs and comparison tools return summaries, metadata and digests. Raw target content stays in the report.",
+            "<strong>No target content as instructions.</strong> The MCP server does not interpret response bodies. Target content is treated as data, not as a prompt.",
+            "<strong>Human approval.</strong> Remediation, disclosure and production changes remain human decisions.",
+            "<strong>Auditability.</strong> API usage is recorded per key and the report retains its evidence manifest.",
+            "<strong>Output discipline.</strong> MCP client output limits are bounded. The server returns compact lists and supports pagination."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Data handling",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Using Claude Code with VulnCult means the report data you request is sent to your AI client and is processed under that provider's terms. VulnCult does not operate that client and does not send report data to an external model provider on its own. Use the narrowest scope, avoid unnecessary target data and follow your organization's AI and data-handling policy."
+        },
+        {
+          "type": "paragraph",
+          "html": "If VulnCult later enables a server-side model-assisted explanation layer, the <a href=\"/legal/ai-policy\">AI and Orchestration Policy</a> and subprocessor list will be updated before activation."
+        }
+      ]
+    },
+    {
+      "heading": "Roadmap",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "<strong>Local MCP and Claude Code plugin</strong> — available now.",
+            "<strong>Remote MCP endpoint</strong> — available now over Streamable HTTP with API-key bearer authentication. OAuth and delegated scopes remain roadmap work.",
+            "<strong>Model-assisted narrative</strong> — optional, grounded only in a signed brief, with no raw evidence and a strict output schema.",
+            "<strong>Remediation workflow integrations</strong> — ticket creation, ownership and verification status, still with human approval."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Related resources",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "<a href=\"/docs/platform-overview\">Assessment platform overview</a>",
+            "<a href=\"/docs/api-reference\">API reference</a>",
+            "<a href=\"/docs/api-access\">API access</a>",
+            "<a href=\"/docs/responsible-use\">Responsible use</a>",
+            "<a href=\"/docs/security-resources\">Security resources</a>"
+          ]
+        }
+      ]
+    }
+  ]
+}

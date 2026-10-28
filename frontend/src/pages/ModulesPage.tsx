@@ -181,7 +181,7 @@ export function ModulesPage() {
             <ul className="mt-6 grid gap-3 sm:grid-cols-2">
               {principles.map((principle) => (
                 <li key={principle} className="flex items-start gap-2 text-[0.84rem] font-medium text-muted-strong">
-                  <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                  <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   {principle}
                 </li>
               ))}

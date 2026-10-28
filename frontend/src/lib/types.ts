@@ -1,6 +1,15 @@
 export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
 export type CheckStatus = 'pass' | 'warn' | 'fail' | 'confirmed' | 'unknown' | 'info';
-export type ScanProfile = 'free' | 'full' | 'web' | 'infrastructure' | 'php';
+export type ScanProfile =
+  | 'free'
+  | 'full'
+  | 'web'
+  | 'transport'
+  | 'exposure'
+  | 'email'
+  | 'edge'
+  | 'infrastructure'
+  | 'php';
 
 export interface Check {
   id: string;
@@ -91,6 +100,30 @@ export interface RunListItem {
   findings?: number;
 }
 
+export interface RunSearchResult {
+  run_id: string;
+  target: string;
+  profile?: string;
+  risk?: Severity;
+  headline?: string;
+  findings?: number;
+  created_at: string;
+  matched_findings?: Array<{
+    check_id: string;
+    title: string;
+    severity: Severity;
+    cves?: string[];
+  }>;
+}
+
+export interface SearchResponse {
+  query: string;
+  total: number;
+  limit: number;
+  offset: number;
+  results: RunSearchResult[];
+}
+
 export interface ModuleInfo {
   id: string;
   name: string;
@@ -120,12 +153,35 @@ export interface DocSummary {
   slug: string;
   title: string;
   summary: string;
+  category: string;
+  category_order: number;
+  order: number;
+}
+
+export type DocBlock =
+  | { type: 'paragraph'; html: string }
+  | { type: 'heading'; text: string }
+  | { type: 'list'; ordered: boolean; items: string[] }
+  | { type: 'code'; language: string; code: string }
+  | { type: 'table'; head: string[]; rows: string[][] }
+  | { type: 'quote'; html: string };
+
+export interface DocSection {
+  heading: string | null;
+  blocks: DocBlock[];
 }
 
 export interface DocDetail {
   slug: string;
   title: string;
-  html: string;
+  category: string;
+  summary: string;
+  sections: DocSection[];
+}
+
+export interface DocsResponse {
+  categories: { name: string; documents: { slug: string; title: string }[] }[];
+  documents: DocSummary[];
 }
 
 export interface VerifyPayload {

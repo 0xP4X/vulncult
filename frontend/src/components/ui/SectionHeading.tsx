@@ -5,11 +5,11 @@ export function SectionHeading({
   eyebrow,
   title,
   description,
-  align = 'center',
+  align = 'left',
   action,
   className,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   description?: string;
   align?: 'left' | 'center';
@@ -19,7 +19,7 @@ export function SectionHeading({
   return (
     <div
       className={cn(
-        'mb-8 flex flex-col gap-6 sm:mb-10',
+        'mb-4 flex flex-col gap-2 sm:mb-6',
         align === 'center'
           ? 'mx-auto max-w-2xl text-center'
           : 'items-start justify-between lg:flex-row lg:items-end',
@@ -27,14 +27,14 @@ export function SectionHeading({
       )}
     >
       <div className={cn(align === 'center' ? 'mx-auto' : 'max-w-2xl')}>
-        <span className="text-[0.7rem] font-semibold tracking-[0.1em] text-brand-600 dark:text-brand-400">
-          {eyebrow}
-        </span>
-        <h2 className="mt-3 font-display text-[1.85rem] font-bold tracking-[-0.03em] text-ink sm:text-[2.1rem] lg:text-[2.3rem] lg:leading-[1.12]">
+        {eyebrow ? (
+          <p className="text-[0.68rem] font-semibold text-muted">{eyebrow}</p>
+        ) : null}
+        <h2 className="mt-1 font-display text-[1.15rem] font-bold tracking-[-0.01em] text-ink sm:text-[1.3rem]">
           {title}
         </h2>
         {description ? (
-          <p className="mt-3.5 text-[0.93rem] leading-7 text-muted">{description}</p>
+          <p className="mt-1.5 text-[0.82rem] leading-6 text-muted">{description}</p>
         ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}

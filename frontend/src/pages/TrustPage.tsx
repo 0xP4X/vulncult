@@ -120,7 +120,7 @@ export function TrustPage() {
                 {commitments.map((item) => (
                   <li key={item} className="flex gap-2.5 text-[0.83rem] leading-6 text-muted">
                     <Check
-                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500"
+                      className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
                       weight="bold"
                       aria-hidden="true"
                     />

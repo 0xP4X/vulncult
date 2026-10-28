@@ -3,17 +3,20 @@ import {
   WarningCircle,
   ArrowRight,
   CaretDown,
-  CircleNotch,
   MagnifyingGlass,
 } from '@phosphor-icons/react';
 import type { ScanProfile, VerifyPayload } from '../lib/types';
-import { cn } from '../lib/utils';
 import { Button } from './ui/Button';
+import { Spinner } from './ui/Spinner';
 
 const profileLabels: Record<ScanProfile, string> = {
   free: 'Free check (headers + cookies)',
   full: 'Full assessment',
   web: 'Web application',
+  transport: 'Transport & TLS',
+  exposure: 'Exposure & discovery',
+  email: 'Email authentication',
+  edge: 'Edge & CDN',
   infrastructure: 'Infrastructure',
   php: 'PHP runtime',
 };
@@ -22,7 +25,7 @@ export function ScanForm({
   loading,
   serverError,
   onRun,
-  profiles = ['full', 'web', 'infrastructure', 'php'],
+  profiles = ['full', 'web', 'transport', 'exposure', 'email', 'edge', 'infrastructure', 'php'],
   initialTarget = '',
   initialProfile = 'full',
 }: {
@@ -77,10 +80,10 @@ export function ScanForm({
 
   return (
     <form onSubmit={submit} className="mt-8" noValidate>
-      <div className="rounded-md border border-line bg-surface p-1.5 shadow-soft transition focus-within:border-brand-300 focus-within:ring-4 focus-within:ring-brand-500/10">
+      <div className="rounded border border-line bg-surface p-1 shadow-soft transition focus-within:border-brand-300 focus-within:ring-1 focus-within:ring-brand-500/15">
         <div className="flex flex-col sm:flex-row sm:items-center">
           <div className="flex min-w-0 flex-1 items-center gap-3 px-3.5">
-            <MagnifyingGlass className="h-5 w-5 shrink-0 text-muted" aria-hidden="true" />
+            <MagnifyingGlass className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
             <input
               id="target"
               name="target"
@@ -90,10 +93,10 @@ export function ScanForm({
                 setTarget(event.target.value);
                 if (error) setError(null);
               }}
-              placeholder="https://acme.com"
+              placeholder="https://example.com"
               aria-label="Target URL"
               aria-invalid={Boolean(message)}
-              className="h-12 w-full min-w-0 bg-transparent text-[0.95rem] font-medium text-ink outline-none placeholder:text-muted/70"
+              className="h-11 w-full min-w-0 bg-transparent text-[0.88rem] font-medium text-ink outline-none placeholder:text-muted/70"
               autoComplete="url"
               spellCheck={false}
             />
@@ -106,30 +109,29 @@ export function ScanForm({
               value={profile}
               onChange={(event) => setProfile(event.target.value as ScanProfile)}
               aria-label="Scan profile"
-              className="h-12 w-full cursor-pointer appearance-none rounded bg-transparent py-0 pl-3.5 pr-9 text-[0.82rem] font-semibold text-ink outline-none sm:w-[154px]"
+              className="h-11 w-full cursor-pointer appearance-none rounded bg-transparent py-0 pl-3.5 pr-8 text-[0.8rem] font-semibold text-muted-strong outline-none sm:w-[156px]"
             >
               {profiles.map((value) => (
                 <option key={value} value={value}>{profileLabels[value]}</option>
               ))}
             </select>
-            <CaretDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <CaretDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
           </div>
 
           <Button
             type="submit"
-            size="lg"
-            className="mt-1.5 w-full shrink-0 rounded-md px-4 sm:mt-0 sm:w-auto sm:rounded-l-none sm:rounded-r-md xl:px-6"
+            size="md"
+            className="mt-1 w-full shrink-0 rounded px-4 sm:mt-0 sm:w-auto sm:rounded-l-none sm:rounded-r"
             disabled={loading}
           >
             {loading ? (
               <>
-                <CircleNotch className="h-4 w-4 animate-spin" />
-                Assessing…
+                <Spinner className="h-4 w-4" />
+                Running…
               </>
             ) : (
               <>
-                <span className="lg:hidden xl:inline">Start scan</span>
-                <span className="hidden lg:inline xl:hidden">Scan</span>
+                Start assessment
                 <ArrowRight className="h-4 w-4" />
               </>
             )}
@@ -159,10 +161,7 @@ export function ScanForm({
       {message ? (
         <div
           role="alert"
-          className={cn(
-            'mt-4 flex items-start gap-2.5 rounded-md border border-red-200 bg-red-50 px-3.5 py-3 text-[0.82rem] font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300',
-            'dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300',
-          )}
+          className="mt-4 flex items-start gap-2.5 rounded border border-red-200 bg-red-50 px-3.5 py-3 text-[0.8rem] font-medium text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
         >
           <WarningCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{message}</span>

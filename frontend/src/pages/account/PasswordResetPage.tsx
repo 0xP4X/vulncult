@@ -58,7 +58,7 @@ export function PasswordResetPage() {
           {success ? (
             <div className="mt-5">
               <p className="flex items-start gap-2 text-[0.86rem] leading-6 text-muted">
-                <CheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-500" weight="fill" />
+                <CheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" weight="fill" />
                 {confirming
                   ? 'Your password has been updated. You can now sign in with the new password.'
                   : 'If that email belongs to an account, a reset link has been sent. The link expires after a short time.'}

@@ -3,6 +3,11 @@
 
 {% block title %}{{ title }} | VulnCult Control{% endblock %}
 
+{% block dark-mode-vars %}
+  {# Admin uses the custom VulnCult palette only; no theme toggle or theme.js. #}
+  <link rel="stylesheet" href="{% static 'admin/css/dark_mode.css' %}">
+{% endblock %}
+
 {% block responsive %}
   {{ block.super }}
   <link rel="stylesheet" href="{% static 'admin/phosphor/style.css' %}">
@@ -14,8 +19,14 @@
 {% block branding %}
   <div class="vc-brand">
     <a href="{% url 'admin:index' %}" class="vc-brand-link">
-      <span class="vc-brand-mark" aria-hidden="true"><i class="ph ph-shield-check"></i></span>
-      <span class="vc-brand-name">VulnCult<span>.com</span></span>
+      <span class="vc-brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 256 256" width="24" height="24" focusable="false">
+          <g transform="translate(128 128)">
+            <path d="M-92-70 H82 L22 42 L-2 82 L-36 18" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="square" stroke-linejoin="miter"/>
+          </g>
+        </svg>
+      </span>
+      <span class="vc-brand-name">VulnCult</span>
     </a>
     <span class="vc-brand-tag">Control</span>
   </div>

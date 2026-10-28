@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Vulncult 360 degree animated loader</title>
+  <g transform="translate(128 128)">
+    <path
+      d="M-92-70 H82 L22 42 L-2 82 L-36 18"
+      fill="none"
+      stroke="#111111"
+      stroke-width="24"
+      stroke-linecap="square"
+      stroke-linejoin="miter">
+      <animateTransform
+        attributeName="transform"
+        type="rotate"
+        from="0"
+        to="360"
+        dur="1.4s"
+        repeatCount="indefinite"/>
+    </path>
+  </g>
+</svg>

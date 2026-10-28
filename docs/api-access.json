@@ -1,0 +1,267 @@
+{
+  "slug": "api-access",
+  "title": "API access",
+  "category": "API",
+  "order": 50,
+  "summary": "API keys are included with VulnCult Business and Enterprise subscriptions. The free Standard plan includes scanning and a report preview, but not API keys or full report exports.",
+  "sections": [
+    {
+      "heading": null,
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "API keys are included with VulnCult Business and Enterprise subscriptions. The free Standard plan includes scanning and a report preview, but not API keys or full report exports."
+        },
+        {
+          "type": "table",
+          "head": [
+            "Capability",
+            "Standard",
+            "Business",
+            "Enterprise"
+          ],
+          "rows": [
+            [
+              "Report preview",
+              "Yes",
+              "Yes",
+              "Yes"
+            ],
+            [
+              "Full findings, evidence and remediation",
+              "No",
+              "Yes",
+              "Yes"
+            ],
+            [
+              "PDF and JSON exports",
+              "No",
+              "Yes",
+              "Yes"
+            ],
+            [
+              "API access",
+              "No",
+              "10,000 requests/month",
+              "Custom limit"
+            ],
+            [
+              "Active API keys",
+              "0",
+              "Up to 5",
+              "Up to 5"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Create an account and subscribe",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Open the <a href=\"/account\">account page</a> and choose <strong>Create account</strong>.",
+            "Enter your name, email, company (optional) and a password of at least 12 characters.",
+            "Accept the Terms and Privacy Policy.",
+            "Open <a href=\"/pricing\">pricing</a>, choose <strong>Business</strong> and complete checkout through Paystack.",
+            "Return to the account page and create your first API key after the subscription is active."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "An account is not required to run a web assessment. It is required to save paid report access, manage a subscription and use API keys. If a checkout succeeds but the plan has not updated, refresh the account page after a few seconds while the Paystack webhook is processed."
+        },
+        {
+          "type": "paragraph",
+          "html": "After registration, open the verification link sent to your email. The signed-in account banner can resend it. Links are signed, expire after <code>VV_EMAIL_VERIFICATION_TIMEOUT</code> seconds, and become invalid if the account email changes. Set <code>VV_REQUIRE_VERIFIED_EMAIL=1</code> if key creation should require a verified address."
+        },
+        {
+          "type": "paragraph",
+          "html": "Forgot your password? Use <strong>Forgot password?</strong> on the sign-in page. The reset request always returns the same response, and an active account receives a single-use link that expires automatically. Ask an operator to set <code>VV_EMAIL_BACKEND</code>, <code>VV_EMAIL_HOST</code> and <code>VV_DEFAULT_FROM_EMAIL</code> if email does not arrive."
+        }
+      ]
+    },
+    {
+      "heading": "Background assessments",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Signed-in subscribers can queue assessments from <strong>Account → New assessment</strong>. The API returns <code>202</code> with a job ID, and the page polls <code>/api/account/assessments/&lt;id&gt;</code> for progress. Jobs are scoped to the authenticated account and require an active subscription. The worker uses the same scope checks, authorization attestation, concurrency limit and report-saving pipeline as synchronous scans. Operators can disable in-process workers with <code>VV_ASSESSMENT_AUTOSTART=0</code> and run <code>python3 manage.py process_assessment_jobs</code>; interrupted jobs are requeued after <code>VV_ASSESSMENT_JOB_TIMEOUT</code>."
+        }
+      ]
+    },
+    {
+      "heading": "Create and use a key",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "In the account page, choose <strong>Create</strong> beside <strong>API keys</strong>.",
+            "Give the key a recognizable name, such as <code>ci-production</code>.",
+            "Copy the secret immediately. It is displayed once and cannot be recovered.",
+            "Store it in your secret manager or CI secret store. Do not commit it to source control or put it in a browser application.",
+            "Send it in the <code>Authorization</code> header:"
+          ]
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "export VULNCULT_API_KEY='vc_live_...'\ncurl -s https://vulncult.com/api/v1/usage \\\n  -H \"Authorization: Bearer $VULNCULT_API_KEY\""
+        },
+        {
+          "type": "paragraph",
+          "html": "If the account does not have an active subscription, key creation returns <code>403 subscription_required</code>. Existing keys also stop working when the subscription is inactive, expired or canceled."
+        }
+      ]
+    },
+    {
+      "heading": "Scopes",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Default keys have two scopes:"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "<code>assess</code> — create assessments.",
+            "<code>reports</code> — retrieve reports created by the same account."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "A key cannot retrieve another account's reports. If a key is compromised, revoke it immediately and create a replacement."
+        }
+      ]
+    },
+    {
+      "heading": "Limits",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Up to 5 active keys per account. Expired keys do not count toward the limit.",
+            "Business: 10,000 API requests per calendar month per key.",
+            "Enterprise: a contracted monthly limit, normally up to 50,000 requests per key.",
+            "A short-window request limit protects the service."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "Each key carries its own monthly counter. The account page and <code>/api/v1/usage</code> show current usage. Successful API responses, including <code>/api/v1/usage</code>, include <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code> and <code>Cache-Control: no-store</code>. Quota resets at the start of the next calendar month, UTC. Contact support before a large assessment if you need a higher allowance."
+        }
+      ]
+    },
+    {
+      "heading": "Subscription and cancellation",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Business is billed monthly through Paystack. Prices and included limits are shown at checkout. The account page shows the current plan, renewal date, API usage and active keys."
+        },
+        {
+          "type": "paragraph",
+          "html": "Cancel from the account page. VulnCult asks Paystack to disable the subscription; once confirmed, the local subscription is marked canceled and paid features, including API access, stop. Cancellation does not automatically refund fees already paid. Account deletion is blocked with <code>cancellation_unavailable</code> if an active Paystack subscription cannot be canceled first."
+        },
+        {
+          "type": "paragraph",
+          "html": "If a renewal payment fails, the subscription becomes <code>past_due</code> rather than immediately losing access. Paid features continue for the configured grace period (<code>VV_BILLING_GRACE_DAYS</code>, default <code>3</code>) from the paid period end. Payment management and cancellation remain available during and after grace so the account can be repaired or closed without leaving a Paystack subscription running. Starting a new checkout is blocked with <code>past_due</code> until the existing subscription is resolved."
+        },
+        {
+          "type": "paragraph",
+          "html": "If automatic cancellation is unavailable because Paystack has not supplied the required subscription token, the account page reports that cancellation needs support. Contact <a href=\"mailto:security@vulncult.com\">security@vulncult.com</a>."
+        }
+      ]
+    },
+    {
+      "heading": "MCP and Claude Code",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "The same API key powers the local MCP server and Claude Code plugin. Install the MCP SDK and launch the plugin from the repository:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "python3 -m pip install -r claude-plugin/server/requirements.txt\nclaude --plugin-dir /absolute/path/to/vulncult/claude-plugin"
+        },
+        {
+          "type": "paragraph",
+          "html": "Use the base URL of your running instance, such as <code>http://127.0.0.1:8099</code>, and a key with <code>assess</code> and <code>reports</code> scopes. The plugin provides <code>/vulncult:assess</code>, <code>/vulncult:triage</code> and <code>/vulncult:verify-fix</code>, and MCP tools for scans, briefs, comparisons, advisories and usage. Scans require explicit authorization and an authorization reference."
+        },
+        {
+          "type": "paragraph",
+          "html": "The default server is local and uses stdio. It sends compact deterministic output, not raw response evidence. Self-hosted deployments can instead enable the Streamable HTTP endpoint by setting <code>VV_MCP_REMOTE=1</code>; clients then connect to <code>https://your-host/mcp</code> with the same key in an <code>Authorization: Bearer</code> header. Terminate TLS in front of the service. See <a href=\"/docs/ai-and-mcp\">AI and MCP integration</a> for setup and the security model."
+        }
+      ]
+    },
+    {
+      "heading": "Key lifecycle",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "<strong>Create</strong> a new key when you need a separate integration or environment.",
+            "<strong>Name</strong> keys by system and environment so revocation is predictable.",
+            "<strong>Rotate</strong> by creating a replacement, deploying it, then revoking the old key.",
+            "<strong>Expire</strong> keys by setting <code>expires_in_days</code> (1-365) when creating them through the account API.",
+            "<strong>Revoke</strong> immediately if a key leaks, a device is lost or access should end."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "Revocation is immediate. The key can no longer make API calls. Reports remain scoped to the owning account: another account cannot retrieve them, and anonymous/unowned reports are preview-only. Signed-in report links are handled by the web session, not by the API key."
+        }
+      ]
+    },
+    {
+      "heading": "Error handling",
+      "blocks": [
+        {
+          "type": "table",
+          "head": [
+            "Status",
+            "Action"
+          ],
+          "rows": [
+            [
+              "<code>401</code>",
+              "Check the key, confirm it is active and retry with a new key if needed."
+            ],
+            [
+              "<code>403</code>",
+              "The key lacks the required scope, or the account has no active subscription (<code>subscription_required</code>)."
+            ],
+            [
+              "<code>404</code>",
+              "The report does not belong to this account, is unowned, or does not exist."
+            ],
+            [
+              "<code>429</code>",
+              "Back off, respect <code>Retry-After</code>, and review monthly usage."
+            ],
+            [
+              "<code>5xx</code>",
+              "Retry with bounded exponential backoff; do not retry a failed authorization."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Support",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "For account or key issues, contact support at <a href=\"mailto:security@vulncult.com\">security@vulncult.com</a>. For assessment questions, include the report ID and the target hostname in your message. Do not send API keys in support email."
+        }
+      ]
+    }
+  ]
+}

@@ -19,13 +19,13 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div className="flex flex-col gap-2 pb-4 border-b border-line sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="font-display text-[1.5rem] font-semibold leading-tight tracking-[-0.02em] text-ink">
+        <h1 className="text-[1.15rem] font-bold leading-tight tracking-[-0.01em] text-ink">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1 max-w-2xl text-[0.875rem] leading-6 text-muted">{description}</p>
+          <p className="mt-1 max-w-2xl text-[0.8rem] leading-5 text-muted">{description}</p>
         ) : null}
       </div>
       {actions ? (
@@ -51,8 +51,8 @@ export function Card({
   return (
     <section
       className={cn(
-        'overflow-hidden rounded-lg border border-line bg-surface',
-        padding && 'p-5',
+        'overflow-hidden rounded-sm border border-line bg-surface',
+        padding && 'p-4',
         className,
       )}
     >
@@ -77,17 +77,17 @@ export function CardHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-3.5">
+    <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-2.5">
       <div className="flex min-w-0 items-center gap-2">
         {IconComponent ? (
-          <IconComponent className="h-4 w-4 shrink-0 text-muted" weight="bold" />
+          <IconComponent className="h-3.5 w-3.5 shrink-0 text-muted" weight="bold" />
         ) : null}
         <div className="min-w-0">
-          <h2 className="font-display text-[0.9375rem] font-semibold leading-5 text-ink">
+          <h2 className="text-[0.82rem] font-semibold leading-5 text-ink">
             {title}
           </h2>
           {description ? (
-            <p className="mt-0.5 text-[0.8125rem] leading-5 text-muted">{description}</p>
+            <p className="mt-0.5 text-[0.74rem] leading-5 text-muted">{description}</p>
           ) : null}
         </div>
       </div>
@@ -95,7 +95,7 @@ export function CardHeader({
         (href ? (
           <Link
             to={href}
-            className="mt-0.5 hidden shrink-0 text-[0.8125rem] font-medium text-brand-600 transition hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 sm:block"
+            className="mt-0.5 hidden shrink-0 text-[0.74rem] font-medium text-brand-600 transition hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 sm:block"
           >
             {linkLabel}
           </Link>
@@ -124,21 +124,21 @@ export function StatCard({
   return (
     <div
       className={cn(
-        'rounded-lg border bg-surface px-5 py-4',
-        accent ? 'border-brand-200 dark:border-brand-500/30' : 'border-line',
+        'border bg-surface px-4 py-3',
+        accent ? 'border-brand-300 dark:border-brand-500/30' : 'border-line',
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-[0.8125rem] font-medium text-muted">{label}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-[0.74rem] font-medium text-muted">{label}</p>
         <IconComponent
-          className={cn('h-4 w-4 shrink-0', accent ? 'text-brand-500' : 'text-muted/70')}
+          className={cn('h-3.5 w-3.5 shrink-0', accent ? 'text-brand-500' : 'text-muted')}
           weight="bold"
         />
       </div>
-      <p className="mt-2.5 font-display text-[1.75rem] font-semibold leading-none tracking-[-0.02em] tabular-nums text-ink">
+      <p className="mt-1.5 text-[1.35rem] font-semibold leading-none tracking-[-0.01em] tabular-nums text-ink">
         {value}
       </p>
-      <p className="mt-2 text-[0.8125rem] leading-5 text-muted">{detail}</p>
+      <p className="mt-1 text-[0.74rem] leading-4 text-muted">{detail}</p>
     </div>
   );
 }
@@ -415,5 +415,5 @@ export function LockedNotice({
 }
 
 export function SuccessIcon() {
-  return <CheckCircle className="h-4 w-4 shrink-0 text-emerald-500" weight="fill" />;
+  return <CheckCircle className="h-4 w-4 shrink-0 text-emerald-600" weight="fill" />;
 }

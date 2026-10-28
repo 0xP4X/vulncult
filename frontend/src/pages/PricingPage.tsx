@@ -43,7 +43,7 @@ const fallbackPlans: Plan[] = [
     cadence: '/ month',
     features: [
       'Full assessments without daily limits',
-      'All 9 modules and assessment profiles',
+      'All 27 modules and assessment profiles',
       'Full findings, evidence and remediation',
       'PDF and JSON report exports',
       '10,000 API requests per month',
@@ -152,68 +152,66 @@ export function PricingPage() {
       />
 
       <section className="border-b border-line bg-surface">
-        <Container className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 py-4">
+        <Container className="flex flex-wrap items-center justify-start gap-x-6 gap-y-2 py-3">
           {[
             { icon: ShieldCheck, label: 'Authorization required' },
             { icon: Lock, label: 'Evidence retained' },
             { icon: Timer, label: 'Bounded execution' },
             { icon: Clock, label: 'Cancel any time' },
           ].map(({ icon: Icon, label }) => (
-            <span key={label} className="inline-flex items-center gap-2 text-[0.76rem] font-semibold text-muted">
-              <Icon className="h-4 w-4 text-brand-500" />
+            <span key={label} className="inline-flex items-center gap-1.5 text-[0.74rem] font-medium text-muted">
+              <Icon className="h-3.5 w-3.5 text-muted" />
               {label}
             </span>
           ))}
         </Container>
       </section>
 
-      <section className="py-12 sm:py-16">
+      <section className="py-8 sm:py-10">
         <Container>
-          <div className="grid gap-5 lg:grid-cols-3">
+          <div className="grid gap-4 lg:grid-cols-3">
             {plans.map((plan) => {
               const isBusiness = plan.slug === 'business';
               return (
                 <article
                   key={plan.slug}
                   className={cn(
-                    'relative flex flex-col rounded-lg border p-6 shadow-soft sm:p-7',
-                    plan.featured
-                      ? 'border-navy-700 bg-navy-900 text-white shadow-card'
-                      : 'border-line bg-surface',
+                    'relative flex flex-col border p-5',
+                    plan.featured ? 'border-brand-500' : 'border-line bg-surface',
                   )}
                 >
                   {plan.badge ? (
-                    <span className="absolute -top-3 left-6 rounded bg-brand-500 px-3 py-1 text-[0.62rem] font-bold tracking-[0.04em] text-white shadow-soft">
+                    <span className="absolute -top-2.5 left-4 border border-brand-200 bg-brand-50 px-2 py-0.5 text-[0.62rem] font-semibold text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300">
                       {plan.badge}
                     </span>
                   ) : null}
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h2 className={cn('font-display text-lg font-bold tracking-tight', plan.featured ? 'text-white' : 'text-ink')}>
+                      <h2 className="text-[0.95rem] font-bold tracking-tight text-ink">
                         {plan.name}
                       </h2>
-                      <p className={cn('mt-1.5 min-h-[44px] text-[0.82rem] leading-6', plan.featured ? 'text-slate-400' : 'text-muted')}>
+                      <p className="mt-1 min-h-[38px] text-[0.76rem] leading-5 text-muted">
                         {plan.description}
                       </p>
                     </div>
                     {isBusiness ? (
-                      <span className="shrink-0 rounded bg-white/10 px-2 py-1 text-[0.6rem] font-bold tracking-[0.04em] text-brand-300">
+                      <span className="shrink-0 border border-line bg-surface-soft px-1.5 py-0.5 text-[0.6rem] font-semibold text-muted">
                         Best value
                       </span>
                     ) : null}
                   </div>
-                  <div className="mt-5 flex items-end gap-1.5">
-                    <span className={cn('font-display text-[2.6rem] font-bold leading-none tracking-tight', plan.featured ? 'text-white' : 'text-ink')}>
+                  <div className="mt-4 flex items-end gap-1">
+                    <span className="text-[1.85rem] font-bold leading-none tracking-tight text-ink">
                       {plan.price}
                     </span>
-                    <span className={cn('pb-1 text-[0.78rem] font-semibold', plan.featured ? 'text-slate-400' : 'text-muted')}>
+                    <span className="pb-0.5 text-[0.72rem] font-medium text-muted">
                       {plan.cadence}
                     </span>
                   </div>
-                  <ul className={cn('mt-6 flex-1 space-y-2.5 border-t pt-6 text-[0.82rem]', plan.featured ? 'border-white/10' : 'border-line')}>
+                  <ul className="mt-4 flex-1 space-y-1.5 border-t border-line pt-4 text-[0.78rem]">
                     {plan.features.map((feature) => (
-                      <li key={feature} className={cn('flex items-start gap-2', plan.featured ? 'text-slate-300' : 'text-muted')}>
-                        <Check className={cn('mt-0.5 h-4 w-4 shrink-0', plan.featured ? 'text-brand-400' : 'text-emerald-500')} />
+                      <li key={feature} className="flex items-start gap-2 leading-5 text-muted">
+                        <Check className="mt-0.5 h-3 w-3 shrink-0 text-muted" />
                         {feature}
                       </li>
                     ))}
@@ -221,19 +219,20 @@ export function PricingPage() {
                   <ButtonLink
                     to={planPath(plan)}
                     variant={plan.featured ? 'primary' : 'secondary'}
-                    className="mt-7 w-full"
+                    size="sm"
+                    className="mt-5 w-full"
                     onClick={() => api.track('cta_click', plan.name, '/pricing')}
                   >
                     {plan.cta_label}
-                    <ArrowRight className="h-4 w-4" />
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </ButtonLink>
                 </article>
               );
             })}
           </div>
-          <div className="mt-6 flex flex-col items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3.5 text-center shadow-soft sm:flex-row sm:text-left">
-            <p className="text-[0.76rem] leading-5 text-muted">
-              <span className="font-bold text-ink">The free check is deliberately limited.</span>{' '}
+          <div className="mt-5 flex flex-col items-start justify-between gap-2 border border-line bg-surface px-4 py-3 sm:flex-row sm:items-center">
+            <p className="text-[0.74rem] leading-5 text-muted">
+              <span className="font-semibold text-ink">The free check is deliberately limited.</span>{' '}
               One check per day, two modules, preview findings. No card required.
             </p>
             <ButtonLink to="/#scanner" variant="ghost" size="sm" className="shrink-0">
@@ -241,96 +240,96 @@ export function PricingPage() {
               <ArrowRight className="h-3.5 w-3.5" />
             </ButtonLink>
           </div>
-          <p className="mt-3 text-center text-[0.7rem] text-muted">
+          <p className="mt-2 text-[0.7rem] text-muted">
             Prices are in the currency shown at checkout. Taxes may be added based on your billing location.
           </p>
         </Container>
       </section>
 
-      <section className="border-y border-line bg-surface-soft/40 py-12 sm:py-16">
+      <section className="border-y border-line bg-surface-soft/40 py-8 sm:py-10">
         <Container>
-          <div className="mb-6 max-w-2xl">
-            <span className="text-[0.68rem] font-bold tracking-[0.04em] text-brand-600 dark:text-brand-400">
+          <div className="mb-4 max-w-2xl">
+            <p className="text-[0.68rem] font-semibold text-muted">
               Compare
-            </span>
-            <h2 className="mt-2 font-display text-[1.8rem] font-bold tracking-[-0.03em] text-ink">
+            </p>
+            <h2 className="mt-1 text-[1.15rem] font-bold tracking-[-0.01em] text-ink">
               What changes when you upgrade.
             </h2>
           </div>
-          <div className="overflow-x-auto rounded-lg border border-line bg-surface shadow-soft">
+          <div className="overflow-x-auto border border-line bg-surface">
             <table className="w-full min-w-[680px] text-left">
-              <thead className="border-b border-line bg-surface-soft/60 text-[0.64rem] font-bold tracking-[0.04em] text-muted">
+              <thead className="border-b border-line bg-surface-soft/60 text-[0.68rem] font-semibold text-muted">
                 <tr>
-                  <th className="px-5 py-3.5">Feature</th>
-                  <th className="px-4 py-3.5">Free</th>
-                  <th className="px-4 py-3.5 text-brand-700 dark:text-brand-300">Business · {businessPlan?.price ?? 'GH₵29'}</th>
-                  <th className="px-5 py-3.5">Enterprise</th>
+                  <th className="px-4 py-2.5">Feature</th>
+                  <th className="px-4 py-2.5">Free</th>
+                  <th className="px-4 py-2.5 text-ink">Business · {businessPlan?.price ?? 'GH₵29'}</th>
+                  <th className="px-4 py-2.5">Enterprise</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {comparison.map(([feature, free, business, enterprise]) => (
                   <tr key={feature}>
-                    <td className="px-5 py-3 text-[0.78rem] font-semibold text-ink">{feature}</td>
-                    <td className="px-4 py-3 text-[0.74rem] text-muted">{free}</td>
-                    <td className="bg-brand-50/40 px-4 py-3 text-[0.74rem] font-semibold text-ink dark:bg-brand-500/[0.06]">{business}</td>
-                    <td className="px-5 py-3 text-[0.74rem] text-muted">{enterprise}</td>
+                    <td className="px-4 py-2 text-[0.76rem] font-medium text-ink">{feature}</td>
+                    <td className="px-4 py-2 text-[0.74rem] text-muted">{free}</td>
+                    <td className="bg-brand-50/40 px-4 py-2 text-[0.74rem] font-medium text-ink dark:bg-brand-500/[0.06]">{business}</td>
+                    <td className="px-4 py-2 text-[0.74rem] text-muted">{enterprise}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="mt-3 text-[0.7rem] leading-5 text-muted">
+          <p className="mt-2 text-[0.7rem] leading-5 text-muted">
             Full reports include every finding, evidence and remediation; previews intentionally
             expose only a small sample so you can judge coverage before paying.
           </p>
         </Container>
       </section>
 
-      <section className="py-12 sm:py-16">
-        <Container className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+      <section className="py-8 sm:py-10">
+        <Container className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12">
           <div>
-            <span className="text-[0.68rem] font-bold tracking-[0.04em] text-brand-600 dark:text-brand-400">
+            <p className="text-[0.68rem] font-semibold text-muted">
               FAQ
-            </span>
-            <h2 className="mt-2 font-display text-[1.8rem] font-bold tracking-[-0.03em] text-ink">
+            </p>
+            <h2 className="mt-1 text-[1.15rem] font-bold tracking-[-0.01em] text-ink">
               Straight answers.
             </h2>
-            <p className="mt-3 max-w-md text-[0.88rem] leading-7 text-muted">
+            <p className="mt-2 max-w-md text-[0.8rem] leading-5 text-muted">
               If something is not clear, ask before you buy. We would rather scope it correctly
               than sell you a plan you do not need.
             </p>
-            <ButtonLink to="/contact-sales" variant="secondary" size="sm" className="mt-5">
+            <ButtonLink to="/contact-sales" variant="secondary" size="sm" className="mt-4">
               Ask a question
               <ArrowRight className="h-3.5 w-3.5" />
             </ButtonLink>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-2">
             {faqs.map((faq) => (
-              <details key={faq.question} className="group rounded border border-line bg-surface px-5 py-1 shadow-soft">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[0.86rem] font-semibold text-ink [&::-webkit-details-marker]:hidden">
+              <details key={faq.question} className="group border border-line bg-surface px-4 py-1">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3 text-[0.82rem] font-semibold text-ink [&::-webkit-details-marker]:hidden">
                   {faq.question}
-                  <CaretDown className="h-4 w-4 shrink-0 text-muted transition group-open:rotate-180" />
+                  <CaretDown className="h-3.5 w-3.5 shrink-0 text-muted transition group-open:rotate-180" />
                 </summary>
-                <p className="pb-4 text-[0.82rem] leading-6 text-muted">{faq.answer}</p>
+                <p className="pb-3 text-[0.76rem] leading-5 text-muted">{faq.answer}</p>
               </details>
             ))}
           </div>
         </Container>
       </section>
 
-      <section className="border-t border-line bg-surface py-10 sm:py-12">
-        <Container className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+      <section className="border-t border-line bg-surface py-6 sm:py-8">
+        <Container className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
           <div>
-            <p className="font-display text-[1.3rem] font-bold tracking-tight text-ink">Need custom limits or an audit trail?</p>
-            <p className="mt-1 text-[0.78rem] text-muted">Talk to us about Enterprise. No checkout needed.</p>
+            <p className="text-[0.95rem] font-bold tracking-tight text-ink">Need custom limits or an audit trail?</p>
+            <p className="mt-0.5 text-[0.74rem] text-muted">Talk to us about Enterprise. No checkout needed.</p>
           </div>
           <div className="flex gap-2">
             <ButtonLink to="/contact-sales" variant="secondary" size="sm">
               Contact sales
             </ButtonLink>
-            <Link to="/#scanner" className="inline-flex items-center gap-1.5 px-2 text-[0.76rem] font-bold text-brand-600 dark:text-brand-400">
+            <Link to="/#scanner" className="inline-flex items-center gap-1 px-2 text-[0.74rem] font-semibold text-brand-600 dark:text-brand-400">
               Start free
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
         </Container>

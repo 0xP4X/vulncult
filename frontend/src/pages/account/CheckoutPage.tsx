@@ -16,7 +16,7 @@ import { Container } from '../../components/ui/Container';
 
 const businessFeatures = [
   'Unlimited full assessments',
-  'All 9 modules and assessment profiles',
+  'All 27 modules and assessment profiles',
   'Full findings, evidence and remediation',
   'PDF and JSON exports',
   '10,000 API requests per month',
@@ -257,7 +257,7 @@ export function CheckoutPage() {
             </div>
 
             <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[0.68rem] text-muted">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
               By continuing you agree to the{' '}
               <Link to="/legal/terms" className="font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400">
                 Terms
@@ -282,7 +282,7 @@ export function CheckoutPage() {
             <ul className="mt-3 space-y-2.5">
               {businessFeatures.map((feature) => (
                 <li key={feature} className="flex items-start gap-2 text-[0.73rem] leading-5 text-muted">
-                  <CheckCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" weight="fill" />
+                  <CheckCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" weight="fill" />
                   {feature}
                 </li>
               ))}

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useLocation } from 'react-router-dom';
-import { ArrowRight, CaretDown, List, X } from '@phosphor-icons/react';
+import { List, MagnifyingGlass, X } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import { cn } from '../../lib/utils';
 import { ButtonLink } from '../ui/Button';
@@ -9,62 +9,36 @@ import { Container } from '../ui/Container';
 import { Logo } from '../ui/Logo';
 import { ThemeToggle } from '../ThemeToggle';
 
-const MCP_DOC_PATH = '/docs/06-AI-AND-MCP.md';
-
 const primaryNavigation = [
-  { label: 'Modules', to: '/modules' },
-  { label: 'MCP', to: MCP_DOC_PATH },
+  { label: 'Scanner', to: '/#scanner' },
+  { label: 'Intelligence', to: '/intelligence' },
+  { label: 'History', to: '/history' },
   { label: 'Pricing', to: '/pricing' },
-];
-
-const resourceNavigation = [
-  {
-    label: 'Documentation',
-    description: 'Deployment, module and API guides',
-    to: '/docs',
-  },
-  {
-    label: 'Intelligence',
-    description: 'Tracked advisories and exploit signals',
-    to: '/intelligence',
-  },
-  {
-    label: 'Scan history',
-    description: 'Reports stored for this browser',
-    to: '/history',
-  },
-  {
-    label: 'Trust center',
-    description: 'Security, scope and responsible use',
-    to: '/trust',
-  },
+  { label: 'Docs', to: '/docs' },
 ];
 
 function isActivePath(to: string, pathname: string) {
-  if (to === MCP_DOC_PATH) return pathname === MCP_DOC_PATH;
-  if (to === '/docs') return pathname.startsWith('/docs') && pathname !== MCP_DOC_PATH;
-  if (to === '/history') return pathname.startsWith('/history') || pathname.startsWith('/runs');
+  if (to === '/#scanner') return pathname === '/' || pathname === '';
   if (to === '/intelligence') return pathname.startsWith('/intelligence');
-  if (to === '/account') return pathname.startsWith('/account');
-  if (to === '/trust') return pathname.startsWith('/trust');
+  if (to === '/history') return pathname.startsWith('/history') || pathname.startsWith('/runs');
+  if (to === '/docs') return pathname.startsWith('/docs') || pathname.startsWith('/mcp');
+  if (to === '/pricing') return pathname.startsWith('/pricing') || pathname.startsWith('/checkout');
   return pathname === to;
 }
 
 function navLinkClass(active: boolean) {
   return cn(
-    'relative flex items-center px-1 py-2 text-[0.84rem] font-semibold transition-colors',
-    'after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:rounded-full after:bg-transparent after:transition-colors',
-    active
-      ? 'text-ink after:bg-brand-500'
-      : 'text-muted-strong hover:text-ink',
+    'relative flex h-[46px] items-center px-1 text-[0.82rem] font-medium transition-colors',
+    'after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:transition-colors',
+    active ? 'text-white after:bg-lime' : 'text-white/60 hover:text-white after:bg-transparent',
   );
 }
 
 export function Header() {
   const [open, setOpen] = useState(false);
-  const [resourcesOpen, setResourcesOpen] = useState(false);
-  const resourcesRef = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState('');
   const location = useLocation();
+  const navigate = useNavigate();
   const session = useQuery({
     queryKey: ['auth-session'],
     queryFn: api.authSession,
@@ -72,124 +46,83 @@ export function Header() {
     staleTime: 60_000,
   });
   const account = session.data?.authenticated ? session.data.user : null;
-  const resourcesActive = resourceNavigation.some((item) =>
-    isActivePath(item.to, location.pathname),
-  );
 
   useEffect(() => {
     setOpen(false);
-    setResourcesOpen(false);
   }, [location.pathname, location.hash]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         setOpen(false);
-        setResourcesOpen(false);
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  useEffect(() => {
-    if (!resourcesOpen) return;
-    function onPointerDown(event: PointerEvent) {
-      if (!resourcesRef.current?.contains(event.target as Node)) {
-        setResourcesOpen(false);
-      }
-    }
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [resourcesOpen]);
+  function submitSearch(event: React.FormEvent) {
+    event.preventDefault();
+    const value = query.trim();
+    if (!value) return;
+    navigate(`/history?q=${encodeURIComponent(value)}`);
+  }
 
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-surface">
-      <Container className="grid h-[68px] grid-cols-[auto_1fr_auto] items-center gap-6">
-        <Logo />
+    <header className="sticky top-0 z-50 bg-navy-900">
+      <Container className="grid h-[46px] grid-cols-[auto_1fr_auto] items-center gap-6 sm:gap-8">
+        <a href="/" className="inline-flex items-center gap-3 shrink-0" aria-label="VulnCult home">
+          <Logo tone="light" />
+        </a>
 
-        <nav className="hidden items-center justify-center gap-7 lg:flex" aria-label="Primary">
+        <nav className="hidden items-center justify-self-center gap-6 lg:flex xl:gap-8" aria-label="Primary">
           {primaryNavigation.map((item) => {
             const active = isActivePath(item.to, location.pathname);
             return (
-              <Link
+              <a
                 key={item.label}
-                to={item.to}
+                href={item.to}
                 className={navLinkClass(active)}
                 aria-current={active ? 'page' : undefined}
               >
                 {item.label}
-              </Link>
+              </a>
             );
           })}
-
-          <div ref={resourcesRef} className="relative">
-            <button
-              type="button"
-              className={navLinkClass(resourcesActive)}
-              aria-expanded={resourcesOpen}
-              aria-controls="resources-menu"
-              aria-haspopup="true"
-              onClick={() => setResourcesOpen((value) => !value)}
-            >
-              Resources
-              <CaretDown
-                className={cn(
-                  'ml-1.5 h-3.5 w-3.5 transition-transform',
-                  resourcesOpen && 'rotate-180',
-                )}
-                aria-hidden="true"
-              />
-            </button>
-
-            {resourcesOpen ? (
-              <div
-                id="resources-menu"
-                className="absolute left-0 top-full mt-3 w-[310px] rounded-md border border-line bg-surface p-2 shadow-card"
-              >
-                {resourceNavigation.map((item) => {
-                  const active = isActivePath(item.to, location.pathname);
-                  return (
-                    <Link
-                      key={item.label}
-                      to={item.to}
-                      className={cn(
-                        'block rounded px-3 py-2.5 transition-colors',
-                        active ? 'bg-brand-50 dark:bg-white/5' : 'hover:bg-surface-soft',
-                      )}
-                      aria-current={active ? 'page' : undefined}
-                      onClick={() => setResourcesOpen(false)}
-                    >
-                      <span className="block text-[0.82rem] font-semibold text-ink">
-                        {item.label}
-                      </span>
-                      <span className="mt-0.5 block text-[0.72rem] leading-5 text-muted">
-                        {item.description}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            ) : null}
-          </div>
         </nav>
 
         <div className="flex items-center justify-self-end gap-2">
+          <form
+            onSubmit={submitSearch}
+            className="hidden items-center gap-2 rounded-sm border border-white/15 bg-white/[0.06] px-2.5 h-8 focus-within:border-lime/60 md:flex"
+            role="search"
+          >
+            <MagnifyingGlass className="h-3.5 w-3.5 text-white/50" aria-hidden="true" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search reports"
+              aria-label="Search assessment reports"
+              className="w-36 bg-transparent text-[0.78rem] text-white placeholder:text-white/60 outline-none lg:w-44"
+            />
+          </form>
           <ThemeToggle />
-          <Link
-            to="/account"
-            className="hidden max-w-[150px] truncate rounded px-2.5 py-2 text-[0.8rem] font-semibold text-muted-strong transition-colors hover:text-ink md:inline-flex"
+          <a
+            href="/account"
+            className="hidden max-w-[150px] truncate px-2 py-1 text-[0.78rem] font-medium text-white/70 hover:text-white md:inline-flex"
           >
             {account?.name || 'Sign in'}
-          </Link>
-          <span className="hidden h-5 w-px bg-line md:block" aria-hidden="true" />
-          <ButtonLink to="/#scanner" className="hidden sm:inline-flex" size="sm">
-            Start assessment
-            <ArrowRight className="h-4 w-4" />
+          </a>
+          <ButtonLink
+            to="/#scanner"
+            size="sm"
+            className="border border-lime bg-lime text-navy-900 hover:bg-lime/85"
+          >
+            New scan
           </ButtonLink>
           <button
             type="button"
-            className="inline-flex h-10 w-10 items-center justify-center rounded border border-line bg-surface text-ink transition hover:bg-surface-soft lg:hidden"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-sm border border-white/15 bg-white/[0.06] text-white transition hover:bg-white/10 lg:hidden"
             aria-label={open ? 'Close navigation' : 'Open navigation'}
             aria-expanded={open}
             aria-controls="mobile-navigation"
@@ -204,77 +137,67 @@ export function Header() {
         <>
           <button
             type="button"
-            className="fixed inset-x-0 bottom-0 top-[68px] z-40 cursor-default bg-navy-900/30 lg:hidden"
+            className="fixed inset-x-0 bottom-0 top-[46px] z-40 cursor-default bg-navy-900/60 lg:hidden"
             aria-label="Dismiss navigation menu"
             onClick={() => setOpen(false)}
           />
           <div
             id="mobile-navigation"
-            className="absolute inset-x-0 top-full z-50 max-h-[calc(100vh-68px)] overflow-y-auto border-b border-line bg-canvas shadow-card lg:hidden"
+            className="absolute inset-x-0 top-full z-50 max-h-[calc(100vh-46px)] overflow-y-auto border-t border-white/10 bg-navy-900 lg:hidden"
           >
-            <Container className="py-5">
-              <p className="px-3 text-[0.65rem] font-bold tracking-[0.04em] text-muted">
-                Product
-              </p>
-              <div className="mt-2 grid gap-1">
+            <Container className="py-4">
+              <form
+                onSubmit={submitSearch}
+                className="flex items-center gap-2 rounded-sm border border-white/15 bg-white/[0.06] px-3 h-10"
+                role="search"
+              >
+                <MagnifyingGlass className="h-4 w-4 text-white/50" aria-hidden="true" />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search reports"
+                  aria-label="Search assessment reports"
+                  className="w-full bg-transparent text-[0.85rem] text-white placeholder:text-white/60 outline-none"
+                />
+              </form>
+
+              <div className="mt-3 grid gap-0.5">
                 {primaryNavigation.map((item) => {
                   const active = isActivePath(item.to, location.pathname);
                   return (
-                    <Link
+                    <a
                       key={item.label}
-                      to={item.to}
+                      href={item.to}
                       className={cn(
-                        'rounded px-3 py-2.5 text-[0.92rem] font-semibold transition-colors',
+                        'rounded-sm px-3 py-2.5 text-[0.88rem] font-medium transition-colors',
                         active
-                          ? 'bg-brand-50 text-brand-700 dark:bg-white/5 dark:text-brand-300'
-                          : 'text-muted-strong hover:bg-surface-soft hover:text-ink',
+                          ? 'bg-white/10 text-white'
+                          : 'text-white/70 hover:bg-white/[0.06] hover:text-white',
                       )}
                       aria-current={active ? 'page' : undefined}
                       onClick={() => setOpen(false)}
                     >
                       {item.label}
-                    </Link>
+                    </a>
                   );
                 })}
               </div>
 
-              <p className="mt-5 px-3 text-[0.65rem] font-bold tracking-[0.04em] text-muted">
-                Resources
-              </p>
-              <div className="mt-2 grid gap-1">
-                {resourceNavigation.map((item) => {
-                  const active = isActivePath(item.to, location.pathname);
-                  return (
-                    <Link
-                      key={item.label}
-                      to={item.to}
-                      className={cn(
-                        'rounded px-3 py-2.5 text-[0.92rem] font-semibold transition-colors',
-                        active
-                          ? 'bg-brand-50 text-brand-700 dark:bg-white/5 dark:text-brand-300'
-                          : 'text-muted-strong hover:bg-surface-soft hover:text-ink',
-                      )}
-                      aria-current={active ? 'page' : undefined}
-                      onClick={() => setOpen(false)}
-                    >
-                      {item.label}
-                    </Link>
-                  );
-                })}
-              </div>
-
-              <div className="mt-5 grid gap-2 border-t border-line pt-5 sm:grid-cols-2">
-                <ButtonLink
-                  to="/account"
-                  variant="secondary"
-                  size="md"
+              <div className="mt-4 grid gap-2 border-t border-white/10 pt-4 sm:grid-cols-2">
+                <a
+                  href="/account"
+                  className="inline-flex h-10 items-center justify-center rounded-sm border border-white/20 bg-white/[0.06] px-4 text-[0.85rem] font-semibold text-white transition hover:bg-white/10"
                   onClick={() => setOpen(false)}
                 >
                   {account ? 'Account' : 'Sign in'}
-                </ButtonLink>
-                <ButtonLink to="/#scanner" size="md" onClick={() => setOpen(false)}>
-                  Start assessment
-                  <ArrowRight className="h-4 w-4" />
+                </a>
+                <ButtonLink
+                  to="/#scanner"
+                  size="md"
+                  className="border border-lime bg-lime text-navy-900 hover:bg-lime/85"
+                  onClick={() => setOpen(false)}
+                >
+                  New scan
                 </ButtonLink>
               </div>
             </Container>

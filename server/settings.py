@@ -237,6 +237,15 @@ if REDIS_URL:
     }
 
 SITE_URL = os.environ.get("VV_SITE_URL", "http://127.0.0.1:8099").rstrip("/")
+
+# OpenSearch (optional). When configured, runs and findings are indexed for fast
+# search and analytics. Leave empty to use the database fallback.
+OPENSEARCH_ENABLED = env_bool("VV_OPENSEARCH_ENABLED", False)
+OPENSEARCH_URL = os.environ.get("VV_OPENSEARCH_URL", "").strip()
+OPENSEARCH_INDEX = os.environ.get("VV_OPENSEARCH_INDEX", "vulncult-runs").strip()
+OPENSEARCH_USERNAME = os.environ.get("VV_OPENSEARCH_USERNAME", "").strip()
+OPENSEARCH_PASSWORD = os.environ.get("VV_OPENSEARCH_PASSWORD", "").strip()
+OPENSEARCH_VERIFY_CERTS = env_bool("VV_OPENSEARCH_VERIFY_CERTS", True)
 PAYSTACK_SECRET_KEY = os.environ.get("VV_PAYSTACK_SECRET_KEY", "")
 PAYSTACK_PUBLIC_KEY = os.environ.get("VV_PAYSTACK_PUBLIC_KEY", "")
 PAYSTACK_API_BASE = os.environ.get("VV_PAYSTACK_API_BASE", "https://api.paystack.co").rstrip("/")

@@ -83,7 +83,7 @@ const productCards: Array<{ icon: Icon; title: string; text: string; to: string 
   {
     icon: Scan,
     title: 'Run a full assessment',
-    text: 'Nine modules across web policy, transport, exposure and runtime. Evidence attached to every result.',
+    text: 'All 27 modules across web policy, transport, exposure, email and runtime. Evidence attached to every result.',
     to: '/account/new',
   },
   {
@@ -102,13 +102,13 @@ const productCards: Array<{ icon: Icon; title: string; text: string; to: string 
     icon: TerminalWindow,
     title: 'Assess from your editor',
     text: 'The MCP server lets Claude Code call assessment and report tools directly.',
-    to: '/docs/06-AI-AND-MCP.md',
+    to: '/docs/ai-and-mcp',
   },
   {
     icon: BookOpen,
     title: 'Read the method',
     text: 'How checks are bounded, what evidence is kept and what a clean report does not prove.',
-    to: '/docs/00-OVERVIEW.md',
+    to: '/docs/platform-overview',
   },
 ];
 
@@ -195,7 +195,7 @@ function fallbackPlans(): Plan[] {
       cadence: '/ month',
       features: [
         'Full assessments without daily limits',
-        'All 9 modules and every profile',
+        'All 27 modules and every profile',
         'Full findings, evidence and remediation',
         'PDF and JSON report exports',
         '10,000 API requests per month',
@@ -269,7 +269,7 @@ export function HomePage() {
   const advisoryStats = advisoriesQuery.data?.stats;
   const fullAccess = Boolean(sessionQuery.data?.entitlements?.full_report);
   const availableProfiles: ScanProfile[] = fullAccess
-    ? ['full', 'web', 'infrastructure', 'php']
+    ? ['full', 'web', 'transport', 'exposure', 'email', 'edge', 'infrastructure', 'php']
     : ['free'];
   const featuredModules = featuredModuleIds
     .map((id) => modules.find((module) => module.id === id))
@@ -318,12 +318,12 @@ export function HomePage() {
           domain search is on a registrar's homepage. Everything else sits
           beside it, none of it in front of it. */}
       <section id="scanner" className="scroll-mt-24 border-b border-line bg-surface">
-        <Container className="grid gap-14 py-16 lg:grid-cols-[1.04fr_0.96fr] lg:items-center lg:gap-12 lg:py-20">
-          <div className="animate-fade-up">
-            <h1 className="max-w-2xl text-balance font-display text-[2.2rem] font-bold leading-[1.1] tracking-[-0.035em] text-ink sm:text-[2.6rem] lg:text-[2.8rem]">
+        <Container className="grid gap-8 py-10 lg:grid-cols-[1.04fr_0.96fr] lg:items-center lg:gap-10 lg:py-12">
+          <div>
+            <h1 className="max-w-2xl text-balance font-display text-[1.7rem] font-bold leading-tight tracking-[-0.02em] text-ink sm:text-[2rem] lg:text-[2.25rem]">
               Vulnerability scanning with verifiable evidence.
             </h1>
-            <p className="mt-4 max-w-lg text-[0.96rem] leading-7 text-muted">
+            <p className="mt-3 max-w-lg text-[0.875rem] leading-6 text-muted">
               Bounded checks across your external attack surface, with evidence-backed findings and
               clear remediation guidance.
             </p>
@@ -337,25 +337,24 @@ export function HomePage() {
               initialProfile={fullAccess ? 'full' : 'free'}
             />
 
-            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-[0.76rem] font-semibold text-muted">
+            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[0.74rem] font-medium text-muted">
               {[
                 { icon: CheckCircle, label: 'Authorization required' },
                 { icon: Clock, label: 'Bounded execution' },
                 { icon: ShieldCheck, label: 'Evidence first' },
               ].map((item) => (
                 <span key={item.label} className="inline-flex items-center gap-1.5">
-                  <item.icon className="h-4 w-4 text-emerald-500" />
+                  <item.icon className="h-4 w-4 text-muted" />
                   {item.label}
                 </span>
               ))}
             </div>
           </div>
 
-          <div className="animate-fade-up [animation-delay:120ms]">
+          <div>
             <IntelligenceSnapshot
               stats={advisoryStats}
               moduleCount={modulesQuery.isLoading ? undefined : modules.length}
-              loading={advisoriesQuery.isLoading || modulesQuery.isLoading}
               error={advisoriesQuery.isError}
             />
           </div>
@@ -365,18 +364,15 @@ export function HomePage() {
       {/* Rating line directly under the hero, the way a registrar puts its
           customer rating right below the domain search. */}
       <section className="border-b border-line bg-surface">
-        <Container className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 py-4 text-center">
+        <Container className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 py-3 text-center">
           <div className="flex items-center gap-1">
             {[1, 2, 3, 4, 5].map((i) => (
-              <Star key={i} weight="fill" className="h-4 w-4 text-brand-500" />
+              <Star key={i} weight="fill" className="h-3 w-3 text-muted" />
             ))}
           </div>
-          <p className="text-[0.8rem] font-semibold text-ink">
+          <p className="text-[0.72rem] font-medium text-muted">
             Evidence-first vulnerability scanning
-            <span className="font-normal text-muted"> · Built for teams that need proof</span>
-          </p>
-          <p className="text-[0.76rem] text-muted">
-            Authorization required · Bounded checks · Deterministic output
+            <span className="font-normal"> · Built for teams that need proof</span>
           </p>
         </Container>
       </section>
@@ -384,21 +380,20 @@ export function HomePage() {
       {/* Trust band: every figure is read from the live catalog or module
           catalog, never typed in by hand. */}
       <section className="border-b border-line bg-surface">
-        <Container className="grid grid-cols-2 divide-line py-7 sm:grid-cols-4 sm:divide-x">
+        <Container className="grid grid-cols-2 divide-line py-4 sm:grid-cols-4 sm:divide-x">
           {summaryStats.map((stat) => (
-            <div key={stat.label} className="px-2 py-2 text-center sm:px-6">
-              <p className="font-display text-2xl font-semibold tracking-tight text-ink sm:text-[1.6rem]">
+            <div key={stat.label} className="px-2 py-2 text-center sm:px-4">
+              <p className="font-display text-xl font-semibold tracking-tight text-ink sm:text-lg">
                 {stat.value}
               </p>
-              <p className="mt-1 text-[0.8125rem] text-muted">{stat.label}</p>
+              <p className="mt-0.5 text-[0.72rem] text-muted">{stat.label}</p>
             </div>
           ))}
         </Container>
       </section>
 
-      {/* "Three reasons to register today" equivalent: a short, concrete
-          argument for starting now, not a feature dump. */}
-      <section className="py-16 sm:py-20">
+      {/* Short, concrete argument for starting now. */}
+      <section className="py-10 sm:py-12">
         <Container>
           <SectionHeading
             align="left"
@@ -406,23 +401,23 @@ export function HomePage() {
             title="Three reasons to run a check now."
             description="Nothing here needs a sales call, a proof of concept or an installation."
           />
-          <div className="grid gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-3">
+          <div className="grid gap-px overflow-hidden rounded-sm border border-line bg-line md:grid-cols-3">
             {reasonPoints.map((reason, index) => (
-              <div key={reason.title} className="bg-surface p-6 sm:p-7">
-                <span className="font-display text-[0.8rem] font-bold tabular-nums text-brand-500">
+              <div key={reason.title} className="bg-surface p-5 sm:p-6">
+                <span className="font-mono text-[0.74rem] font-semibold text-muted">
                   {String(index + 1).padStart(2, '0')}
                 </span>
-                <h3 className="mt-3 font-display text-[1.02rem] font-semibold leading-6 tracking-tight text-ink">
+                <h3 className="mt-2 font-semibold text-[0.9rem] leading-5 tracking-tight text-ink">
                   {reason.title}
                 </h3>
-                <p className="mt-2 text-[0.84rem] leading-6 text-muted">{reason.text}</p>
+                <p className="mt-1.5 text-[0.76rem] leading-5 text-muted">{reason.text}</p>
               </div>
             ))}
           </div>
         </Container>
       </section>
 
-      <section className="border-y border-line bg-surface-soft/60 py-16 sm:py-20">
+      <section className="border-y border-line bg-surface py-10 sm:py-12">
         <Container>
           <SectionHeading
             align="left"
@@ -441,50 +436,44 @@ export function HomePage() {
               Array.from({ length: 3 }).map((_, index) => (
                 <div
                   key={index}
-                  className="h-[210px] animate-pulse rounded-md border border-line bg-surface"
+                  className="h-[120px] animate-pulse border border-line bg-surface"
                   aria-hidden="true"
                 />
               ))
             ) : modulesQuery.isError ? (
-              <div className="rounded-md border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300 md:col-span-3">
+              <div className="border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300 md:col-span-3">
                 The module catalog is temporarily unavailable. Refresh the page or open the module
                 page to retry.
               </div>
             ) : (
-              featuredModules.map((module) => {
-                const Icon = moduleIcons[module.id] ?? ShieldCheck;
-                return (
-                  <article
-                    key={module.id}
-                    className="group rounded-md border border-line bg-surface p-6 shadow-soft transition duration-200 hover:border-brand-200 hover:shadow-card"
-                  >
-                    <span className="flex h-11 w-11 items-center justify-center rounded bg-brand-50 text-brand-600 dark:bg-white/5 dark:text-brand-300">
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <h3 className="mt-5 font-display text-[1rem] font-semibold tracking-tight text-ink">
-                      {module.name}
-                    </h3>
-                    <p className="mt-2 text-[0.84rem] leading-6 text-muted">
-                      {module.description}
-                    </p>
-                  </article>
-                );
-              })
+              featuredModules.map((module) => (
+                <article
+                  key={module.id}
+                  className="border border-line bg-surface p-5"
+                >
+                  <h3 className="font-semibold text-[0.9rem] tracking-tight text-ink">
+                    {module.name}
+                  </h3>
+                  <p className="mt-1.5 text-[0.78rem] leading-5 text-muted">
+                    {module.description}
+                  </p>
+                </article>
+              ))
             )}
           </div>
         </Container>
       </section>
 
-      <section className="py-16 sm:py-20">
-        <Container className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:gap-16">
+      <section className="py-10 sm:py-12">
+        <Container className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:gap-12">
           <div>
-            <h2 className="font-display text-[1.9rem] font-bold tracking-[-0.03em] text-ink sm:text-[2.25rem]">
+            <h2 className="font-display text-[1.35rem] font-bold tracking-[-0.015em] text-ink sm:text-[1.5rem]">
               Evidence over alert volume.
             </h2>
-            <p className="mt-4 max-w-lg text-[0.93rem] leading-7 text-muted">
+            <p className="mt-2 max-w-lg text-[0.85rem] leading-6 text-muted">
               Findings are limited to what each check can establish.
             </p>
-            <ButtonLink to="/platform" variant="secondary" size="sm" className="mt-6">
+            <ButtonLink to="/platform" variant="secondary" size="sm" className="mt-4">
               Review the assessment method
               <ArrowRight className="h-4 w-4" />
             </ButtonLink>
@@ -493,13 +482,12 @@ export function HomePage() {
             {proofPoints.map((point) => (
               <div
                 key={point.title}
-                className="rounded-md border border-line bg-surface p-5 shadow-soft"
+                className="border border-line bg-surface p-4"
               >
-                <point.icon className="h-5 w-5 text-brand-500" />
-                <h3 className="mt-3.5 font-display text-[0.94rem] font-semibold tracking-tight text-ink">
+                <h3 className="font-semibold text-[0.85rem] tracking-tight text-ink">
                   {point.title}
                 </h3>
-                <p className="mt-1 text-[0.79rem] leading-6 text-muted">{point.text}</p>
+                <p className="mt-1 text-[0.75rem] leading-5 text-muted">{point.text}</p>
               </div>
             ))}
           </div>
@@ -508,7 +496,7 @@ export function HomePage() {
 
       {/* Compact pricing strip, fed by the same /api/plans endpoint the
           pricing page uses so the numbers cannot drift apart. */}
-      <section className="border-y border-line bg-surface py-16 sm:py-20">
+      <section className="border-y border-line bg-surface py-10 sm:py-12">
         <Container>
           <SectionHeading
             align="left"
@@ -527,67 +515,34 @@ export function HomePage() {
               <article
                 key={plan.slug}
                 className={cn(
-                  'flex flex-col rounded-md border p-6',
+                  'flex flex-col border p-5',
                   plan.featured
-                    ? 'border-navy-700 bg-navy-900 text-white shadow-card'
-                    : 'border-line bg-surface shadow-soft',
+                    ? 'border-brand-500'
+                    : 'border-line bg-surface',
                 )}
               >
                 <div className="flex items-center justify-between gap-3">
-                  <h3
-                    className={cn(
-                      'font-display text-[1.02rem] font-semibold tracking-tight',
-                      plan.featured ? 'text-white' : 'text-ink',
-                    )}
-                  >
+                  <h3 className="font-semibold text-[0.9rem] tracking-tight text-ink">
                     {plan.name}
                   </h3>
                   {plan.badge ? (
-                    <span
-                      className={cn(
-                        'rounded px-2 py-1 text-[0.6rem] font-bold tracking-[0.04em]',
-                        plan.featured
-                          ? 'bg-white/10 text-brand-300'
-                          : 'bg-brand-50 text-brand-700 dark:bg-white/5 dark:text-brand-300',
-                      )}
-                    >
+                    <span className="border border-brand-200 bg-brand-50 px-1.5 py-0.5 text-[0.62rem] font-semibold text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300">
                       {plan.badge}
                     </span>
                   ) : null}
                 </div>
-                <div className="mt-4 flex items-end gap-1.5">
-                  <span
-                    className={cn(
-                      'font-display text-[2rem] font-bold leading-none tracking-tight',
-                      plan.featured ? 'text-white' : 'text-ink',
-                    )}
-                  >
+                <div className="mt-3 flex items-end gap-1">
+                  <span className="font-display text-[1.5rem] font-bold leading-none tracking-tight text-ink">
                     {plan.price}
                   </span>
-                  <span
-                    className={cn(
-                      'pb-0.5 text-[0.74rem] font-semibold',
-                      plan.featured ? 'text-slate-400' : 'text-muted',
-                    )}
-                  >
+                  <span className="pb-0.5 text-[0.7rem] font-medium text-muted">
                     {plan.cadence}
                   </span>
                 </div>
-                <ul className="mt-5 flex-1 space-y-2 border-t border-line/70 pt-5 text-[0.8rem] dark:border-white/10">
+                <ul className="mt-4 flex-1 space-y-1.5 border-t border-line pt-4 text-[0.76rem]">
                   {plan.features.slice(0, 4).map((feature) => (
-                    <li
-                      key={feature}
-                      className={cn(
-                        'flex items-start gap-2 leading-5',
-                        plan.featured ? 'text-slate-300' : 'text-muted',
-                      )}
-                    >
-                      <Check
-                        className={cn(
-                          'mt-0.5 h-3.5 w-3.5 shrink-0',
-                          plan.featured ? 'text-brand-400' : 'text-emerald-500',
-                        )}
-                      />
+                    <li key={feature} className="flex items-start gap-2 leading-5 text-muted">
+                      <Check className="mt-0.5 h-3 w-3 shrink-0 text-muted" />
                       {feature}
                     </li>
                   ))}
@@ -596,7 +551,7 @@ export function HomePage() {
                   to={planPath(plan)}
                   variant={plan.featured ? 'primary' : 'secondary'}
                   size="sm"
-                  className="mt-6 w-full"
+                  className="mt-5 w-full"
                 >
                   {plan.cta_label}
                 </ButtonLink>
@@ -607,7 +562,7 @@ export function HomePage() {
       </section>
 
       {/* Product cards grid like Namecheap's "only the beginning" */}
-      <section className="py-16 sm:py-20">
+      <section className="py-10 sm:py-12">
         <Container>
           <SectionHeading
             align="left"
@@ -615,23 +570,23 @@ export function HomePage() {
             title="Everything you need to prove your external surface is covered."
             description="From a single check to API access, MCP tooling and a browsable vulnerability catalog."
           />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {productCards.map((card) => (
               <Link
                 key={card.title}
                 to={card.to}
-                className="group relative flex flex-col rounded-md border border-line bg-surface p-6 shadow-soft transition duration-200 hover:border-brand-200 hover:shadow-card"
+                className="group border border-line bg-surface p-4 flex flex-col rounded-md hover:border-brand-200"
               >
-                <span className="flex h-11 w-11 items-center justify-center rounded bg-brand-50 text-brand-600 dark:bg-white/5 dark:text-brand-300">
-                  <card.icon className="h-5 w-5" />
+                <span className="flex h-9 w-9 items-center justify-center rounded bg-brand-50 text-brand-600">
+                  <card.icon className="h-4 w-4" />
                 </span>
-                <h3 className="mt-5 font-display text-[1rem] font-semibold tracking-tight text-ink">
+                <h3 className="mt-2 font-semibold text-[0.88rem] tracking-tight text-ink">
                   {card.title}
                 </h3>
-                <p className="mt-2 flex-1 text-[0.84rem] leading-6 text-muted">{card.text}</p>
-                <span className="mt-5 inline-flex items-center gap-1.5 text-[0.8rem] font-semibold text-brand-600 group-hover:text-brand-700 dark:text-brand-400 dark:group-hover:text-brand-300">
+                <p className="mt-1 text-[0.74rem] leading-5 text-muted">{card.text}</p>
+                <span className="mt-3 inline-flex items-center gap-1 text-[0.72rem] text-brand-600 group-hover:text-brand-700">
                   Learn more
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
                 </span>
               </Link>
             ))}
@@ -640,7 +595,7 @@ export function HomePage() {
       </section>
 
       {/* Values / commitments */}
-      <section className="border-y border-line bg-surface-soft/60 py-16 sm:py-20">
+      <section className="border-y border-line bg-surface-soft/60 py-10 sm:py-12">
         <Container>
           <SectionHeading
             align="left"
@@ -648,17 +603,16 @@ export function HomePage() {
             title="Built for verifiability, not volume."
             description="VulnCult keeps scope tight, records evidence and draws a hard line between observable facts and guesses."
           />
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-3">
             {commitments.map((item) => (
               <div
                 key={item.title}
-                className="rounded-md border border-line bg-surface p-6 shadow-soft"
+                className="border border-line bg-surface p-4 rounded-md rounded-md"
               >
-                <item.icon className="h-5 w-5 text-brand-500" />
-                <h3 className="mt-3.5 font-display text-[0.98rem] font-semibold tracking-tight text-ink">
+                <h3 className="font-semibold text-[0.9rem] tracking-tight text-ink">
                   {item.title}
                 </h3>
-                <p className="mt-2 text-[0.82rem] leading-6 text-muted">{item.text}</p>
+                <p className="mt-1 text-[0.75rem] leading-5 text-muted">{item.text}</p>
               </div>
             ))}
           </div>
@@ -666,20 +620,20 @@ export function HomePage() {
       </section>
 
       {/* Support band */}
-      <section className="py-16 sm:py-20">
-        <Container className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:gap-12">
+      <section className="py-10 sm:py-12">
+        <Container className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-8">
           <div>
-            <h2 className="font-display text-[1.9rem] font-bold tracking-[-0.03em] text-ink sm:text-[2.25rem]">
+            <h2 className="font-display text-[1.35rem] font-bold tracking-[-0.015em] text-ink sm:text-[1.5rem]">
               Extra support and knowledge is waiting for you.
             </h2>
-            <p className="mt-4 text-[0.93rem] leading-7 text-muted">
+            <p className="mt-2 text-[0.85rem] leading-6 text-muted">
               Start with the docs, browse the module catalog, or talk to us about Enterprise. No
               install, just an authorized target and a few clicks.
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="mt-4 flex flex-wrap gap-2">
               <ButtonLink to="/docs" size="sm">
                 Read the docs
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-3.5 w-3.5" />
               </ButtonLink>
               <ButtonLink to="/contact-sales" variant="secondary" size="sm">
                 Talk to sales
@@ -704,14 +658,14 @@ export function HomePage() {
               <Link
                 key={item.title}
                 to={item.to}
-                className="group rounded-md border border-line bg-surface p-5 shadow-soft transition hover:border-brand-200 hover:shadow-card"
+                className="border border-line bg-surface p-3 rounded-md flex items-center gap-2 hover:border-brand-200"
               >
-                <item.icon className="h-5 w-5 text-brand-500" />
-                <h3 className="mt-3.5 font-display text-[0.94rem] font-semibold tracking-tight text-ink">
+                <item.icon className="h-4 w-4 text-brand-500" />
+                <h3 className="font-semibold text-[0.85rem] tracking-tight text-ink">
                   {item.title}
                 </h3>
-                <p className="mt-1 text-[0.79rem] leading-6 text-muted">{item.text}</p>
-                <span className="mt-4 inline-flex items-center gap-1.5 text-[0.76rem] font-semibold text-brand-600 group-hover:text-brand-700 dark:text-brand-400 dark:group-hover:text-brand-300">
+                <p className="mt-0.5 text-[0.7rem] leading-5 text-muted">{item.text}</p>
+                <span className="mt-2 inline-flex items-center gap-1.5 text-[0.7rem] text-brand-600 group-hover:text-brand-700 dark:text-brand-400">
                   Get started
                   <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
                 </span>
@@ -722,58 +676,56 @@ export function HomePage() {
       </section>
 
       {/* FAQ accordion */}
-      <section className="border-y border-line bg-surface-soft/60 py-16 sm:py-20">
-        <Container className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
+      <section className="border-y border-line bg-surface-soft/60 py-10 sm:py-12">
+        <Container className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
           <div>
-            <span className="text-[0.68rem] font-bold tracking-[0.04em] text-brand-600 dark:text-brand-400">
-              FAQ
-            </span>
-            <h2 className="mt-2 font-display text-[1.9rem] font-bold tracking-[-0.03em] text-ink sm:text-[2.25rem]">
+            <p className="text-[0.68rem] font-semibold text-muted">FAQ</p>
+            <h2 className="mt-2 font-display text-[1.35rem] font-bold tracking-[-0.015em] text-ink sm:text-[1.5rem]">
               Straight answers.
             </h2>
-            <p className="mt-3 text-[0.93rem] leading-7 text-muted">
+            <p className="mt-2 text-[0.85rem] leading-6 text-muted">
               Common questions about scope, evidence and how assessments work.
             </p>
-            <ButtonLink to="/pricing" variant="secondary" size="sm" className="mt-6">
+            <ButtonLink to="/pricing" variant="secondary" size="sm" className="mt-4">
               See full pricing FAQ
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-3.5 w-3.5" />
             </ButtonLink>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-2">
             {homeFaqs.map((faq) => (
               <details
                 key={faq.question}
-                className="group rounded border border-line bg-surface px-5 py-1 shadow-soft"
+                className="group border border-line bg-surface px-4 py-1"
               >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-[0.86rem] font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3 text-[0.82rem] font-semibold text-ink [&::-webkit-details-marker]:hidden">
                   {faq.question}
-                  <CaretDown className="h-4 w-4 shrink-0 text-muted transition group-open:rotate-180" />
+                  <CaretDown className="h-3.5 w-3.5 shrink-0 text-muted transition group-open:rotate-180" />
                 </summary>
-                <p className="pb-4 text-[0.82rem] leading-6 text-muted">{faq.answer}</p>
+                <p className="pb-3 text-[0.76rem] leading-5 text-muted">{faq.answer}</p>
               </details>
             ))}
           </div>
         </Container>
       </section>
 
-      <section className="bg-navy-900 py-14 sm:py-16">
-        <Container className="flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
+      <section className="bg-navy-900 py-10 sm:py-12">
+        <Container className="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-center">
           <div className="max-w-2xl">
-            <h2 className="font-display text-[1.9rem] font-bold tracking-[-0.03em] text-white sm:text-[2.25rem]">
+            <h2 className="font-display text-[1.35rem] font-bold tracking-[-0.015em] text-white sm:text-[1.5rem]">
               Establish a verifiable baseline.
             </h2>
-            <p className="mt-3 text-[0.93rem] leading-7 text-slate-400">
+            <p className="mt-2 text-[0.82rem] text-white/70">
               Assess an authorized target. No installation required.
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <ButtonAnchor href="#scanner" variant="light" size="md">
+          <div className="flex flex-wrap gap-2">
+            <ButtonAnchor href="#scanner" variant="light" size="sm">
               Start an assessment
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-3.5 w-3.5" />
             </ButtonAnchor>
             <ButtonAnchor
               href="/pricing"
-              size="md"
+              size="sm"
               className="border border-white/20 bg-white/5 text-white hover:bg-white/10"
             >
               Compare plans

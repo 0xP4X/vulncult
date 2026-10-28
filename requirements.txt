@@ -1,6 +1,7 @@
 Django>=5.2,<6
 Markdown>=3.8,<4
 WeasyPrint>=69,<70
+opensearch-py>=2.5
 requests>=2.32,<3
 uvicorn>=0.30,<1
 mcp>=2.3,<3

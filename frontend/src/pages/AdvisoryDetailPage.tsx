@@ -287,7 +287,7 @@ export function AdvisoryDetailPage() {
 
               <div className="rounded-md border border-line bg-surface-soft/60 p-5">
                 <p className="flex items-start gap-2 text-[0.74rem] leading-6 text-muted">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                   Only assess systems you own or are explicitly authorized to test.
                 </p>
               </div>

@@ -9,7 +9,8 @@ import type {
   AuthSession,
   CreateApiKeyResponse,
   DocDetail,
-  DocSummary,
+  DocsResponse,
+
   Health,
   LeadPayload,
   LeadResponse,
@@ -18,6 +19,7 @@ import type {
   ModulesResponse,
   Plan,
   Run,
+  SearchResponse,
   VerifyPayload,
   ConsentResponse,
   CheckoutResponse,
@@ -204,10 +206,18 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   run: (id: string) => request<Run>(`/api/runs/${encodeURIComponent(id)}`),
+  search: (query: string, limit = 20, offset = 0) => {
+    const params = new URLSearchParams({
+      q: query,
+      limit: String(limit),
+      offset: String(offset),
+    });
+    return request<SearchResponse>(`/api/search?${params.toString()}`);
+  },
   assessmentBrief: (id: string) =>
     request<AssessmentBrief>(`/api/runs/${encodeURIComponent(id)}/brief`),
   runPdfUrl: (id: string) => `${API_BASE}/api/runs/${encodeURIComponent(id)}/pdf`,
-  docs: () => request<DocSummary[]>('/api/docs'),
+  docs: () => request<DocsResponse>('/api/docs'),
   doc: (slug: string) => request<DocDetail>(`/api/docs/${encodeURIComponent(slug)}`),
   advisories: (query: AdvisoryQuery = {}) => {
     const params = new URLSearchParams();

@@ -3,20 +3,20 @@ import type { Severity, TrendPoint } from '../../lib/types';
 import { cn, formatDay } from '../../lib/utils';
 
 const severityColors: Record<Severity, string> = {
-  critical: 'bg-red-500',
-  high: 'bg-orange-500',
-  medium: 'bg-amber-500',
-  low: 'bg-sky-500',
-  info: 'bg-slate-400',
+  critical: 'bg-red-600',
+  high: 'bg-orange-600',
+  medium: 'bg-amber-600',
+  low: 'bg-green-600',
+  info: 'bg-muted',
 };
 
 const gaugeColors: Record<string, string> = {
-  A: 'text-emerald-500',
-  B: 'text-emerald-500',
-  C: 'text-amber-500',
-  D: 'text-orange-500',
-  F: 'text-red-500',
-  '—': 'text-slate-400',
+  A: 'text-emerald-600',
+  B: 'text-emerald-600',
+  C: 'text-amber-600',
+  D: 'text-orange-600',
+  F: 'text-red-600',
+  '—': 'text-muted',
 };
 
 function downsampleDaily(data: TrendPoint[], maxPoints = 90): TrendPoint[] {

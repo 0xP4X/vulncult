@@ -140,7 +140,7 @@ function AuthPanel({ next }: { next: string }) {
                 'API keys, usage and integration commands',
               ].map((item) => (
                 <li key={item} className="flex items-start gap-2.5 text-[0.875rem] leading-6 text-muted">
-                  <CheckCircle className="mt-1 h-4 w-4 shrink-0 text-emerald-500" weight="fill" />
+                  <CheckCircle className="mt-1 h-4 w-4 shrink-0 text-emerald-600" weight="fill" />
                   {item}
                 </li>
               ))}

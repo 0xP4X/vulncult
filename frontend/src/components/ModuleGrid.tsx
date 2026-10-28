@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import {
   Cookie,
+  Envelope,
   FileX,
   FolderOpen,
   ListChecks,
@@ -10,6 +11,7 @@ import {
   ShieldWarning,
   ShieldCheck,
   TerminalWindow,
+  Code,
   type Icon,
 } from '@phosphor-icons/react';
 import type { ModuleInfo } from '../lib/types';
@@ -19,12 +21,30 @@ import { Dot, SeverityBadge } from './ui/Badge';
 const icons: Record<string, Icon> = {
   headers: ListChecks,
   cookies: Cookie,
+  cookies_deep: Cookie,
   cors: ShareNetwork,
+  cors_deep: ShareNetwork,
   methods: TerminalWindow,
+  methods_deep: TerminalWindow,
   disclosure: Eye,
+  tech_fingerprint: Eye,
   listing: FolderOpen,
   tls: Lock,
+  hsts_preload: Lock,
+  redirects: Lock,
   exposure: FileX,
+  securitytxt: FileX,
+  robots: FolderOpen,
+  api_discovery: FileX,
+  infoleak: Eye,
+  mixed_content: FileX,
+  csp_deep: ShieldCheck,
+  clickjacking: ShieldCheck,
+  subresource: ShieldCheck,
+  js_deps: Code,
+  cache_headers: ShieldCheck,
+  cdn_waf: ShieldCheck,
+  email_auth: Envelope,
   php2shell: ShieldWarning,
 };
 
@@ -33,6 +53,8 @@ const filters = [
   { label: 'Web', value: 'web' },
   { label: 'Transport', value: 'transport' },
   { label: 'Exposure', value: 'exposure' },
+  { label: 'Edge', value: 'edge' },
+  { label: 'Email', value: 'email' },
   { label: 'Runtime', value: 'runtime' },
 ];
 
@@ -122,7 +144,7 @@ export function ModuleGrid({
       </div>
 
       <p className="mt-6 flex items-center gap-2 text-[0.78rem] font-medium text-muted">
-        <ShieldCheck className="h-4 w-4 text-emerald-500" />
+        <ShieldCheck className="h-4 w-4 text-emerald-600" />
         All modules are bounded. An authorized target is required.
       </p>
     </div>

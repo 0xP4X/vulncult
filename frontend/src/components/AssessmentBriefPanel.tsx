@@ -11,6 +11,7 @@ import { api } from '../lib/api';
 import type { AssessmentBrief } from '../lib/types';
 import { Badge, SeverityBadge } from './ui/Badge';
 
+
 function BriefBody({ brief }: { brief: AssessmentBrief }) {
   return (
     <>
@@ -38,9 +39,9 @@ function BriefBody({ brief }: { brief: AssessmentBrief }) {
                       {String(index + 1).padStart(2, '0')}
                     </span>
                     <SeverityBadge severity={action.severity} />
-                    <span className="rounded bg-surface-soft px-1.5 py-0.5 text-[0.6rem] font-bold tracking-[0.04em] text-muted">
+                    <Badge variant="muted" size="sm" className="rounded px-1.5 py-0.5 text-[0.6rem]">
                       {action.priority} · {action.confidence} confidence
-                    </span>
+                    </Badge>
                     <span className="text-[0.66rem] font-semibold text-muted">
                       {action.module_name}
                     </span>
@@ -49,7 +50,7 @@ function BriefBody({ brief }: { brief: AssessmentBrief }) {
                   <p className="mt-1 text-[0.76rem] leading-6 text-muted">{action.why}</p>
                   <p className="mt-1.5 flex items-start gap-1.5 text-[0.74rem] leading-5 text-muted-strong">
                     <CheckCircle
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500"
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600"
                       weight="fill"
                       aria-hidden="true"
                     />
@@ -61,7 +62,7 @@ function BriefBody({ brief }: { brief: AssessmentBrief }) {
           ) : (
             <p className="mt-2.5 flex items-start gap-2 rounded border border-line bg-surface px-3.5 py-3 text-[0.78rem] leading-6 text-muted">
               <CheckCircle
-                className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500"
+                className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
                 aria-hidden="true"
               />
               No actionable findings were recorded. Confirm coverage before closing the assessment.
@@ -124,7 +125,7 @@ function BriefBody({ brief }: { brief: AssessmentBrief }) {
       <div className="mt-4 flex flex-col gap-3 rounded border border-line bg-surface-soft/60 px-3.5 py-3 text-[0.7rem] leading-5 text-muted sm:flex-row sm:items-center sm:justify-between">
         <span className="flex items-start gap-2">
           <ShieldCheck
-            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500"
+            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600"
             aria-hidden="true"
           />
           <span>
@@ -138,7 +139,7 @@ function BriefBody({ brief }: { brief: AssessmentBrief }) {
           </span>
         </span>
         <Link
-          to="/docs/06-AI-AND-MCP.md"
+          to="/docs/ai-and-mcp"
           className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-brand-600 transition hover:text-brand-700 dark:text-brand-400"
         >
           Use this report in Claude Code
@@ -188,10 +189,12 @@ export function AssessmentBriefPanel({
               >
                 Assessment brief
               </h2>
-              <Badge className="bg-brand-50 text-brand-700 ring-brand-200 dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-500/25">
+              <Badge variant="brand" size="sm" className="rounded-sm px-2 py-0.5 text-[0.62rem]">
                 Evidence-grounded
               </Badge>
-              <Badge className="bg-surface-soft text-muted-strong ring-line">Deterministic</Badge>
+              <Badge variant="muted" size="sm" className="rounded-sm px-2 py-0.5 text-[0.62rem]">
+                Deterministic
+              </Badge>
             </div>
             <p className="mt-1 max-w-2xl text-[0.8rem] leading-6 text-muted">
               A review-ready summary built only from the recorded checks, coverage and evidence

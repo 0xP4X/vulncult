@@ -98,8 +98,8 @@ export function NewAssessmentPage() {
           <div className="mt-5 rounded border border-line bg-surface-soft/40 p-3">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[0.68rem] text-muted">
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle className="h-3.5 w-3.5 text-emerald-500" weight="fill" />
-                {fullAccess ? 'All 9 modules available' : 'Headers + cookies only'}
+                <CheckCircle className="h-3.5 w-3.5 text-emerald-600" weight="fill" />
+                {fullAccess ? 'All 27 modules available' : 'Headers + cookies only'}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="h-3.5 w-3.5 text-brand-500" />
@@ -118,7 +118,7 @@ export function NewAssessmentPage() {
             serverError={error}
             initialTarget={selectedTarget}
             initialProfile={fullAccess ? 'full' : 'free'}
-            profiles={fullAccess ? ['full', 'web', 'infrastructure', 'php'] : ['free']}
+            profiles={fullAccess ? ['full', 'web', 'transport', 'exposure', 'email', 'edge', 'infrastructure', 'php'] : ['free']}
             onRun={(payload) => (fullAccess ? queue.mutate(payload) : scan.mutate(payload))}
           />
 
@@ -220,7 +220,7 @@ export function NewAssessmentPage() {
               : ['Preview of 1 finding', '3 check results', 'Upgrade path to full evidence', 'Report saved to your account']
             ).map((item) => (
               <li key={item} className="flex items-start gap-2 text-[0.72rem] leading-5 text-muted">
-                <CheckCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" weight="fill" />
+                <CheckCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" weight="fill" />
                 {item}
               </li>
             ))}
@@ -229,7 +229,7 @@ export function NewAssessmentPage() {
 
         <section className="rounded-lg border border-line bg-surface-soft/60 p-5">
           <p className="flex items-center gap-2 text-[0.74rem] font-bold text-ink">
-            <WarningCircle className="h-4 w-4 text-amber-500" weight="fill" />
+            <WarningCircle className="h-4 w-4 text-amber-600" weight="fill" />
             Need a custom scope?
           </p>
           <p className="mt-1 text-[0.7rem] leading-5 text-muted">

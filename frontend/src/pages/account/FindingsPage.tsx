@@ -267,7 +267,7 @@ export function FindingsPage() {
       </Card>
 
       <p className="flex items-center gap-2 text-[0.8125rem] text-muted">
-        <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+        <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
         Grouped by check ID across the latest result per target. Historical reports remain available in
         Reports.
       </p>

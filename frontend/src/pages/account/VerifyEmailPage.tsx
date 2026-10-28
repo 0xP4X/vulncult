@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CheckCircle, CircleNotch, EnvelopeSimple, WarningCircle } from '@phosphor-icons/react';
+import { CheckCircle, EnvelopeSimple, WarningCircle } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
+import { Spinner } from '../../components/ui/Spinner';
 import { ButtonLink } from '../../components/ui/Button';
 import { Container } from '../../components/ui/Container';
 
@@ -43,7 +44,7 @@ export function VerifyEmailPage() {
             ) : invalid || error ? (
               <WarningCircle className="h-6 w-6" weight="fill" />
             ) : verify.isPending || token ? (
-              <CircleNotch className="h-6 w-6 animate-spin" />
+              <Spinner className="h-6 w-6 text-emerald-600" />
             ) : (
               <EnvelopeSimple className="h-6 w-6" />
             )}

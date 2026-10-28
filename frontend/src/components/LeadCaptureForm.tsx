@@ -1,9 +1,10 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { WarningCircle, CheckCircle, CircleNotch } from '@phosphor-icons/react';
+import { WarningCircle, CheckCircle } from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import type { Plan } from '../lib/types';
 import { Button } from './ui/Button';
+import { Spinner } from './ui/Spinner';
 
 export function LeadCaptureForm({
   plans,
@@ -211,7 +212,7 @@ export function LeadCaptureForm({
         <Button type="submit" size="md" disabled={mutation.isPending} className="shrink-0">
           {mutation.isPending ? (
             <>
-              <CircleNotch className="h-4 w-4 animate-spin" />
+              <Spinner className="h-4 w-4" />
               Sending…
             </>
           ) : (

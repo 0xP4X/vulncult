@@ -1,0 +1,237 @@
+{
+  "slug": "security-resources",
+  "title": "Security resources",
+  "category": "Resources",
+  "order": 80,
+  "summary": "This is a working reference set for interpreting VulnCult reports, reviewing remediation and building evidence-grounded integrations. It is not a substitute for the target owner...",
+  "sections": [
+    {
+      "heading": null,
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "This is a working reference set for interpreting VulnCult reports, reviewing remediation and building evidence-grounded integrations. It is not a substitute for the target owner's standards, legal review or professional judgment."
+        }
+      ]
+    },
+    {
+      "heading": "Start here",
+      "blocks": [
+        {
+          "type": "table",
+          "head": [
+            "Resource",
+            "Use it for"
+          ],
+          "rows": [
+            [
+              "<a href=\"https://owasp.org/www-project-application-security-verification-standard/\">OWASP ASVS</a>",
+              "Verification requirements and assurance levels for web applications."
+            ],
+            [
+              "<a href=\"https://owasp.org/www-project-web-security-testing-guide/\">OWASP WSTG</a>",
+              "Test objectives and techniques for manual and automated assessment."
+            ],
+            [
+              "<a href=\"https://owasp.org/Top10/\">OWASP Top 10</a>",
+              "Risk awareness and communication with engineering teams."
+            ],
+            [
+              "<a href=\"https://cheatsheetseries.owasp.org/\">OWASP Cheat Sheet Series</a>",
+              "Practical remediation patterns for headers, cookies, TLS, CORS and session handling."
+            ],
+            [
+              "<a href=\"https://csrc.nist.gov/pubs/sp/800/115/final\">NIST SP 800-115</a>",
+              "Technical security testing and assessment planning."
+            ],
+            [
+              "<a href=\"https://www.pentest-standard.org/\">PTES</a>",
+              "Engagement scoping, intelligence gathering and reporting structure."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Web platform references",
+      "blocks": [
+        {
+          "type": "table",
+          "head": [
+            "Topic",
+            "Reference"
+          ],
+          "rows": [
+            [
+              "HTTP semantics",
+              "<a href=\"https://datatracker.ietf.org/doc/html/rfc9110\">RFC 9110</a>"
+            ],
+            [
+              "HTTP headers",
+              "<a href=\"https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers\">MDN HTTP headers</a>"
+            ],
+            [
+              "Cookies",
+              "<a href=\"https://datatracker.ietf.org/doc/html/rfc6265\">RFC 6265</a>"
+            ],
+            [
+              "CORS and fetch",
+              "<a href=\"https://fetch.spec.whatwg.org/\">Fetch Standard</a>"
+            ],
+            [
+              "Content Security Policy",
+              "<a href=\"https://www.w3.org/TR/CSP3/\">CSP Level 3</a>"
+            ],
+            [
+              "TLS 1.3",
+              "<a href=\"https://datatracker.ietf.org/doc/html/rfc8446\">RFC 8446</a>"
+            ],
+            [
+              "security.txt",
+              "<a href=\"https://datatracker.ietf.org/doc/html/rfc9116\">RFC 9116</a>"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Vulnerability intelligence",
+      "blocks": [
+        {
+          "type": "table",
+          "head": [
+            "Resource",
+            "Use it for"
+          ],
+          "rows": [
+            [
+              "<a href=\"https://nvd.nist.gov/\">NVD</a>",
+              "CVE metadata, CVSS and affected-product references."
+            ],
+            [
+              "<a href=\"https://www.cisa.gov/known-exploited-vulnerabilities-catalog\">CISA KEV</a>",
+              "Known-exploited vulnerabilities and remediation due dates."
+            ],
+            [
+              "<a href=\"https://cwe.mitre.org/\">CWE</a>",
+              "Weakness classification and root-cause language."
+            ],
+            [
+              "<a href=\"https://www.first.org/cvss/\">FIRST CVSS</a>",
+              "Severity scoring and vector interpretation."
+            ],
+            [
+              "<a href=\"https://www.first.org/epss/\">FIRST EPSS</a>",
+              "Exploit prediction context; not a replacement for exposure analysis."
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "VulnCult imports advisory metadata into its local catalog. A catalog entry is not proof that a target is affected. Use the recorded evidence, version constraints and target owner confirmation."
+        }
+      ]
+    },
+    {
+      "heading": "MCP and AI integration",
+      "blocks": [
+        {
+          "type": "table",
+          "head": [
+            "Resource",
+            "Use it for"
+          ],
+          "rows": [
+            [
+              "<a href=\"https://modelcontextprotocol.io/specification/\">MCP specification</a>",
+              "Protocol transports, tools, resources and lifecycle."
+            ],
+            [
+              "<a href=\"https://py.sdk.modelcontextprotocol.io/\">MCP Python SDK</a>",
+              "Building and testing a Python MCP server."
+            ],
+            [
+              "<a href=\"https://code.claude.com/docs/en/mcp\">Claude Code MCP</a>",
+              "Adding local, project and remote MCP servers."
+            ],
+            [
+              "<a href=\"https://code.claude.com/docs/en/plugins\">Claude Code plugins</a>",
+              "Packaging commands, skills and MCP servers."
+            ],
+            [
+              "<a href=\"/legal/ai-policy\">AI and Orchestration Policy</a>",
+              "VulnCult's model and automation boundary."
+            ],
+            [
+              "<a href=\"/docs/ai-and-mcp\">AI and MCP integration</a>",
+              "This project's plugin and tool workflow."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "How this maps to VulnCult",
+      "blocks": [
+        {
+          "type": "table",
+          "head": [
+            "VulnCult output",
+            "Review with"
+          ],
+          "rows": [
+            [
+              "Header, cookie and CORS findings",
+              "OWASP Cheat Sheets; RFC 9110; RFC 6265; Fetch Standard"
+            ],
+            [
+              "TLS findings",
+              "RFC 8446; target's cryptographic standard"
+            ],
+            [
+              "Disclosure and listing findings",
+              "OWASP WSTG; target's information-exposure policy"
+            ],
+            [
+              "Exposure findings",
+              "OWASP WSTG; target owner's file-handling policy"
+            ],
+            [
+              "Runtime findings",
+              "NVD, CISA KEV and the target's patch-management policy"
+            ],
+            [
+              "Risk ranking",
+              "CVSS for severity, EPSS and KEV for exploitation context, plus business impact"
+            ],
+            [
+              "Coverage gaps",
+              "WSTG and ASVS scope review; do not treat a gap as a pass"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Report review checklist",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Confirm authorization and target scope.",
+            "Read the executive summary and risk, then the individual check evidence.",
+            "Separate confirmed findings from warnings, informational results and incomplete checks.",
+            "Check module coverage and skipped checks before calling the assessment complete.",
+            "Confirm the affected version or configuration before assigning a CVE.",
+            "Choose a remediation that fits the target's architecture, not only the scanner's wording.",
+            "Re-run the same profile after the change and compare the two reports.",
+            "Keep the evidence manifest and report identifier with the remediation record.",
+            "Escalate serious or uncertain findings to a qualified human reviewer.",
+            "Follow the target owner's disclosure and retention requirements."
+          ]
+        }
+      ]
+    }
+  ]
+}

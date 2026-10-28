@@ -2,10 +2,10 @@ import { useId } from 'react';
 import { cn, postureLabel } from '../../lib/utils';
 
 const tones = [
-  { min: 80, from: '#059669', to: '#34d399' },
-  { min: 60, from: '#d97706', to: '#fbbf24' },
-  { min: 40, from: '#ea580c', to: '#f97316' },
-  { min: 0, from: '#dc2626', to: '#ef4444' },
+  { min: 80, from: 'var(--posture-good-from)', to: 'var(--posture-good-to)' },
+  { min: 60, from: 'var(--posture-fair-from)', to: 'var(--posture-fair-to)' },
+  { min: 40, from: 'var(--posture-poor-from)', to: 'var(--posture-poor-to)' },
+  { min: 0, from: 'var(--posture-bad-from)', to: 'var(--posture-bad-to)' },
 ];
 
 export function PostureScore({

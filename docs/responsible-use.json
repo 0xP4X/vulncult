@@ -1,0 +1,105 @@
+{
+  "slug": "responsible-use",
+  "title": "Responsible use",
+  "category": "Operations",
+  "order": 70,
+  "summary": "VulnCult is a verification tool for systems you own or are explicitly authorized to assess.",
+  "sections": [
+    {
+      "heading": null,
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "VulnCult is a verification tool for systems you own or are explicitly authorized to assess."
+        }
+      ]
+    },
+    {
+      "heading": "Rules",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "<strong>Get written authorization</strong> before testing any system you do not own. A bug bounty scope is not blanket permission; read the scope.",
+            "<strong>Keep the scope narrow.</strong> Assess only the targets and paths covered by your authorization. Do not assess shared hosting or third-party infrastructure you do not control.",
+            "<strong>Protect report links and history.</strong> They contain target URLs, response evidence and version information. Treat both as sensitive operational data.",
+            "<strong>Do not turn the tool into an exploit service.</strong> VulnCult verifies exposure; it does not provide exploitation or persistence capability.",
+            "<strong>Treat advisory metadata as intelligence, not evidence.</strong> A CVE in the catalog does not show that a target is affected. Only an implemented check with recorded evidence supports a finding.",
+            "<strong>Do not import or publish exploit code.</strong> The catalog stores descriptions, CVSS, product ranges, references and remediation guidance. It does not store weaponized payloads."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Advisory intelligence",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "The <code>/intelligence</code> catalog aggregates CISA KEV, NVD and CVE.org metadata. It helps teams prioritize review and build version-correlation checks. It is not a target inventory and does not scan anything by itself."
+        },
+        {
+          "type": "paragraph",
+          "html": "Catalog metadata alone is never presented as evidence of a vulnerable target. A check result must cite the observed evidence."
+        }
+      ]
+    },
+    {
+      "heading": "Scope enforcement",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "The scanner checks the target hostname and every resolved address against the approved assessment scope before sending a request. A hostname that resolves outside that scope is rejected."
+        }
+      ]
+    },
+    {
+      "heading": "Data handling",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Assessment records are stored in the VulnCult service and remain available through their report links.",
+            "Response evidence is truncated before storage.",
+            "No scan data is sold or sent to advertising or analytics platforms.",
+            "Exported JSON reports should be handled according to your organization's data classification policy."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Acting on a finding",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Confirm the finding against the cited evidence and caveat.",
+            "Prioritize by severity and exposure, not by scanner score alone.",
+            "Apply the recommendation in a controlled change window.",
+            "Re-assess the target after remediation.",
+            "Keep the original report for the audit trail."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "A <code>pass</code> result means the checked condition was not observed. It does not prove the absence of vulnerabilities."
+        }
+      ]
+    },
+    {
+      "heading": "Disclosure",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "If you find a vulnerable third-party system, follow the vendor's security policy or a coordinated disclosure process. Do not publish target details or evidence from an unauthorized test."
+        },
+        {
+          "type": "paragraph",
+          "html": "Report issues in VulnCult itself to security@vulncult.com rather than a public issue tracker."
+        }
+      ]
+    }
+  ]
+}

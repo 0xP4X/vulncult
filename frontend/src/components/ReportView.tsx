@@ -1,15 +1,13 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  CheckCircle,
   CaretDown,
+  CheckCircle,
   Download,
-  FileMagnifyingGlass,
   FilePdf,
   Lock,
   ShieldCheck,
-  Wrench,
 } from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import type { Check, Run, Severity } from '../lib/types';
@@ -18,6 +16,7 @@ import {
   downloadJson,
   formatDate,
   formatDuration,
+  postureLabel,
   postureScore,
   targetHostname,
   titleCase,
@@ -29,12 +28,34 @@ import { AssessmentBriefPanel } from './AssessmentBriefPanel';
 import { OrchestrationPanel } from './OrchestrationPanel';
 
 const severityOrder: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
+
+// VirusTotal-style verdict chips: a filled severity cell reads as a flag,
+// an empty one recedes to neutral so the eye lands on what fired.
+const verdictTileTone: Record<Severity, string> = {
+  critical: 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/35 dark:bg-red-500/12 dark:text-red-300',
+  high: 'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/35 dark:bg-orange-500/12 dark:text-orange-300',
+  medium: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/35 dark:bg-amber-500/12 dark:text-amber-300',
+  low: 'border-green-200 bg-green-50 text-green-700 dark:border-emerald-500/35 dark:bg-emerald-500/12 dark:text-emerald-300',
+  info: 'border-line bg-surface-soft text-muted-strong dark:border-white/10 dark:bg-white/5 dark:text-slate-300',
+};
+
+const verdictDotTone: Record<Severity, string> = {
+  critical: 'bg-red-600',
+  high: 'bg-orange-600',
+  medium: 'bg-amber-600',
+  low: 'bg-green-600',
+  info: 'bg-slate-500',
+};
+
 const profileLabels: Record<string, string> = {
   full: 'Full assessment',
-  web: 'Web application assessment',
-  infrastructure: 'Infrastructure assessment',
-  php: 'PHP runtime assessment',
+  web: 'Web application',
+  infrastructure: 'Infrastructure',
+  php: 'PHP runtime',
+  free: 'Free check',
 };
+
+type TabKey = 'overview' | 'findings' | 'checks' | 'actions';
 
 function countSeverities(checks: Check[]) {
   const counts: Record<Severity, number> = {
@@ -53,6 +74,9 @@ export function ReportView({ run }: { run: Run }) {
   const fullReport = run.access?.full_report ?? true;
   const upgradeUrl = run.access?.upgrade_url ?? '/pricing#plans';
   const lockedFindings = run.access?.locked_findings ?? 0;
+
+  const [tab, setTab] = useState<TabKey>('overview');
+
   const findings = useMemo(() => {
     if (summary.findings?.length) return summary.findings;
     return checks.filter((check) => ['fail', 'warn', 'confirmed'].includes(check.status));
@@ -63,7 +87,6 @@ export function ReportView({ run }: { run: Run }) {
     return countSeverities(findings);
   }, [summary.severity_counts, findings]);
 
-  const severityTotal = severityOrder.reduce((total, severity) => total + severityCounts[severity], 0);
   const counts = summary.counts ?? {
     total: checks.length,
     findings: findings.length,
@@ -76,80 +99,144 @@ export function ReportView({ run }: { run: Run }) {
   const score = useMemo(() => postureScore(findings), [findings]);
   const hostname = targetHostname(run.target);
   const duration = formatDuration(run.created_at, run.finished_at);
-  const moduleCount = run.modules?.length ?? summary.modules?.length ?? 0;
-  const completion = `${profile} completed${duration ? ` in ${duration}` : ''}${
-    moduleCount ? ` across ${moduleCount} modules` : ''
-  }.`;
+  const modules = run.modules?.length ? run.modules : summary.modules ?? [];
+  const actionable = findings.length;
+  const actionsCount =
+    run.orchestration?.next_actions.length ?? Math.min(actionable, 4);
+
+  const tabs: Array<{ key: TabKey; label: string; count?: number }> = [
+    { key: 'overview', label: 'Overview' },
+    { key: 'findings', label: 'Findings', count: findings.length },
+    { key: 'checks', label: 'Checks', count: checks.length },
+    ...(fullReport
+      ? [{ key: 'actions' as TabKey, label: 'Remediation', count: actionsCount }]
+      : []),
+  ];
 
   return (
     <div className="overflow-hidden rounded-md border border-line bg-surface shadow-card">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-7">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-50 text-sm font-bold text-brand-700 ring-1 ring-brand-100 dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-500/20">
-            {hostname.charAt(0).toUpperCase() || 'V'}
-          </span>
-          <div className="min-w-0 leading-tight">
-            <p className="truncate text-sm font-bold text-ink">{hostname}</p>
-            <p className="mt-0.5 text-[0.68rem] font-semibold tracking-[0.04em] text-muted">
-              Assessment report
+      {/* Report header: identity on the left, run facts on the right. */}
+      <div className="flex flex-col gap-4 border-b border-line px-5 py-4 sm:px-7 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="truncate font-display text-[1.15rem] font-bold tracking-[-0.02em] text-ink">
+              {hostname}
+            </h1>
+            <RiskBadge risk={summary.risk} />
+            {!fullReport ? (
+              <Badge className="bg-surface-soft text-muted-strong ring-line">Preview</Badge>
+            ) : null}
+          </div>
+          <p className="mt-1 truncate text-[0.76rem] font-medium text-muted">{run.target}</p>
+        </div>
+        <dl className="flex flex-wrap gap-x-7 gap-y-2 text-[0.7rem]">
+          <div>
+            <dt className="font-semibold tracking-[0.05em] text-muted uppercase">Profile</dt>
+            <dd className="mt-0.5 font-semibold text-ink">{profile}</dd>
+          </div>
+          <div>
+            <dt className="font-semibold tracking-[0.05em] text-muted uppercase">Completed</dt>
+            <dd className="mt-0.5 font-semibold text-ink">
+              {formatDate(run.created_at)}
+              {duration ? ` · ${duration}` : ''}
+            </dd>
+          </div>
+          <div>
+            <dt className="font-semibold tracking-[0.05em] text-muted uppercase">Report ID</dt>
+            <dd className="mt-0.5 font-mono text-[0.7rem] font-semibold text-ink">{run.id}</dd>
+          </div>
+        </dl>
+      </div>
+
+      {/* Verdict band */}
+      <div className="grid gap-6 border-b border-line px-5 py-5 sm:px-7 md:grid-cols-[auto_1fr] md:items-center">
+        <div className="flex items-center gap-4">
+          <PostureScore score={score} size={70} />
+          <div>
+            <p className="text-[0.64rem] font-bold tracking-[0.06em] text-muted uppercase">
+              Posture
             </p>
+            <p className="mt-1 font-display text-[1.05rem] font-bold leading-tight tracking-tight text-ink">
+              {postureLabel(score)}
+            </p>
+            <p className="mt-0.5 text-[0.72rem] text-muted">{score}/100 weighted</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge className="bg-surface-soft text-muted-strong ring-line">
-            {counts.findings} {counts.findings === 1 ? 'finding' : 'findings'}
-          </Badge>
-          <RiskBadge risk={summary.risk} />
+        <div className="min-w-0">
+          <p className="max-w-3xl text-[0.92rem] font-semibold leading-6 text-ink">
+            {summary.headline}
+          </p>
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.74rem] text-muted">
+            <span>{counts.total} checks</span>
+            <span>{actionable} actionable</span>
+            <span>{modules.length} modules</span>
+            <span className="inline-flex items-center gap-1 font-semibold">
+              {fullReport ? (
+                <>
+                  <CheckCircle className="h-3.5 w-3.5 text-emerald-600" weight="fill" />
+                  Full report
+                </>
+              ) : (
+                <>
+                  <Lock className="h-3.5 w-3.5 text-amber-600" />
+                  Preview report
+                </>
+              )}
+            </span>
+          </p>
         </div>
       </div>
 
-      <div className="border-b border-line px-5 py-6 sm:px-7">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          <PostureScore score={score} />
-          <div className="min-w-0">
-            <p className="text-sm font-bold text-ink">Security posture</p>
-            <h1 className="mt-1 max-w-2xl font-display text-2xl font-bold tracking-[-0.03em] text-ink sm:text-[1.9rem]">
-              {summary.headline}
-            </h1>
-            <p className="mt-1.5 text-[0.82rem] font-medium text-muted">{completion}</p>
-            <p
+      {/* Verdict tiles: filled severity chips, the VirusTotal flag-row idea. */}
+      <div className="flex flex-wrap items-stretch gap-2 border-b border-line px-5 py-3 sm:px-7">
+        {severityOrder.map((severity) => {
+          const count = severityCounts[severity] ?? 0;
+          return (
+            <div
+              key={severity}
               className={cn(
-                'mt-1.5 inline-flex items-center gap-1 text-[0.72rem] font-semibold',
-                fullReport
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-amber-700 dark:text-amber-300',
+                'flex min-w-[7.5rem] flex-1 items-center gap-2.5 border px-3 py-2',
+                count ? verdictTileTone[severity] : 'border-line bg-surface-soft/60',
               )}
             >
-              {fullReport ? <CheckCircle className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-              {fullReport ? 'Full report' : 'Preview report'}
-            </p>
-            <p className="mt-2 break-words text-[0.78rem] font-medium text-muted">
-              {run.target}
-              <span className="mx-2 text-line-strong">·</span>
-              {formatDate(run.created_at)}
-              <span className="mx-2 text-line-strong">·</span>
-              <span className="font-mono text-[0.72rem]">{run.id}</span>
-            </p>
-          </div>
-        </div>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'h-2 w-2 shrink-0 rounded-full',
+                  count ? verdictDotTone[severity] : 'bg-line-strong',
+                )}
+              />
+              <span className="min-w-0 flex-1">
+                <span
+                  className={cn(
+                    'block text-[0.6rem] font-bold tracking-[0.06em] uppercase',
+                    count ? 'opacity-80' : 'text-muted',
+                  )}
+                >
+                  {severity}
+                </span>
+                <span
+                  className={cn(
+                    'mt-0.5 block font-display text-lg font-bold leading-none tabular-nums',
+                    count ? '' : 'text-muted/60',
+                  )}
+                >
+                  {count}
+                </span>
+              </span>
+            </div>
+          );
+        })}
       </div>
 
       {!fullReport ? (
-        <div className="flex flex-col gap-4 border-b border-line bg-amber-50/60 px-5 py-4 dark:bg-amber-500/[0.06] sm:flex-row sm:items-center sm:justify-between sm:px-7">
-          <div className="flex items-start gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-              <Lock className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="text-[0.84rem] font-bold text-ink">This is a preview report</p>
-              <p className="mt-0.5 text-[0.78rem] leading-6 text-muted">
-                {lockedFindings > 0
-                  ? `${lockedFindings} more ${lockedFindings === 1 ? 'finding is' : 'findings are'} hidden. `
-                  : ''}
-                Evidence, remediation guidance and PDF/JSON exports require an active subscription.
-              </p>
-            </div>
-          </div>
+        <div className="flex flex-col gap-3 border-b border-line bg-surface-soft px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+          <p className="text-[0.78rem] leading-6 text-muted-strong">
+            {lockedFindings > 0
+              ? `${lockedFindings} more ${lockedFindings === 1 ? 'finding is' : 'findings are'} hidden. `
+              : ''}
+            Evidence, remediation and exports require an active subscription.
+          </p>
           <ButtonLink to={upgradeUrl} size="sm" className="shrink-0 self-start sm:self-auto">
             Unlock full report
             <ArrowRight className="h-4 w-4" />
@@ -157,209 +244,74 @@ export function ReportView({ run }: { run: Run }) {
         </div>
       ) : null}
 
-      <div className="grid grid-cols-2 divide-line border-b border-line sm:grid-cols-4 sm:divide-x">
-        {[
-          { label: 'Checks run', value: counts.total },
-          { label: 'Findings', value: counts.findings },
-          { label: 'Affected', value: counts.affected },
-          { label: 'Risk level', value: titleCase(summary.risk) },
-        ].map((stat) => (
-          <div key={stat.label} className="px-5 py-4 sm:px-6">
-            <p className="text-[0.66rem] font-bold tracking-[0.04em] text-muted">
-              {stat.label}
-            </p>
-            <p className="mt-1.5 font-display text-2xl font-bold tracking-tight text-ink">
-              {stat.value}
-            </p>
-          </div>
-        ))}
-      </div>
-
-      <div className="border-b border-line px-5 py-5 sm:px-7">
-        <div
-          className="flex h-2.5 w-full overflow-hidden rounded bg-surface-soft"
-          role="img"
-          aria-label={`Severity distribution: ${severityOrder
-            .map((severity) => `${severity} ${severityCounts[severity]}`)
-            .join(', ')}`}
-        >
-          {severityOrder.map((severity) => {
-            const count = severityCounts[severity];
-            if (!count) return null;
-            return (
-              <span
-                key={severity}
-                className={cn(
-                  'h-full',
-                  severity === 'critical' && 'bg-red-500',
-                  severity === 'high' && 'bg-orange-500',
-                  severity === 'medium' && 'bg-amber-500',
-                  severity === 'low' && 'bg-sky-500',
-                  severity === 'info' && 'bg-slate-300 dark:bg-slate-600',
-                )}
-                style={{ width: `${(count / Math.max(severityTotal, 1)) * 100}%` }}
-                title={`${severity}: ${count}`}
-              />
-            );
-          })}
-          {severityTotal === 0 ? (
-            <span className="h-full w-full bg-emerald-500/70" aria-hidden="true" />
-          ) : null}
-        </div>
-        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
-          {severityOrder.map((severity) => (
-            <span
-              key={severity}
-              className="flex items-center gap-1.5 text-[0.7rem] font-semibold text-muted"
+      {/* Tabs */}
+      <div
+        role="tablist"
+        aria-label="Report sections"
+        className="flex gap-1 overflow-x-auto border-b border-line px-3 sm:px-5"
+      >
+        {tabs.map((item) => {
+          const active = tab === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              role="tab"
+              id={`report-tab-${item.key}`}
+              aria-selected={active}
+              aria-controls={`report-panel-${item.key}`}
+              tabIndex={active ? 0 : -1}
+              onClick={() => setTab(item.key)}
+              className={cn(
+                '-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 text-[0.8rem] font-semibold transition',
+                active
+                  ? 'border-brand-500 text-ink'
+                  : 'border-transparent text-muted hover:text-ink',
+              )}
             >
-              <Dot severity={severity} />
-              {titleCase(severity)}
-              <b className="font-bold text-ink">{severityCounts[severity]}</b>
-            </span>
-          ))}
-        </div>
+              {item.label}
+              {item.count !== undefined ? (
+                <span
+                  className={cn(
+                    'rounded px-1.5 py-0.5 text-[0.62rem] font-bold tabular-nums',
+                    active
+                      ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
+                      : 'bg-surface-soft text-muted',
+                  )}
+                >
+                  {item.count}
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
       </div>
 
-      <AssessmentBriefPanel runId={run.id} enabled={fullReport} />
+      <div
+        role="tabpanel"
+        id={`report-panel-${tab}`}
+        aria-labelledby={`report-tab-${tab}`}
+        tabIndex={0}
+      >
+        {tab === 'overview' ? (
+          <OverviewPanel run={run} counts={counts} modules={modules} duration={duration} profile={profile} />
+        ) : null}
 
-      {fullReport && run.orchestration ? <OrchestrationPanel plan={run.orchestration} /> : null}
+        {tab === 'findings' ? (
+          <FindingsTable findings={findings} fullReport={fullReport} lockedFindings={lockedFindings} upgradeUrl={upgradeUrl} />
+        ) : null}
 
-      <section aria-labelledby="report-findings-title" className="border-b border-line">
-        <div className="flex items-center justify-between gap-4 px-5 pb-3 pt-5 sm:px-7">
-          <h2 id="report-findings-title" className="font-display text-base font-bold text-ink">
-            Findings
-          </h2>
-          <span className="text-[0.7rem] font-semibold text-muted">Sorted by severity</span>
-        </div>
+        {tab === 'checks' ? <ChecksTable checks={checks} fullReport={fullReport} /> : null}
 
-        {findings.length ? (
-          <div className="divide-y divide-line border-t border-line">
-            {findings.map((finding) => (
-              <article key={finding.id} className="px-5 py-5 sm:px-7">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex min-w-0 gap-3">
-                    <span
-                      className={cn(
-                        'mt-1 h-9 w-1 shrink-0 rounded-full',
-                        finding.severity === 'critical' && 'bg-red-500',
-                        finding.severity === 'high' && 'bg-orange-500',
-                        finding.severity === 'medium' && 'bg-amber-500',
-                        finding.severity === 'low' && 'bg-sky-500',
-                        finding.severity === 'info' && 'bg-slate-300 dark:bg-slate-600',
-                      )}
-                    />
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <SeverityBadge severity={finding.severity} />
-                        <span className="text-[0.7rem] font-semibold text-muted">
-                          {finding.module_name}
-                        </span>
-                      </div>
-                      <h3 className="mt-2 text-[0.95rem] font-bold text-ink">{finding.title}</h3>
-                      <p className="mt-1 text-[0.84rem] leading-6 text-muted">{finding.summary}</p>
-                      {finding.recommendation ? (
-                        <p className="mt-2.5 flex items-start gap-2 rounded bg-surface-soft px-3 py-2 text-[0.8rem] leading-6 text-muted-strong">
-                          <Wrench className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-500" />
-                          {finding.recommendation}
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-                  <StatusBadge status={finding.status} className="self-start" />
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center justify-center gap-2 px-5 py-12 text-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300">
-              <CheckCircle className="h-6 w-6" />
-            </span>
-            <p className="text-sm font-bold text-ink">No findings above informational level</p>
-            <p className="max-w-md text-[0.82rem] leading-6 text-muted">
-              The selected modules did not identify actionable issues. Review the full check
-              list below for evidence and informational results.
-            </p>
-          </div>
-        )}
-
-        {!fullReport ? (
-          <div className="border-t border-line bg-surface-soft/60 px-5 py-4 sm:px-7">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-[0.8rem] font-bold text-ink">
-                  {lockedFindings > 0
-                    ? `${lockedFindings} ${lockedFindings === 1 ? 'finding is' : 'findings are'} hidden`
-                    : 'Remediation detail is locked'}
-                </p>
-                <p className="mt-0.5 text-[0.76rem] leading-6 text-muted">
-                  Subscribe to see every finding, evidence record and recommended fix.
-                </p>
-              </div>
-              <ButtonLink to={upgradeUrl} variant="secondary" size="sm" className="shrink-0 self-start">
-                See plans
-                <ArrowRight className="h-3.5 w-3.5" />
-              </ButtonLink>
-            </div>
+        {tab === 'actions' ? (
+          <div>
+            <AssessmentBriefPanel runId={run.id} enabled={fullReport} />
+            {fullReport && run.orchestration ? (
+              <OrchestrationPanel plan={run.orchestration} />
+            ) : null}
           </div>
         ) : null}
-      </section>
-
-      <details className="group" open={!fullReport ? false : undefined}>
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-[0.85rem] font-bold text-ink transition hover:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/40 sm:px-7 [&::-webkit-details-marker]:hidden">
-          <span className="flex items-center gap-2">
-            <FileMagnifyingGlass className="h-4 w-4 text-brand-500" />
-            {fullReport ? 'All checks and evidence' : 'Checks preview'}
-          </span>
-          <CaretDown className="h-4 w-4 text-muted transition group-open:rotate-180" />
-        </summary>
-        <div className="space-y-2.5 border-t border-line px-4 py-4 sm:px-6">
-          {checks.length === 0 ? (
-            <p className="rounded border border-line bg-surface px-4 py-5 text-[0.82rem] leading-6 text-muted">
-              No checks were recorded for this assessment.
-            </p>
-          ) : null}
-          {checks.map((check) => (
-            <details
-              key={check.id}
-              className="group/check rounded-md border border-line bg-canvas/60"
-            >
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 transition hover:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/40 [&::-webkit-details-marker]:hidden">
-                <div className="min-w-0">
-                  <p className="truncate text-[0.82rem] font-semibold text-ink">{check.title}</p>
-                  <p className="mt-0.5 text-[0.68rem] font-medium tracking-[0.04em] text-muted">
-                    {check.module_name} · {check.id}
-                  </p>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <SeverityBadge severity={check.severity} />
-                  <StatusBadge status={check.status} />
-                  <CaretDown className="h-4 w-4 text-muted transition group-open/check:rotate-180" />
-                </div>
-              </summary>
-              <div className="border-t border-line px-4 py-3">
-                <p className="text-[0.82rem] leading-6 text-muted">{check.summary}</p>
-                {check.recommendation ? (
-                  <p className="mt-2 text-[0.79rem] leading-6 text-muted-strong">
-                    <span className="font-bold text-ink">Next: </span>
-                    {check.recommendation}
-                  </p>
-                ) : null}
-                {check.evidence ? (
-                  <pre className="mt-3 max-h-72 overflow-auto rounded border border-line bg-surface-soft p-3 text-[0.7rem] leading-5 text-muted-strong">
-                    {JSON.stringify(check.evidence, null, 2)}
-                  </pre>
-                ) : check.locked ? (
-                  <p className="mt-3 flex items-center gap-1.5 rounded border border-line bg-surface-soft px-3 py-2 text-[0.72rem] font-semibold text-muted">
-                    <Lock className="h-3.5 w-3.5" />
-                    Evidence locked
-                  </p>
-                ) : null}
-              </div>
-            </details>
-          ))}
-        </div>
-      </details>
+      </div>
 
       <div className="flex flex-wrap items-center gap-2.5 border-t border-line bg-surface-soft/50 px-5 py-4 sm:px-7">
         {fullReport ? (
@@ -371,34 +323,320 @@ export function ReportView({ run }: { run: Run }) {
               onClick={() => downloadJson(run, `vulncult-${run.id}.json`)}
             >
               <Download className="h-4 w-4" />
-              Download JSON
+              JSON
             </Button>
-            <ButtonAnchor
-              href={api.runPdfUrl(run.id)}
-              variant="secondary"
-              size="sm"
-            >
+            <ButtonAnchor href={api.runPdfUrl(run.id)} variant="secondary" size="sm">
               <FilePdf className="h-4 w-4" />
-              Download PDF
+              PDF
             </ButtonAnchor>
           </>
         ) : (
           <ButtonLink to={upgradeUrl} variant="secondary" size="sm">
             <Lock className="h-3.5 w-3.5" />
-            PDF and exports locked
+            Exports locked
           </ButtonLink>
         )}
         <Link
           to="/history"
           className="inline-flex h-9 items-center justify-center rounded px-3.5 text-[0.8rem] font-semibold text-muted-strong transition hover:bg-black/5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas dark:hover:bg-white/5"
         >
-          Back to scan history
+          Back to history
         </Link>
         <span className="ml-auto hidden items-center gap-1.5 text-[0.7rem] font-semibold text-muted sm:flex">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
           Bounded assessment
         </span>
       </div>
+    </div>
+  );
+}
+
+function DefinitionRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[8.5rem_1fr] items-start gap-3 py-2.5">
+      <dt className="text-[0.72rem] font-semibold text-muted">{label}</dt>
+      <dd className="min-w-0 break-words text-[0.8rem] font-medium text-ink">{children}</dd>
+    </div>
+  );
+}
+
+function OverviewPanel({
+  run,
+  counts,
+  modules,
+  duration,
+  profile,
+}: {
+  run: Run;
+  counts: { total: number; findings: number; affected: number; passed: number; informational: number };
+  modules: string[];
+  duration: string | null;
+  profile: string;
+}) {
+  const totals = run.summary.counts;
+  const passRate = totals.total ? Math.round((totals.passed / totals.total) * 100) : 0;
+
+  return (
+    <div className="grid gap-x-10 gap-y-8 px-5 py-6 sm:px-7 lg:grid-cols-2">
+      <section aria-labelledby="report-details">
+        <h2
+          id="report-details"
+          className="mb-1 text-[0.66rem] font-bold tracking-[0.07em] text-muted uppercase"
+        >
+          Assessment details
+        </h2>
+        <dl className="divide-y divide-line border-t border-line">
+          <DefinitionRow label="Target">{run.target}</DefinitionRow>
+          <DefinitionRow label="Profile">{profile}</DefinitionRow>
+          <DefinitionRow label="Started">{formatDate(run.created_at)}</DefinitionRow>
+          <DefinitionRow label="Duration">{duration ?? 'Not recorded'}</DefinitionRow>
+          <DefinitionRow label="Checks">
+            {counts.total} total · {counts.passed} passed · {counts.informational} informational
+          </DefinitionRow>
+          <DefinitionRow label="Findings">
+            {counts.findings} recorded · {counts.affected} affected
+          </DefinitionRow>
+          <DefinitionRow label="Authorization">
+            {run.authorization?.attested
+              ? `Attested${run.authorization.reference ? ` · ${run.authorization.reference}` : ''}`
+              : 'Recorded at submission'}
+          </DefinitionRow>
+          <DefinitionRow label="Report ID">
+            <span className="font-mono text-[0.72rem]">{run.id}</span>
+          </DefinitionRow>
+        </dl>
+      </section>
+
+      <section aria-labelledby="report-coverage">
+        <h2
+          id="report-coverage"
+          className="mb-1 text-[0.66rem] font-bold tracking-[0.07em] text-muted uppercase"
+        >
+          Coverage
+        </h2>
+        <div className="border-t border-line pt-4">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="font-display text-2xl font-bold leading-none tabular-nums text-ink">
+                {passRate}%
+              </p>
+              <p className="mt-1 text-[0.72rem] text-muted">of checks passed</p>
+            </div>
+            <div className="text-right">
+              <p className="font-display text-2xl font-bold leading-none tabular-nums text-ink">
+                {modules.length}
+              </p>
+              <p className="mt-1 text-[0.72rem] text-muted">modules run</p>
+            </div>
+          </div>
+          <div
+            className="mt-3 flex h-1.5 overflow-hidden rounded bg-surface-soft"
+            role="img"
+            aria-label={`${passRate}% of checks passed`}
+          >
+            <span className="h-full bg-emerald-600" style={{ width: `${passRate}%` }} />
+            <span className="h-full flex-1 bg-line-strong" />
+          </div>
+          <div className="mt-5">
+            <p className="text-[0.72rem] font-semibold text-muted">Modules assessed</p>
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {modules.length ? (
+                modules.map((module) => (
+                  <li
+                    key={module}
+                    className="rounded border border-line bg-surface-soft px-2 py-1 text-[0.7rem] font-semibold text-muted-strong"
+                  >
+                    {titleCase(module)}
+                  </li>
+                ))
+              ) : (
+                <li className="text-[0.75rem] text-muted">Not recorded</li>
+              )}
+            </ul>
+          </div>
+          <p className="mt-5 border-t border-line pt-3 text-[0.7rem] leading-5 text-muted">
+            A clean result covers these modules only. It is not authenticated testing or a manual
+            penetration test.
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function FindingsTable({
+  findings,
+  fullReport,
+  lockedFindings,
+  upgradeUrl,
+}: {
+  findings: Check[];
+  fullReport: boolean;
+  lockedFindings: number;
+  upgradeUrl: string;
+}) {
+  if (!findings.length) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-2 px-5 py-14 text-center">
+        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300">
+          <CheckCircle className="h-5 w-5" weight="fill" />
+        </span>
+        <p className="text-[0.86rem] font-bold text-ink">No actionable findings</p>
+        <p className="max-w-sm text-[0.78rem] leading-6 text-muted">
+          The selected modules did not identify issues above informational level.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="hidden grid-cols-[6.5rem_minmax(0,1fr)_7rem_5.5rem_1.5rem] items-center gap-3 border-b border-line bg-surface-soft/60 px-5 py-2 text-[0.62rem] font-bold tracking-[0.05em] text-muted uppercase md:grid sm:px-7">
+        <span>Severity</span>
+        <span>Finding</span>
+        <span>Module</span>
+        <span>Status</span>
+        <span />
+      </div>
+      <div className="divide-y divide-line">
+        {findings.map((finding) => (
+          <details key={finding.id} className="group">
+            <summary className="grid cursor-pointer list-none items-center gap-2 px-5 py-3 transition hover:bg-surface-soft/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/40 md:grid-cols-[6.5rem_minmax(0,1fr)_7rem_5.5rem_1.5rem] md:gap-3 sm:px-7 [&::-webkit-details-marker]:hidden">
+              <span className="flex items-center gap-2 md:block">
+                <SeverityBadge severity={finding.severity} />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-[0.84rem] font-semibold text-ink">
+                  {finding.title}
+                </span>
+                <span className="mt-0.5 block truncate font-mono text-[0.66rem] text-muted">
+                  {finding.id}
+                </span>
+              </span>
+              <span className="hidden truncate text-[0.72rem] font-medium text-muted md:block">
+                {finding.module_name}
+              </span>
+              <span className="hidden md:block">
+                <StatusBadge status={finding.status} />
+              </span>
+              <CaretDown className="hidden h-4 w-4 text-muted transition group-open:rotate-180 md:block" />
+            </summary>
+            <div className="border-t border-line bg-canvas/40 px-5 py-4 sm:px-7">
+              <p className="max-w-3xl text-[0.82rem] leading-6 text-muted-strong">
+                {finding.summary}
+              </p>
+              {finding.recommendation ? (
+                <div className="mt-3 border-l-2 border-brand-300 pl-3">
+                  <p className="text-[0.62rem] font-bold tracking-[0.05em] text-muted uppercase">
+                    Remediation
+                  </p>
+                  <p className="mt-1 text-[0.8rem] leading-6 text-ink">{finding.recommendation}</p>
+                </div>
+              ) : null}
+              {finding.evidence ? (
+                <div className="mt-3">
+                  <p className="text-[0.62rem] font-bold tracking-[0.05em] text-muted uppercase">
+                    Evidence
+                  </p>
+                  <pre className="mt-1.5 max-h-64 overflow-auto rounded border border-line bg-surface p-3 font-mono text-[0.68rem] leading-5 text-muted-strong">
+                    {JSON.stringify(finding.evidence, null, 2)}
+                  </pre>
+                </div>
+              ) : finding.locked ? (
+                <p className="mt-3 inline-flex items-center gap-1.5 rounded border border-line bg-surface px-3 py-2 text-[0.72rem] font-semibold text-muted">
+                  <Lock className="h-3.5 w-3.5" />
+                  Evidence locked
+                </p>
+              ) : null}
+            </div>
+          </details>
+        ))}
+      </div>
+      {!fullReport ? (
+        <div className="flex flex-col gap-3 border-t border-line bg-surface-soft/60 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
+          <p className="text-[0.78rem] leading-6 text-muted">
+            {lockedFindings > 0
+              ? `${lockedFindings} ${lockedFindings === 1 ? 'finding is' : 'findings are'} hidden in the preview.`
+              : 'Remediation detail is locked in the preview.'}
+          </p>
+          <ButtonLink to={upgradeUrl} variant="secondary" size="sm" className="shrink-0 self-start">
+            See plans
+            <ArrowRight className="h-3.5 w-3.5" />
+          </ButtonLink>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ChecksTable({ checks, fullReport }: { checks: Check[]; fullReport: boolean }) {
+  if (!checks.length) {
+    return (
+      <p className="px-5 py-8 text-[0.82rem] text-muted sm:px-7">
+        No checks were recorded for this assessment.
+      </p>
+    );
+  }
+
+  return (
+    <div>
+      <div className="hidden grid-cols-[6.5rem_minmax(0,1fr)_8rem_6rem_1.5rem] items-center gap-3 border-b border-line bg-surface-soft/60 px-5 py-2 text-[0.62rem] font-bold tracking-[0.05em] text-muted uppercase md:grid sm:px-7">
+        <span>Severity</span>
+        <span>Check</span>
+        <span>Module</span>
+        <span>Status</span>
+        <span />
+      </div>
+      <div className="divide-y divide-line">
+        {checks.map((check) => (
+          <details key={check.id} className="group">
+            <summary className="grid cursor-pointer list-none items-center gap-2 px-5 py-2.5 transition hover:bg-surface-soft/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/40 md:grid-cols-[6.5rem_minmax(0,1fr)_8rem_6rem_1.5rem] md:gap-3 sm:px-7 [&::-webkit-details-marker]:hidden">
+              <span className="flex items-center gap-2 md:block">
+                <SeverityBadge severity={check.severity} />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-[0.82rem] font-medium text-ink">
+                  {check.title}
+                </span>
+                <span className="mt-0.5 block truncate font-mono text-[0.64rem] text-muted">
+                  {check.id}
+                </span>
+              </span>
+              <span className="hidden truncate text-[0.72rem] text-muted md:block">
+                {check.module_name}
+              </span>
+              <span className="hidden md:block">
+                <StatusBadge status={check.status} />
+              </span>
+              <CaretDown className="hidden h-4 w-4 text-muted transition group-open:rotate-180 md:block" />
+            </summary>
+            <div className="border-t border-line bg-canvas/40 px-5 py-3.5 sm:px-7">
+              <p className="max-w-3xl text-[0.8rem] leading-6 text-muted-strong">{check.summary}</p>
+              {check.recommendation ? (
+                <p className="mt-2 max-w-3xl text-[0.78rem] leading-6 text-ink">
+                  <span className="font-bold">Next: </span>
+                  {check.recommendation}
+                </p>
+              ) : null}
+              {check.evidence ? (
+                <pre className="mt-2.5 max-h-64 overflow-auto rounded border border-line bg-surface p-3 font-mono text-[0.68rem] leading-5 text-muted-strong">
+                  {JSON.stringify(check.evidence, null, 2)}
+                </pre>
+              ) : check.locked ? (
+                <p className="mt-2.5 inline-flex items-center gap-1.5 rounded border border-line bg-surface px-3 py-2 text-[0.72rem] font-semibold text-muted">
+                  <Lock className="h-3.5 w-3.5" />
+                  Evidence locked
+                </p>
+              ) : null}
+            </div>
+          </details>
+        ))}
+      </div>
+      {!fullReport ? (
+        <p className="border-t border-line px-5 py-3 text-[0.72rem] text-muted sm:px-7">
+          Evidence is hidden in preview reports.
+        </p>
+      ) : null}
     </div>
   );
 }

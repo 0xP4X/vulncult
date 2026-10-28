@@ -286,7 +286,7 @@ export function BillingPage() {
                       : `Business is ${account.checkout.price || 'GH₵29'} per month`}
                   </p>
                   <p className="mt-1 text-[0.875rem] leading-6 text-muted">
-                    Full assessments, all 9 modules, full findings and evidence, PDF/JSON exports,
+                    Full assessments, all 27 modules, full findings and evidence, PDF/JSON exports,
                     and 10,000 API requests per month.
                   </p>
                   {!account.entitlements.staff ? (
@@ -303,7 +303,7 @@ export function BillingPage() {
 
         <Card className="p-5">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-emerald-500" weight="bold" />
+            <ShieldCheck className="h-4 w-4 text-emerald-600" weight="bold" />
             <h3 className="font-display text-[0.9375rem] font-semibold text-ink">Plan includes</h3>
           </div>
           <ul className="mt-3 space-y-2.5">
@@ -316,7 +316,7 @@ export function BillingPage() {
               'Email support',
             ].map((feature) => (
               <li key={feature} className="flex items-start gap-2 text-[0.875rem] leading-6 text-muted">
-                <CheckCircle className="mt-1 h-3.5 w-3.5 shrink-0 text-emerald-500" weight="fill" />
+                <CheckCircle className="mt-1 h-3.5 w-3.5 shrink-0 text-emerald-600" weight="fill" />
                 {feature}
               </li>
             ))}

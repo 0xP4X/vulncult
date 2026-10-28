@@ -43,6 +43,7 @@ urlpatterns = [
     path("advisories/<str:cve_id>", views.advisory_detail, name="advisory-detail"),
     path("docs", views.docs, name="docs"),
     path("docs/<path:name>", views.doc_detail, name="doc-detail"),
+    path("search", views.search, name="search"),
     path("openapi.json", views.openapi_schema, name="openapi-schema"),
     path("verify", views.verify, name="verify"),
     path("v1/verify", api_v1.verify, name="v1-verify"),

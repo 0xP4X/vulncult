@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/layout/Layout';
+import { Spinner } from './components/ui/Spinner';
 
 const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })));
 const ModulesPage = lazy(() =>
@@ -63,6 +64,9 @@ const DocsIndexPage = lazy(() =>
 const DocsPage = lazy(() =>
   import('./pages/DocsPage').then((module) => ({ default: module.DocsPage })),
 );
+const McpPage = lazy(() =>
+  import('./pages/McpPage').then((module) => ({ default: module.McpPage })),
+);
 const LegalIndexPage = lazy(() =>
   import('./pages/LegalIndexPage').then((module) => ({ default: module.LegalIndexPage })),
 );
@@ -84,7 +88,7 @@ function Page({ children }: { children: ReactNode }) {
     <Suspense
       fallback={
         <div className="flex min-h-[55vh] items-center justify-center" role="status">
-          <span className="h-6 w-6 animate-spin rounded-full border-2 border-line border-t-brand-500" />
+          <Spinner className="h-8 w-8 text-brand-500" />
           <span className="sr-only">Loading page</span>
         </div>
       }
@@ -121,6 +125,7 @@ export default function App() {
         <Route path="intelligence/:cveId" element={<Page><AdvisoryDetailPage /></Page>} />
         <Route path="docs" element={<Page><DocsIndexPage /></Page>} />
         <Route path="docs/:slug" element={<Page><DocsPage /></Page>} />
+        <Route path="mcp" element={<Page><McpPage /></Page>} />
         <Route path="legal" element={<Page><LegalIndexPage /></Page>} />
         <Route path="legal/:slug" element={<Page><LegalDocumentPage /></Page>} />
         <Route path="trust" element={<Page><TrustPage /></Page>} />

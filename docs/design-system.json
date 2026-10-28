@@ -1,0 +1,232 @@
+{
+  "slug": "design-system",
+  "title": "Design system",
+  "category": "Resources",
+  "order": 90,
+  "summary": "VulnCult uses a calm, evidence-first interface: dense enough for operators, restrained enough for buyers. The scanner must feel deterministic and auditable, not theatrical.",
+  "sections": [
+    {
+      "heading": null,
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "VulnCult uses a calm, evidence-first interface: dense enough for operators, restrained enough for buyers. The scanner must feel deterministic and auditable, not theatrical."
+        }
+      ]
+    },
+    {
+      "heading": "Principles",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "<strong>Evidence over decoration.</strong> Findings, severity, status and limitations are visually primary. Illustration and motion never imply a result the scanner did not observe.",
+            "<strong>One action per surface.</strong> A page should make the next safe action obvious. Destructive actions are isolated, confirmed and visually distinct.",
+            "<strong>Calm defaults.</strong> Use neutral surfaces and generous spacing. Reserve brand orange for action, focus and selected state, not for severity.",
+            "<strong>Honest states.</strong> Loading, empty, degraded, preview, payment-unavailable and error states explain what happened and what to do next.",
+            "<strong>Accessible by construction.</strong> Maintain contrast, visible focus rings, semantic headings, labelled controls and keyboard paths."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Foundations",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "<strong>Color</strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Tokens live in the shared stylesheet and are exposed to Tailwind through <code>@theme inline</code>."
+        },
+        {
+          "type": "table",
+          "head": [
+            "Token",
+            "Light",
+            "Dark",
+            "Use"
+          ],
+          "rows": [
+            [
+              "<code>--canvas</code>",
+              "<code>#f6f8fa</code>",
+              "<code>#0c1118</code>",
+              "Page background"
+            ],
+            [
+              "<code>--surface</code>",
+              "<code>#ffffff</code>",
+              "<code>#121924</code>",
+              "Cards and panels"
+            ],
+            [
+              "<code>--surface-soft</code>",
+              "<code>#eef2f6</code>",
+              "<code>#171f2c</code>",
+              "Secondary panels"
+            ],
+            [
+              "<code>--ink</code>",
+              "<code>#101828</code>",
+              "<code>#f3f5f8</code>",
+              "Primary text"
+            ],
+            [
+              "<code>--muted</code>",
+              "<code>#5b6675</code>",
+              "<code>#9aa4b2</code>",
+              "Secondary text"
+            ],
+            [
+              "<code>--line</code>",
+              "<code>#e1e6ec</code>",
+              "<code>#243040</code>",
+              "Borders"
+            ],
+            [
+              "<code>--brand-500</code>",
+              "<code>#e8512e</code>",
+              "<code>#f2623d</code>",
+              "Primary action and focus"
+            ],
+            [
+              "<code>--navy-900</code>",
+              "<code>#0e1a2b</code>",
+              "<code>#0e1a2b</code>",
+              "Featured dark surfaces"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "Severity uses the standard Tailwind red, amber, emerald and slate families. Do not use brand orange for severity because it conflicts with action affordance."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Typography</strong>"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "One family: Inter Variable, loaded through <code>@fontsource-variable/inter</code>.",
+            "<code>font-display</code> is used for headings; body copy uses the same family with normal weight.",
+            "Display sizes are fluid and capped with <code>text-balance</code> where headings wrap.",
+            "Eyebrows are uppercase, 0.68-0.72rem, bold, with generous tracking.",
+            "Code, identifiers and hashes use the monospace stack where available."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Spacing and shape</strong>"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Base rhythm is 4px; common gaps are 8, 12, 16, 20, 24, 32 and 48px.",
+            "Radius: 4px controls, 6px inputs, 8px cards, full radius for avatars and status dots.",
+            "Shadows are subtle: <code>shadow-soft</code> for panels, <code>shadow-card</code> for focused cards, never as a substitute for borders.",
+            "Page width is controlled by <code>Container</code>; do not introduce one-off max widths."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Motion</strong>"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "<code>fade-up</code> for first-load content, <code>fade-in</code> for overlays, <code>pulse-soft</code> only for live or skeleton states.",
+            "Motion must not delay comprehension. Respect reduced-motion preferences when adding new animations."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Components",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "<strong>Buttons:</strong> primary uses brand orange; secondary uses surface and border; ghost is text-only. Destructive actions use red and are never the default focus.",
+            "<strong>Cards:</strong> one border, one shadow level, 20-28px padding. Featured pricing cards may invert to navy.",
+            "<strong>Forms:</strong> labels above inputs, 36-44px control height, error text directly below the field, never color-only.",
+            "<strong>Tables:</strong> use the <code>.table-scroll</code> wrapper for overflow; numeric values align consistently; headers are short.",
+            "<strong>Badges:</strong> status and plan badges are compact, uppercase, and never the only indicator of state.",
+            "<strong>Feedback:</strong> success uses emerald, error uses red, warning uses amber. Include a role (<code>status</code> or <code>alert</code>) and an action when recovery is possible.",
+            "<strong>Report views:</strong> severity, status, evidence, recommendation and limitations must remain distinct. Preview redaction must be explicit, not disguised as missing data."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Content",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Prefer concrete nouns and verbs: \"Run assessment\", \"Revoke key\", \"Download PDF\".",
+            "State the consequence before a destructive action.",
+            "Do not promise security outcomes. Use \"observed\", \"not observed\", \"could not complete\" and \"requires manual verification\".",
+            "Put limits next to claims: preview counts, scan cadence, module coverage and export restrictions."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Accessibility",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Target WCAG 2.2 AA contrast for text and interactive states.",
+            "Every icon-only control needs an accessible name.",
+            "Preserve a visible <code>:focus-visible</code> ring; do not remove outlines.",
+            "Support keyboard-only use for dialogs, menus, forms and report actions.",
+            "Use <code>aria-invalid</code> and described-by text for validation errors.",
+            "Test at 320px width and 200% zoom. Avoid horizontal scrolling except for data tables."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Report and dashboard conventions",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Risk order: critical, high, medium, low, info.",
+            "Show counts as \"findings\" only when backed by evidence; otherwise use \"checks\" or \"indicators\".",
+            "Every locked or preview state names the plan requirement and the upgrade path.",
+            "Empty states say whether the absence is expected or a coverage gap.",
+            "Exports and briefs must identify the report schema version and generation time."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Implementation notes",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Prefer existing components in the shared UI kit over new primitives.",
+            "Use Tailwind tokens, not raw hex values, in application code.",
+            "Keep dark-mode variants paired with every new surface and border.",
+            "Update this document when a token, component pattern or report convention changes."
+          ]
+        }
+      ]
+    }
+  ]
+}

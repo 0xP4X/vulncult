@@ -1,0 +1,420 @@
+{
+  "slug": "api-reference",
+  "title": "API reference",
+  "category": "API",
+  "order": 40,
+  "summary": "The VulnCult API is served from the same origin as the application. Requests and responses use JSON. API access is included with Business and Enterprise subscriptions and uses a...",
+  "sections": [
+    {
+      "heading": null,
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "The VulnCult API is served from the same origin as the application. Requests and responses use JSON. API access is included with Business and Enterprise subscriptions and uses a bearer key created from your <a href=\"/account\">account</a>. Free accounts can scan and review a report preview, but cannot create API keys."
+        }
+      ]
+    },
+    {
+      "heading": "Authentication",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Send your API key in the <code>Authorization</code> header:"
+        },
+        {
+          "type": "code",
+          "language": "http",
+          "code": "Authorization: Bearer vc_live_example_key"
+        },
+        {
+          "type": "paragraph",
+          "html": "The <code>X-API-Key</code> header is also accepted. Keys are shown once when created and stored as one-way hashes. A revoked or expired key returns <code>401</code>. A key whose owner no longer has an active subscription returns <code>403</code> with <code>subscription_required</code>."
+        },
+        {
+          "type": "paragraph",
+          "html": "API keys carry scopes. The default key has:"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "<code>assess</code> — create assessments.",
+            "<code>reports</code> — retrieve reports created by that account."
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Endpoints",
+      "blocks": [
+        {
+          "type": "table",
+          "head": [
+            "Method",
+            "Path",
+            "Auth",
+            "Purpose"
+          ],
+          "rows": [
+            [
+              "<code>GET</code>",
+              "<code>/api/health</code>",
+              "No",
+              "Service status, profiles and module IDs"
+            ],
+            [
+              "<code>GET</code>",
+              "<code>/api/modules</code>",
+              "No",
+              "Module catalog and profile definitions"
+            ],
+            [
+              "<code>GET</code>",
+              "<code>/api/advisories</code>",
+              "No",
+              "Search the vulnerability intelligence catalog"
+            ],
+            [
+              "<code>GET</code>",
+              "<code>/api/advisories/&lt;cve_id&gt;</code>",
+              "No",
+              "Retrieve one advisory"
+            ],
+            [
+              "<code>POST</code>",
+              "<code>/api/v1/verify</code>",
+              "Key",
+              "Run an authorized assessment"
+            ],
+            [
+              "<code>GET</code>",
+              "<code>/api/v1/runs</code>",
+              "Key",
+              "List reports created by your account, newest first"
+            ],
+            [
+              "<code>GET</code>",
+              "<code>/api/v1/runs/&lt;id&gt;</code>",
+              "Key",
+              "Retrieve a report created by your account"
+            ],
+            [
+              "<code>GET</code>",
+              "<code>/api/v1/runs/&lt;id&gt;/brief</code>",
+              "Key",
+              "Retrieve a deterministic assessment brief"
+            ],
+            [
+              "<code>GET</code>",
+              "<code>/api/v1/runs/&lt;id&gt;/compare/&lt;base-id&gt;</code>",
+              "Key",
+              "Compare two runs for the same target"
+            ],
+            [
+              "<code>GET</code>",
+              "<code>/api/v1/usage</code>",
+              "Key",
+              "Current key and monthly usage"
+            ],
+            [
+              "<code>GET</code>",
+              "<code>/api/docs</code>",
+              "No",
+              "List public documentation"
+            ],
+            [
+              "<code>GET</code>",
+              "<code>/api/docs/&lt;name&gt;</code>",
+              "No",
+              "Retrieve one document as rendered HTML"
+            ],
+            [
+              "<code>GET</code>",
+              "<code>/api/legal</code>",
+              "No",
+              "List legal and trust documents"
+            ],
+            [
+              "<code>GET</code>",
+              "<code>/api/legal/&lt;slug&gt;</code>",
+              "No",
+              "Retrieve one legal document as rendered HTML"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "Account signup, sign-in, billing and key management use the website session at <code>/api/auth/*</code> and <code>/api/account/*</code>. Those routes are intended for the VulnCult web application, not for API-key clients. The signed-in PDF export is <code>GET /api/runs/&lt;id&gt;/pdf</code>; it requires an active export entitlement and returns <code>402</code> otherwise."
+        }
+      ]
+    },
+    {
+      "heading": "Run an assessment",
+      "blocks": [
+        {
+          "type": "code",
+          "language": "http",
+          "code": "POST /api/v1/verify\nAuthorization: Bearer vc_live_example_key\nContent-Type: application/json"
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Request fields</strong>"
+        },
+        {
+          "type": "table",
+          "head": [
+            "Field",
+            "Type",
+            "Required",
+            "Description"
+          ],
+          "rows": [
+            [
+              "<code>target</code>",
+              "string",
+              "Yes",
+              "Target URL, including scheme."
+            ],
+            [
+              "<code>authorized</code>",
+              "boolean",
+              "Yes",
+              "Must be <code>true</code>."
+            ],
+            [
+              "<code>path</code>",
+              "string",
+              "No",
+              "Path for the baseline probe. Default <code>/</code>."
+            ],
+            [
+              "<code>probe_path</code>",
+              "string",
+              "No",
+              "Additional probe path. Defaults to <code>path</code>."
+            ],
+            [
+              "<code>profile</code>",
+              "string",
+              "No",
+              "<code>full</code>, <code>free</code>, <code>web</code>, <code>infrastructure</code> or <code>php</code>. Default <code>full</code>."
+            ],
+            [
+              "<code>modules</code>",
+              "string[]",
+              "No",
+              "Non-empty list of explicit module IDs. Overrides the profile. Unknown modules return <code>400</code>."
+            ],
+            [
+              "<code>authorization_reference</code>",
+              "string",
+              "External targets",
+              "Approval, ticket or contract reference. Required for every non-loopback target."
+            ],
+            [
+              "<code>authorization_contact</code>",
+              "string",
+              "No",
+              "Contact for the authorization record."
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Example</strong>"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "curl -s https://vulncult.com/api/v1/verify \\\n  -H \"Authorization: Bearer $VULNCULT_API_KEY\" \\\n  -H 'Content-Type: application/json' \\\n  -d '{\n    \"target\": \"https://app.your-company.com\",\n    \"authorized\": true,\n    \"profile\": \"full\",\n    \"authorization_reference\": \"SEC-2026-104\"\n  }'"
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Response</strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "A successful request returns the complete report:"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "code": "{\n  \"id\": \"906904b57b0a503959e8\",\n  \"schema_version\": \"2026.10\",\n  \"created_at\": \"2026-10-22T18:41:19+00:00\",\n  \"target\": \"https://app.your-company.com\",\n  \"profile\": \"full\",\n  \"authorized\": true,\n  \"summary\": {\n    \"risk\": \"high\",\n    \"headline\": \"High-risk exposure found — review and remediate\",\n    \"counts\": {\n      \"total\": 16,\n      \"findings\": 6,\n      \"affected\": 4,\n      \"indicators\": 2,\n      \"passed\": 6,\n      \"informational\": 4\n    },\n    \"findings\": [],\n    \"modules\": [\"headers\", \"cookies\", \"cors\", \"methods\", \"disclosure\", \"listing\", \"tls\", \"exposure\", \"php2shell\"]\n  },\n  \"checks\": [],\n  \"authorization\": {\n    \"attested\": true,\n    \"reference\": \"SEC-2026-104\",\n    \"policy_version\": \"2026-10-23\"\n  },\n  \"orchestration\": {},\n  \"access\": {\n    \"full_report\": true,\n    \"owned\": true,\n    \"subscriber\": true,\n    \"plan\": \"business\",\n    \"plan_name\": \"Business\",\n    \"upgrade_url\": \"/pricing#plans\",\n    \"preview\": false,\n    \"locked_findings\": 0,\n    \"locked_checks\": 0,\n    \"locked_evidence\": false,\n    \"locked_exports\": false\n  }\n}"
+        },
+        {
+          "type": "paragraph",
+          "html": "Each check contains <code>id</code>, <code>title</code>, <code>status</code>, <code>severity</code>, <code>summary</code>, <code>evidence</code>, <code>recommendation</code>, <code>duration_ms</code>, <code>module</code> and <code>module_name</code>. API-key responses for subscribers include the full fields. Free web previews may omit evidence and recommendations, redact authorization references, and mark truncated checks with <code>\"locked\": true</code>. <code>access.owned</code> is <code>false</code> for anonymous reports, which are always preview-only."
+        }
+      ]
+    },
+    {
+      "heading": "Retrieve a report",
+      "blocks": [
+        {
+          "type": "code",
+          "language": "http",
+          "code": "GET /api/v1/runs/<id>\nAuthorization: Bearer vc_live_example_key"
+        },
+        {
+          "type": "paragraph",
+          "html": "Returns the report if it was created by the same account. Reports created by another account return <code>404</code>. A caller without a full-report entitlement receives a redacted preview. Report IDs are sensitive; share them only with people who need the findings."
+        }
+      ]
+    },
+    {
+      "heading": "List reports",
+      "blocks": [
+        {
+          "type": "code",
+          "language": "http",
+          "code": "GET /api/v1/runs?limit=20&before=2026-10-22T12%3A00%3A00%2B00%3A00\nAuthorization: Bearer vc_live_example_key"
+        },
+        {
+          "type": "paragraph",
+          "html": "Returns a paginated list of the account's saved reports. <code>limit</code> is between 1 and 100 and defaults to 20. Pass the returned <code>next_before</code> value as <code>before</code> to fetch the next page. The response contains <code>runs</code>, <code>limit</code> and <code>next_before</code>; each run includes its <code>report_version</code>."
+        }
+      ]
+    },
+    {
+      "heading": "Assessment brief",
+      "blocks": [
+        {
+          "type": "code",
+          "language": "http",
+          "code": "GET /api/v1/runs/<id>/brief\nAuthorization: Bearer vc_live_example_key"
+        },
+        {
+          "type": "paragraph",
+          "html": "Returns a deterministic, evidence-grounded brief for a report owned by the same account. The brief contains an executive summary, risk and check counts, module coverage, skipped checks, ranked review items, verification guidance, a manifest digest, guardrails and limitations. It never returns raw response bodies, headers or cookies."
+        },
+        {
+          "type": "paragraph",
+          "html": "The signed-in equivalent is <code>GET /api/runs/&lt;id&gt;/brief</code>. It requires a full-report entitlement and returns <code>402</code> for preview-only access."
+        }
+      ]
+    },
+    {
+      "heading": "Compare runs",
+      "blocks": [
+        {
+          "type": "code",
+          "language": "http",
+          "code": "GET /api/v1/runs/<id>/compare/<base-id>\nAuthorization: Bearer vc_live_example_key"
+        },
+        {
+          "type": "paragraph",
+          "html": "Compares the current run (<code>&lt;id&gt;</code>) with a base run (<code>&lt;base-id&gt;</code>). Both must belong to the same account and assess the same target. The response classifies each changed check as <code>resolved</code>, <code>new</code>, <code>regressed</code>, <code>worsened</code>, <code>improved</code>, <code>persisted</code>, <code>removed</code>, <code>verification_gap</code> or <code>coverage_gap</code>, and includes risk and posture deltas plus evidence digests. Raw evidence is not returned."
+        }
+      ]
+    },
+    {
+      "heading": "Usage",
+      "blocks": [
+        {
+          "type": "code",
+          "language": "http",
+          "code": "GET /api/v1/usage\nAuthorization: Bearer vc_live_example_key"
+        },
+        {
+          "type": "paragraph",
+          "html": "Returns the key name, prefix, scopes, monthly limit, requests used this month and remaining requests. A usage call counts toward the monthly allowance. Successful API responses, including usage, include:"
+        },
+        {
+          "type": "code",
+          "language": "http",
+          "code": "X-RateLimit-Limit: 10000\nX-RateLimit-Remaining: 9997\nCache-Control: no-store"
+        },
+        {
+          "type": "paragraph",
+          "html": "The limit depends on the account plan. Business includes 10,000 requests per key per month; Enterprise uses its contracted limit."
+        }
+      ]
+    },
+    {
+      "heading": "Errors",
+      "blocks": [
+        {
+          "type": "table",
+          "head": [
+            "Status",
+            "Meaning"
+          ],
+          "rows": [
+            [
+              "<code>400</code>",
+              "Invalid target, profile, module, scope or request payload"
+            ],
+            [
+              "<code>401</code>",
+              "Missing, invalid, revoked or expired API key"
+            ],
+            [
+              "<code>402</code>",
+              "The signed-in report export or brief requires a paid full-report entitlement"
+            ],
+            [
+              "<code>403</code>",
+              "The key lacks the required scope or the account has no active subscription"
+            ],
+            [
+              "<code>404</code>",
+              "Report, advisory, legal document or documentation page not found"
+            ],
+            [
+              "<code>413</code>",
+              "Request body exceeds the configured limit"
+            ],
+            [
+              "<code>415</code>",
+              "Request body is not JSON"
+            ],
+            [
+              "<code>429</code>",
+              "Rate limit or monthly quota reached"
+            ],
+            [
+              "<code>500</code>",
+              "Unexpected verification failure"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "Error bodies use a single message and a stable code where applicable:"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "code": "{ \"error\": \"Monthly API quota reached.\", \"code\": \"quota_exceeded\" }"
+        }
+      ]
+    },
+    {
+      "heading": "Rate limits",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "API keys have a monthly request allowance and a short-window request limit. Business includes 10,000 requests per key per month; Enterprise limits are set by contract. Limits are shown on the account page and in successful response headers. When a quota is exhausted, the API returns <code>429</code> with a <code>Retry-After</code> header. Contact support if you need a higher limit for a legitimate assessment workload."
+        }
+      ]
+    },
+    {
+      "heading": "Security",
+      "blocks": [
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "API requests require a key; there is no anonymous API access.",
+            "API keys require an active paid subscription and stop working when it is inactive.",
+            "Keys are shown once, stored as hashes and can be revoked at any time.",
+            "API responses are marked <code>no-store</code> and should be handled as sensitive.",
+            "Unowned or anonymous reports are exposed only as previews; full evidence, briefs and PDFs require the owning account.",
+            "The default in-process rate limiter is intended for a single application process. For multiple workers, set <code>VV_RATE_LIMIT_BACKEND=cache</code> and <code>VV_REDIS_URL</code>; all workers then share counters through Redis. If Redis is unreachable, the limiter logs the failure and falls back to the process-local bucket.",
+            "The API does not deliver exploit payloads or modify target systems."
+          ]
+        }
+      ]
+    }
+  ]
+}
