@@ -621,49 +621,50 @@ export function HomePage() {
 
       {/* Support band */}
       <section className="py-10 sm:py-12">
-        <Container className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-8">
-          <div>
-            <h2 className="font-display text-[1.35rem] font-bold tracking-[-0.015em] text-ink sm:text-[1.5rem]">
-              Extra support and knowledge is waiting for you.
-            </h2>
-            <p className="mt-2 text-[0.85rem] leading-6 text-muted">
-              Start with the docs, browse the module catalog, or talk to us about Enterprise. No
-              install, just an authorized target and a few clicks.
-            </p>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {[
-              {
-                icon: BookOpen,
-                title: 'Docs',
-                text: 'Guides, API reference and MCP setup.',
-                to: '/docs',
-              },
-              {
-                icon: Headset,
-                title: 'Talk to sales',
-                text: 'Enterprise onboarding, scope or commercial terms.',
-                to: '/contact-sales',
-              },
-            ].map((item) => (
-              <Link
-                key={item.title}
-                to={item.to}
-                className="group border border-line bg-surface p-5 rounded-md hover:border-brand-200 transition"
-              >
-                <div className="flex items-center gap-2 mb-2">
-                  <item.icon className="h-4 w-4 text-brand-500" />
-                  <h3 className="font-semibold text-[0.875rem] tracking-tight text-ink">
-                    {item.title}
-                  </h3>
-                </div>
-                <p className="text-[0.75rem] leading-5 text-muted">{item.text}</p>
-                <span className="mt-5 inline-flex items-center gap-1 text-[0.75rem] font-medium text-brand-600 group-hover:text-brand-700 dark:text-brand-400 group-hover:translate-x-1 transition-transform">
-                  Open
-                  <ArrowRight className="h-3 w-3" />
-                </span>
-              </Link>
-            ))}
+        <Container>
+          <div className="grid gap-6 lg:grid-cols-[0.7fr_1.3fr] lg:gap-10">
+            <div>
+              <h2 className="font-display text-[1.35rem] font-bold tracking-[-0.015em] text-ink sm:text-[1.5rem]">
+                Get help
+              </h2>
+              <p className="mt-2 text-[0.85rem] leading-6 text-muted">
+                Docs, guides, API reference and enterprise sales.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                {
+                  icon: BookOpen,
+                  title: 'Docs',
+                  text: 'Guides, API reference and MCP setup.',
+                  to: '/docs',
+                },
+                {
+                  icon: Headset,
+                  title: 'Talk to sales',
+                  text: 'Enterprise onboarding, scope or commercial terms.',
+                  to: '/contact-sales',
+                },
+              ].map((item) => (
+                <Link
+                  key={item.title}
+                  to={item.to}
+                  className="group border border-line bg-surface p-5 rounded-lg hover:border-brand-200 transition-colors"
+                >
+                  <div className="flex items-center gap-2">
+                    <item.icon className="h-5 w-5 text-brand-600 dark:text-brand-400" />
+                    <h3 className="font-semibold text-[0.9rem] tracking-tight text-ink">
+                      {item.title}
+                    </h3>
+                  </div>
+                  <p className="mt-2 text-[0.75rem] leading-5 text-muted">{item.text}</p>
+                  <div className="mt-5 flex items-center gap-1 text-[0.75rem] font-medium text-brand-600 group-hover:text-brand-700 dark:text-brand-400">
+                    Open
+                    <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </Link>
+              ))}
+            </div>
           </div>
         </Container>
       </section>
