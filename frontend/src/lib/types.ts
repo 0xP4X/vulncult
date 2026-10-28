@@ -564,6 +564,29 @@ export interface CheckoutAvailability {
   reason: string;
 }
 
+export interface ComplianceReport {
+  disclaimer: string;
+  frameworks: Array<{
+    slug: string;
+    name: string;
+    version: string;
+    url: string;
+    controls: Array<{
+      id: string;
+      title: string;
+      status: 'pass' | 'fail' | 'partial' | 'not_assessed';
+      checks: Array<{ id: string; status: string; severity: Severity; strength: string }>;
+    }>;
+    summary: {
+      total: number;
+      passing: number;
+      failing: number;
+      partial: number;
+      not_assessed: number;
+    };
+  }>;
+}
+
 export interface AccountResponse {
   user: AccountUser;
   profile: {

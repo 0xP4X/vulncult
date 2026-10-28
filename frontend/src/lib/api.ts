@@ -21,6 +21,7 @@ import type {
   Run,
   SearchResponse,
   VerifyPayload,
+  ComplianceReport,
   ConsentResponse,
   CheckoutResponse,
 } from './types';
@@ -247,4 +248,26 @@ export const api = {
       /* Analytics must never block the user journey. */
     });
   },
+  // Enterprise features
+  accountExceptions: () => request(`/api/account/exceptions`),
+  accountExceptionCreate: (payload: { check_id: string; target_pattern?: string; scope?: string; kind: string; reason: string; approved_by?: string; expires_in_days?: number }) =>
+    request(`/api/account/exceptions/create`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  accountSchedules: () => request(`/api/account/schedules`),
+  accountScheduleCreate: (payload: { target: string; frequency: string; modules?: string[]; path?: string; profile?: string; authorized?: boolean }) =>
+    request(`/api/account/schedules/create`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  accountAssets: () => request(`/api/account/assets`),
+  accountAssetCreate: (payload: { target: string; authorized?: boolean; authorization_reference?: string; label?: string; tags?: string[] }) =>
+    request(`/api/account/assets/create`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  accountExport: (runId: string, fmt: 'sarif' | 'csv' | 'json') =>
+    request<{ url: string; run_id: string }>(`/api/runs/${encodeURIComponent(runId)}/export/${fmt}`),
+  accountCompliance: (runId: string) => request<ComplianceReport>(`/api/runs/${encodeURIComponent(runId)}/compliance`),
 };

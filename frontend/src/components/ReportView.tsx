@@ -17,9 +17,9 @@ import {
   formatDate,
   formatDuration,
   postureLabel,
-  postureScore,
   targetHostname,
   titleCase,
+  weightedPostureScore,
 } from '../lib/utils';
 import { Button, ButtonAnchor, ButtonLink } from './ui/Button';
 import { Badge, Dot, RiskBadge, SeverityBadge, StatusBadge } from './ui/Badge';
@@ -96,7 +96,7 @@ export function ReportView({ run }: { run: Run }) {
     informational: checks.filter((check) => ['info', 'unknown'].includes(check.status)).length,
   };
   const profile = run.profile ? profileLabels[run.profile] ?? run.profile : 'Assessment';
-  const score = useMemo(() => postureScore(findings), [findings]);
+  const score = useMemo(() => weightedPostureScore(findings), [findings]);
   const hostname = targetHostname(run.target);
   const duration = formatDuration(run.created_at, run.finished_at);
   const modules = run.modules?.length ? run.modules : summary.modules ?? [];

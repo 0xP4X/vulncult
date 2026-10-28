@@ -778,10 +778,28 @@ def run_detail(request: HttpRequest, run_id: str) -> JsonResponse:
     if failure is not None:
         return failure
     report = run.report
+    owned = _can_view_full_run(run, request.user)
+    if owned and run.owner_id and not request.user.is_staff:
+        # Exception overlay: effective view without mutating the stored report.
+        from scanner.exception_overlay import active_exceptions_for, apply_exceptions, summarize_effective
+
+        exceptions = active_exceptions_for(owner=request.user)
+        if exceptions:
+            effective = apply_exceptions(
+                report.get("checks") or [], exceptions=exceptions, owner=request.user, target=run.target
+            )
+            effective_summary = summarize_effective(effective)
+            report = dict(report)
+            report["checks"] = effective
+            summary = dict(report.get("summary") or {})
+            summary["counts"] = effective_summary["counts"]
+            summary["severity_counts"] = effective_summary["severity_counts"]
+            summary["exceptions_applied"] = effective_summary["exceptions_applied"]
+            report["summary"] = summary
     if not report.get("orchestration"):
         report = {**report, "orchestration": build_orchestration(report)}
     payload = report_for_viewer(
-        report, request.user, owned=_can_view_full_run(run, request.user)
+        report, request.user, owned=owned
     )
     response = JsonResponse(payload)
     response["Cache-Control"] = "no-store"

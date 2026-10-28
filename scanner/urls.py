@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.urls import path
 
-from scanner import accounts, api_v1, assessments, payments, views
+from scanner import accounts, api_v1, assessments, asset_views, enterprise_views, payments, sso_views, views
 
 urlpatterns = [
     path("health", views.health, name="health"),
@@ -29,6 +29,48 @@ urlpatterns = [
     path("account/webhooks", accounts.webhook_subscriptions, name="account-webhooks"),
     path("account/webhooks/create", accounts.create_webhook_subscription, name="account-webhook-create"),
     path("account/webhooks/<uuid:sub_id>/delete", accounts.delete_webhook_subscription, name="account-webhook-delete"),
+    # Enterprise features
+    path("account/exceptions", enterprise_views.exceptions_list, name="account-exceptions"),
+    path("account/exceptions/create", enterprise_views.exception_create, name="account-exception-create"),
+    path(
+        "account/exceptions/<int:exception_id>/revoke",
+        enterprise_views.exception_revoke,
+        name="account-exception-revoke",
+    ),
+    path("account/schedules", enterprise_views.schedules_list, name="account-schedules"),
+    path("account/schedules/create", enterprise_views.schedule_create, name="account-schedule-create"),
+    path(
+        "account/schedules/<int:schedule_id>",
+        enterprise_views.schedule_update,
+        name="account-schedule-update",
+    ),
+    path("account/audit", enterprise_views.audit_list, name="account-audit"),
+    path(
+        "runs/<str:run_id>/compliance",
+        enterprise_views.compliance_report,
+        name="run-compliance",
+    ),
+    path(
+        "runs/<str:run_id>/export/<str:fmt>",
+        enterprise_views.export_report,
+        name="run-export",
+    ),
+    # Asset inventory
+    path("account/assets", asset_views.assets_list, name="account-assets"),
+    path("account/assets/create", asset_views.asset_create, name="account-asset-create"),
+    path(
+        "account/assets/<int:asset_id>",
+        asset_views.asset_update,
+        name="account-asset-update",
+    ),
+    # SSO management (staff only)
+    path("sso/config", sso_views.sso_config, name="sso-config"),
+    path("sso/configure", sso_views.sso_configure, name="sso-configure"),
+    path(
+        "sso/<int:connection_id>/status",
+        sso_views.sso_enable_disable,
+        name="sso-status",
+    ),
     path("legal", views.legal_documents, name="legal-documents"),
     path("legal/<slug:slug>", views.legal_document, name="legal-document"),
     path("modules", views.modules, name="modules"),

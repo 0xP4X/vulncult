@@ -983,3 +983,394 @@ class WebhookDelivery(models.Model):
             "utf-8"
         )
         return hmac.new(self.subscription.secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
+
+
+class AuditLog(models.Model):
+    """Append-only audit trail for system actions, compliant with SOC2/PCI retention needs.
+
+    Writable from anywhere via `audit.log_audit()`.
+    Never stores secrets/tokens in the payload.
+
+    Indexes support common queries: by actor, by resource, by time-window.
+    """
+
+    class Action(models.TextChoices):
+        RUN_STARTED = "run_started", "Run assessment started"
+        RUN_COMPLETED = "run_completed", "Run assessment completed"
+        RUN_FAILED = "run_failed", "Run assessment failed"
+        SCAN_SCHEDULED = "scan_scheduled", "Scheduled scan created"
+        SCAN_EXECUTED = "scan_executed", "Scheduled scan executed"
+        EXCEPTION_ADDED = "exception_added", "False-positive exception added"
+        EXCEPTION_REMOVED = "exception_removed", "Exception removed"
+        REPORT_EXPORTED = "report_exported", "Report exported"
+        API_KEY_CREATED = "api_key_created", "API key created"
+        API_KEY_REVOKED = "api_key_revoked", "API key revoked"
+        SUBSCRIPTION_CHANGED = "subscription_changed", "Subscription status changed"
+        SSO_LOGIN = "sso_login", "SSO login"
+        SSO_LOGOUT = "sso_logout", "SSO logout"
+        SETTING_CHANGED = "setting_changed", "Setting modified"
+        WEBHOOK_DELIVERED = "webhook_delivered", "Webhook delivery completed"
+        WEBHOOK_FAILED = "webhook_failed", "Webhook delivery failed"
+
+    class ResourceType(models.TextChoices):
+        RUN = "run", "Run assessment"
+        SCAN_SCHEDULE = "scan_schedule", "Scheduled scan"
+        EXCEPTION = "exception", "False-positive exception"
+        REPORT = "report", "PDF/JSON report"
+        API_KEY = "api_key", "API key"
+        SUBSCRIPTION = "subscription", "Subscription"
+        USER = "user", "User account"
+        SSO_CONNECTION = "sso_connection", "SSO connection"
+        SETTING = "setting", "Setting"
+        WEBHOOK_DELIVERY = "webhook_delivery", "Webhook delivery"
+
+    actor_id = models.IntegerField(null=True, blank=True, db_index=True)
+    actor_type = models.CharField(
+        max_length=32,
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="e.g. 'user', 'system', 'admin'",
+    )
+    action = models.CharField(max_length=32, choices=Action.choices, db_index=True)
+    resource_type = models.CharField(
+        max_length=32, choices=ResourceType.choices, db_index=True
+    )
+    resource_id = models.CharField(
+        max_length=128, null=True, blank=True, db_index=True
+    )
+    ip = models.CharField(max_length=64, null=True, blank=True)
+    user_agent = models.TextField(null=True, blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["action", "created_at"]),
+            models.Index(fields=["resource_type", "resource_id", "created_at"]),
+            models.Index(fields=["actor_id", "created_at"]),
+        ]
+
+    def __str__(self) -> str:
+        actor = f"actor={self.actor_id}" if self.actor_id else ""
+        return f"{self.action} {self.resource_type}/{self.resource_id} [{actor}] @ {self.created_at:%Y-%m-%d %H:%M:%S}"
+
+
+class FindingException(models.Model):
+    """Time-boxed false-positive / accepted-risk waiver layered on top of runs.
+
+    Never mutates Run.report (reports stay immutable snapshots). Exceptions are
+    applied as an overlay at read/export time by `scanner.exceptions.apply_exceptions`.
+    """
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        EXPIRED = "expired", "Expired"
+        REVOKED = "revoked", "Revoked"
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="finding_exceptions",
+    )
+    check_id = models.CharField(max_length=128, db_index=True)
+    target_pattern = models.CharField(
+        max_length=512,
+        blank=True,
+        db_index=True,
+        help_text="Hostname or URL prefix this exception applies to; empty = all targets",
+    )
+    scope = models.CharField(
+        max_length=32,
+        choices=[
+            ("finding", "This check on matching targets"),
+            ("check", "Every instance of this check"),
+        ],
+        default="finding",
+    )
+    reason = models.TextField()
+    kind = models.CharField(
+        max_length=32,
+        choices=[
+            ("false_positive", "False positive"),
+            ("accepted_risk", "Accepted risk"),
+            ("remediated", "Remediated elsewhere"),
+        ],
+        default="false_positive",
+    )
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.ACTIVE, db_index=True
+    )
+    expires_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="Exception auto-expires; null = permanent until revoked",
+    )
+    approved_by = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="finding_exceptions_created",
+    )
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["owner", "check_id", "status"]),
+            models.Index(fields=["owner", "status", "expires_at"]),
+        ]
+
+    def is_effective(self, at=None) -> bool:
+        if self.status != self.Status.ACTIVE:
+            return False
+        if self.expires_at is not None and (at or timezone.now()) >= self.expires_at:
+            return False
+        return True
+
+    def to_public(self) -> dict:
+        return {
+            "id": self.id,
+            "check_id": self.check_id,
+            "target_pattern": self.target_pattern,
+            "scope": self.scope,
+            "reason": self.reason,
+            "kind": self.kind,
+            "status": self.status,
+            "expires_at": self.expires_at.isoformat() if self.expires_at else None,
+            "approved_by": self.approved_by,
+            "created_at": self.created_at.isoformat(),
+            "effective": self.is_effective(),
+        }
+
+    def __str__(self) -> str:
+        return f"{self.check_id} [{self.kind}] {'*' if not self.target_pattern else self.target_pattern}"
+
+
+class ScanSchedule(models.Model):
+    """Recurring assessment schedule. Claims are guarded by ScanSchedule.lock."""
+
+    class Frequency(models.TextChoices):
+        DAILY = "daily", "Daily"
+        WEEKLY = "weekly", "Weekly"
+        MONTHLY = "monthly", "Monthly"
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        PAUSED = "paused", "Paused"
+        ERROR = "error", "Error"
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="scan_schedules",
+    )
+    target = models.CharField(max_length=2048)
+    profile = models.CharField(max_length=32, default="full")
+    modules = models.JSONField(default=list)
+    path = models.CharField(max_length=1024, blank=True, default="/")
+    frequency = models.CharField(max_length=16, choices=Frequency.choices)
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.ACTIVE, db_index=True
+    )
+    next_run_at = models.DateTimeField(db_index=True)
+    last_run_at = models.DateTimeField(null=True, blank=True)
+    last_run = models.ForeignKey(
+        Run,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    last_error = models.TextField(blank=True)
+    run_count = models.PositiveIntegerField(default=0)
+    # Distributed-claim fields: a worker claims a due schedule by flipping
+    # claimed_at within a transaction, so multiple uvicorn workers / scheduler
+    # threads never double-fire the same schedule.
+    claimed_at = models.DateTimeField(null=True, blank=True)
+    claimed_by = models.CharField(max_length=128, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["next_run_at"]
+        indexes = [
+            models.Index(fields=["status", "next_run_at"]),
+            models.Index(fields=["owner", "status"]),
+        ]
+
+    @staticmethod
+    def compute_next_run(frequency: str, from_time=None):
+        from datetime import timedelta
+
+        base = from_time or timezone.now()
+        delta = {
+            ScanSchedule.Frequency.DAILY: timedelta(days=1),
+            ScanSchedule.Frequency.WEEKLY: timedelta(weeks=1),
+            ScanSchedule.Frequency.MONTHLY: timedelta(days=30),
+        }.get(frequency, timedelta(days=1))
+        return base + delta
+
+    def to_public(self) -> dict:
+        return {
+            "id": self.id,
+            "target": self.target,
+            "profile": self.profile,
+            "modules": self.modules,
+            "path": self.path,
+            "frequency": self.frequency,
+            "status": self.status,
+            "next_run_at": self.next_run_at.isoformat(),
+            "last_run_at": self.last_run_at.isoformat() if self.last_run_at else None,
+            "last_run_id": str(self.last_run_id or "") or None,
+            "last_error": self.last_error,
+            "run_count": self.run_count,
+            "created_at": self.created_at.isoformat(),
+        }
+
+    def __str__(self) -> str:
+        return f"{self.target} ({self.frequency}) {self.status}"
+
+
+class SsoConnection(models.Model):
+    """OIDC single sign-on configuration (SAML requires an extra dependency)."""
+
+    class Protocol(models.TextChoices):
+        OIDC = "oidc", "OpenID Connect"
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        DISABLED = "disabled", "Disabled"
+
+    provider_name = models.CharField(max_length=128, help_text="e.g. Okta, Azure AD")
+    protocol = models.CharField(
+        max_length=16, choices=Protocol.choices, default=Protocol.OIDC
+    )
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.ACTIVE)
+    issuer_url = models.URLField(max_length=1024)
+    client_id = models.CharField(max_length=255)
+    # Only the client secret's hash is stored (mirrors webhook secret handling).
+    client_secret_hash = models.CharField(max_length=128, blank=True)
+    discovery_url = models.URLField(max_length=1024, blank=True)
+    authorize_url = models.URLField(max_length=1024, blank=True)
+    token_url = models.URLField(max_length=1024, blank=True)
+    jwks_uri = models.URLField(max_length=1024, blank=True)
+    userinfo_url = models.URLField(max_length=1024, blank=True)
+    scopes = models.CharField(max_length=255, default="openid email profile")
+    auto_provision = models.BooleanField(
+        default=True,
+        help_text="Create a user account on first successful SSO login",
+    )
+    allowed_domains = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Restrict logins to these email domains; empty = any",
+    )
+    require_email_verified = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["provider_name"]
+
+    @staticmethod
+    def hash_secret(raw: str) -> str:
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    def domain_allowed(self, email: str) -> bool:
+        if not self.allowed_domains:
+            return True
+        domain = (email or "").rsplit("@", 1)[-1].lower()
+        return domain in {str(d).lower().strip() for d in self.allowed_domains}
+
+    def to_public(self) -> dict:
+        return {
+            "id": self.id,
+            "provider_name": self.provider_name,
+            "protocol": self.protocol,
+            "status": self.status,
+            "issuer_url": self.issuer_url,
+            "client_id": self.client_id,
+            "scopes": self.scopes,
+            "auto_provision": self.auto_provision,
+            "allowed_domains": self.allowed_domains,
+            "created_at": self.created_at.isoformat(),
+        }
+
+    def __str__(self) -> str:
+        return f"{self.provider_name} ({self.status})"
+
+
+class Asset(models.Model):
+    """Persistent asset inventory seeded from scan targets; single-user scoped
+    (no orgs/teaming per product decision)."""
+
+    class Kind(models.TextChoices):
+        HOST = "host", "Host"
+        URL = "url", "URL"
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="assets",
+    )
+    kind = models.CharField(max_length=8, choices=Kind.choices, default=Kind.URL)
+    hostname = models.CharField(max_length=255, db_index=True)
+    target = models.CharField(max_length=2048, db_index=True)
+    label = models.CharField(max_length=255, blank=True)
+    tags = models.JSONField(default=list, blank=True)
+    first_seen_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField(auto_now=True, db_index=True)
+    last_scanned_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    scan_count = models.PositiveIntegerField(default=0)
+    latest_risk = models.CharField(max_length=16, default="info")
+    latest_run = models.ForeignKey(
+        Run,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    authorized = models.BooleanField(
+        default=False,
+        help_text="Authorization attested for scans of this asset",
+    )
+    authorization_reference = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["-last_seen_at"]
+        indexes = [
+            models.Index(fields=["owner", "hostname"]),
+            models.Index(fields=["owner", "last_scanned_at"]),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "hostname"], name="uniq_asset_owner_host"
+            ),
+        ]
+
+    def to_public(self) -> dict:
+        return {
+            "id": self.id,
+            "kind": self.kind,
+            "hostname": self.hostname,
+            "target": self.target,
+            "label": self.label,
+            "tags": self.tags,
+            "first_seen_at": self.first_seen_at.isoformat(),
+            "last_seen_at": self.last_seen_at.isoformat(),
+            "last_scanned_at": self.last_scanned_at.isoformat() if self.last_scanned_at else None,
+            "scan_count": self.scan_count,
+            "latest_risk": self.latest_risk,
+            "latest_run_id": str(self.latest_run_id or "") or None,
+            "authorized": self.authorized,
+            "authorization_reference": self.authorization_reference,
+        }
+
+    def __str__(self) -> str:
+        return f"{self.hostname} [{self.latest_risk}]"

@@ -17,6 +17,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from scanner.models import WebhookDelivery
+from scanner.webhook_security import UnsafeUrlError, validate_webhook_url
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +78,19 @@ class Command(BaseCommand):
 
     def _deliver(self, delivery: WebhookDelivery) -> bool:
         attempt = delivery.attempt + 1
+        # Re-validate at delivery time: subscription URLs may have been edited
+        # since creation, and DNS may have been rebound to a private address.
+        try:
+            validate_webhook_url(delivery.url)
+        except UnsafeUrlError as exc:
+            delivery.status = WebhookDelivery.Status.FAILED
+            delivery.attempt = attempt
+            delivery.last_response = f"unsafe webhook target: {exc}"
+            delivery.next_attempt_at = None
+            delivery.save(update_fields=["status", "attempt", "last_response", "next_attempt_at"])
+            logger.warning("webhook %s refused unsafe url: %s", delivery.id, exc)
+            return False
+
         body = json.dumps(delivery.payload, separators=(",", ":"), sort_keys=True)
         headers = {
             "Content-Type": "application/json",

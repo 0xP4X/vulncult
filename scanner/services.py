@@ -364,6 +364,13 @@ def save_run(report: dict[str, Any], max_runs: int | None = None, owner=None) ->
         sync_run_details(run)
     except Exception:
         logger.exception("could not persist normalized report details for %s", run.id)
+    if owner is not None and getattr(owner, "pk", None):
+        try:
+            from scanner.asset_views import seed_asset_from_run
+
+            seed_asset_from_run(owner, run)
+        except Exception:
+            logger.exception("asset inventory update failed for run %s", run.id)
     keep = max(1, settings.MAX_RUNS if max_runs is None else max_runs)
     if owner is not None and getattr(owner, "pk", None):
         scope = Run.objects.filter(owner=owner)
