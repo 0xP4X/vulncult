@@ -51,7 +51,7 @@ from scanner.orchestrator import build_orchestration
 from scanner.entitlements import current_subscription, user_entitlements
 from scanner.payments import valid_paystack_signature
 from scanner.report_access import report_for_viewer
-from scanner.services import save_run
+from scanner.services import save_run, search_runs
 from server.database import database_config
 from verifier import (
     Check,
@@ -2885,3 +2885,29 @@ class PaymentTests(TestCase):
         self.assertEqual(allowed.status_code, 200)
         self.assertEqual(allowed["Content-Type"], "application/pdf")
         self.assertTrue(allowed.content.startswith(b"%PDF"))
+
+
+@override_settings(OPENSEARCH_ENABLED=False)
+class RunSearchTests(TestCase):
+    def test_database_fallback_matches_target_and_returns_paged_results(self) -> None:
+        user = get_user_model().objects.create_user(
+            username="searcher", email="searcher@example.com", password="pass"
+        )
+        save_run(report("run-target-alpha", created_at="2026-10-01T10:00:00+00:00"), owner=user)
+        save_run(report("run-target-beta", created_at="2026-10-02T10:00:00+00:00"), owner=user)
+
+        result = search_runs("alpha", owner_id=user.pk)
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(result["results"][0]["run_id"], "run-target-alpha")
+
+    def test_database_fallback_owner_scope_excludes_other_users(self) -> None:
+        user = get_user_model().objects.create_user(
+            username="searcher2", email="searcher2@example.com", password="pass"
+        )
+        other = get_user_model().objects.create_user(
+            username="other2", email="other2@example.com", password="pass"
+        )
+        save_run(report("run-shared", created_at="2026-10-03T10:00:00+00:00"), owner=other)
+
+        result = search_runs("example", owner_id=user.pk)
+        self.assertEqual(result["total"], 0)

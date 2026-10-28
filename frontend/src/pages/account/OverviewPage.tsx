@@ -11,15 +11,13 @@ import {
   Gauge,
   Globe,
   Key,
-  Lock,
   Plus,
   ShieldCheck,
-  WarningCircle,
 } from '@phosphor-icons/react';
 import type { Icon } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
-import type { AccountAnalytics, AccountResponse } from '../../lib/types';
-import { cn, formatDay, formatRelative, getPlanName, hasBillingPlan, targetHostname } from '../../lib/utils';
+import type { AccountResponse } from '../../lib/types';
+import { cn, formatDay, formatRelative, getPlanName, targetHostname } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { ButtonLink } from '../../components/ui/Button';
 import { RiskBadge, SeverityBadge } from '../../components/ui/Badge';
@@ -82,43 +80,43 @@ function OnboardingCard({
 function FreeOnboarding({ account }: { account: AccountResponse }) {
   const price = account.checkout.price || 'GH₵29';
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
-        title="Welcome to your workspace"
-        description="Run an assessment against a target you are authorized to test. Posture, findings and coverage appear here once scans are saved to your account."
+        title="Dashboard"
+        description="Run an assessment against a target you are authorized to test."
       />
 
       <LockedNotice
-        title="Free preview workspace"
-        body={`One limited check every 24 hours (headers and cookies), with one visible finding per report. Business unlocks all modules, full evidence, exports and API access for ${price}/mo.`}
+        title="Free preview"
+        body={`One check per day, one visible finding. Business unlocks everything for ${price}/mo.`}
       >
         <ButtonLink to="/checkout/business" size="sm">
           Upgrade
         </ButtonLink>
       </LockedNotice>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-3">
         <OnboardingCard
           icon={Plus}
-          title="Run your first assessment"
-          body="Enter a public target you own or are authorized to test. Signed-in assessments are saved here automatically."
+          title="Run an assessment"
+          body="Enter a target you own or are authorized to test."
           to="/account/new"
           cta="New assessment"
         />
         <OnboardingCard
           icon={Globe}
-          title="Browse the module catalog"
-          body="See exactly which checks run for each profile before you commit to a scan."
+          title="Browse modules"
+          body="See which checks run for each profile."
           to="/modules"
           cta="View modules"
           variant="secondary"
         />
         <OnboardingCard
           icon={ShieldCheck}
-          title="What Business adds"
-          body="A subscription upgrades every report you generate: full evidence, exports and API access."
+          title="Compare plans"
+          body="Full evidence, exports and API access."
           to="/pricing"
-          cta="Compare plans"
+          cta="Pricing"
           variant="secondary"
         />
       </div>
@@ -186,7 +184,6 @@ export function AccountOverviewPage() {
   const reports = account.reports;
   const subscription = account.subscription;
   const planName = getPlanName(account);
-  const billingActive = hasBillingPlan(account);
   const scanDelta = summary.scans_in_period - analytics.comparison.scans_previous;
   const postureScore = analytics.posture.score;
 
@@ -196,8 +193,8 @@ export function AccountOverviewPage() {
         title="Dashboard"
         description={
           summary.targets_total
-            ? `${summary.targets_total} target${summary.targets_total === 1 ? '' : 's'} tracked. Latest scan ${summary.latest_scan_at ? formatRelative(summary.latest_scan_at) : '—'}.`
-            : 'Run your first assessment to populate the workspace.'
+            ? `${summary.targets_total} target${summary.targets_total === 1 ? '' : 's'}`
+            : 'Run your first assessment.'
         }
         actions={
           <>
@@ -226,8 +223,8 @@ export function AccountOverviewPage() {
 
       {!subscriber ? (
         <LockedNotice
-          title="Free preview workspace"
-          body={`Reports are limited to one visible finding and two modules. Business unlocks full coverage for ${account.checkout.price || 'GH₵29'}/mo.`}
+          title="Free preview"
+          body={`One finding visible. Business unlocks full reports for ${account.checkout.price || 'GH₵29'}/mo.`}
         />
       ) : null}
 
@@ -237,7 +234,7 @@ export function AccountOverviewPage() {
           value={postureScore === null ? '—' : postureScore}
           detail={
             analytics.posture.grade
-              ? `${analytics.posture.label} · grade ${analytics.posture.grade}`
+              ? `${analytics.posture.label} · ${analytics.posture.grade}`
               : analytics.posture.label
           }
           icon={ShieldCheck}
@@ -246,24 +243,21 @@ export function AccountOverviewPage() {
         <StatCard
           label="Active findings"
           value={severityTotal}
-          detail={
-            summary.targets_total
-              ? `across ${summary.targets_total} target${summary.targets_total === 1 ? '' : 's'}`
-              : 'no targets yet'
-          }
+          detail={summary.targets_total ? `${summary.targets_total} target${summary.targets_total === 1 ? '' : 's'}` : '—'}
           icon={Crosshair}
         />
         <StatCard
           label="Coverage"
           value={coverage === null ? '—' : `${coverage}%`}
-          detail={coverage === null ? 'available after first scan' : 'requested modules completed'}
+          detail={coverage === null ? 'No data' : 'Modules complete'}
           icon={Gauge}
         />
         <StatCard
-          label="API requests"
+          label="API usage"
           value={summary.api_requests.toLocaleString()}
-          detail={`${summary.active_keys} active key${summary.active_keys === 1 ? '' : 's'} · monthly limit ${account.limits.monthly_requests.toLocaleString()}`}
+          detail={`${summary.active_keys} key${summary.active_keys === 1 ? '' : 's'} · limit ${account.limits.monthly_requests.toLocaleString()}`}
           icon={Key}
+          meter={{ value: summary.api_requests, max: account.limits.monthly_requests }}
         />
       </div>
 
@@ -276,9 +270,7 @@ export function AccountOverviewPage() {
             </div>
             <span className="text-[0.8125rem] text-muted">
               Last {days} days
-              {scanDelta !== 0
-                ? ` · ${scanDelta > 0 ? '+' : ''}${scanDelta} scans vs previous period`
-                : ''}
+              {scanDelta !== 0 ? ` · ${scanDelta > 0 ? '+' : ''}${scanDelta} vs prior` : ''}
             </span>
           </div>
           <div className="mt-3">
@@ -287,11 +279,7 @@ export function AccountOverviewPage() {
         </Card>
 
         <Card>
-          <CardHeader
-            icon={Crosshair}
-            title="Priority fixes"
-            href="/account/findings"
-          />
+          <CardHeader icon={Crosshair} title="Priority fixes" href="/account/findings" />
           {priorityFindings.length ? (
             <div className="divide-y divide-line">
               {priorityFindings.map((finding) => (
@@ -329,7 +317,7 @@ export function AccountOverviewPage() {
 
       <div className="grid gap-4 xl:grid-cols-[1.3fr_1fr]">
         <Card>
-          <CardHeader icon={Globe} title="Targets" href="/account/assets" linkLabel="All assets" />
+          <CardHeader icon={Globe} title="Targets" href="/account/assets" linkLabel="All" />
           {topTargets.length ? (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left">
@@ -340,7 +328,7 @@ export function AccountOverviewPage() {
                     <th scope="col" className="px-3 py-2.5 text-[0.75rem] font-semibold text-muted">Risk</th>
                     <th scope="col" className="px-3 py-2.5 text-[0.75rem] font-semibold text-muted">Findings</th>
                     <th scope="col" className="px-3 py-2.5 text-[0.75rem] font-semibold text-muted">Coverage</th>
-                    <th scope="col" className="px-5 py-2.5 text-right text-[0.75rem] font-semibold text-muted">Last scan</th>
+                    <th scope="col" className="px-5 py-2.5 text-right text-[0.75rem] font-semibold text-muted">Last</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -381,7 +369,7 @@ export function AccountOverviewPage() {
             <EmptyState
               icon={Globe}
               title="No targets yet"
-              body="Your first saved assessment creates a target here."
+              body="Run an assessment to start tracking targets."
             />
           )}
         </Card>
@@ -437,10 +425,10 @@ export function AccountOverviewPage() {
 
       <div className="grid gap-4 xl:grid-cols-[1fr_0.55fr]">
         <Card>
-          <CardHeader icon={Clock} title="Activity" description="Scans, billing and API events" />
+          <CardHeader icon={Clock} title="Activity" />
           {analytics.activity.length ? (
             <div className="divide-y divide-line">
-              {analytics.activity.slice(0, 6).map((item) => (
+              {analytics.activity.slice(0, 5).map((item) => (
                 <Link
                   key={item.id}
                   to={item.href}
@@ -456,74 +444,30 @@ export function AccountOverviewPage() {
               ))}
             </div>
           ) : (
-            <EmptyState
-              icon={FileMagnifyingGlass}
-              title="No activity yet"
-              body="Activity from reports, billing and keys will appear here."
-            />
+            <EmptyState icon={FileMagnifyingGlass} title="No activity yet" body="Scans and billing events appear here." />
           )}
         </Card>
 
-        <Card className="p-5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <CreditCard className="h-4 w-4 text-muted" weight="bold" />
-              <h2 className="font-display text-[0.9375rem] font-semibold text-ink">Plan &amp; usage</h2>
+        <Card>
+          <CardHeader icon={CreditCard} title="Plan" href="/account/billing" />
+          <div className="p-4">
+            <p className="font-display text-[1.125rem] font-semibold tracking-tight text-ink">{planName}</p>
+            <p className="mt-1 text-[0.8125rem] text-muted">
+              {account.entitlements.subscriber && subscription
+                ? `${subscription.cancel_at_period_end ? 'Ends' : 'Renews'} ${formatDay(subscription.current_period_end)}`
+                : 'Limited preview'}
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <ButtonLink to="/account/billing" variant="secondary" size="sm">
+                Billing
+              </ButtonLink>
+              <ButtonLink to="/account/api" variant="secondary" size="sm">
+                API keys
+              </ButtonLink>
             </div>
-            <span
-              className={cn(
-                'rounded px-2 py-0.5 text-[0.75rem] font-medium',
-                billingActive
-                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-                  : 'bg-surface-soft text-muted',
-              )}
-            >
-              {billingActive ? subscription?.status ?? 'Active' : account.entitlements.staff ? 'Staff' : 'Free'}
-            </span>
-          </div>
-          <p className="mt-3 font-display text-[1.125rem] font-semibold tracking-tight text-ink">{planName}</p>
-          <p className="mt-1 text-[0.8125rem] leading-5 text-muted">
-            {account.entitlements.subscriber && subscription
-              ? `${subscription.currency} ${subscription.monthly_amount}/mo · ${
-                  subscription.cancel_at_period_end ? 'ends' : 'renews'
-                } ${formatDay(subscription.current_period_end)}`
-              : 'Limited preview · 1 check per day'}
-          </p>
-          <div className="mt-4">
-            <div className="flex items-center justify-between gap-2 text-[0.8125rem] font-medium text-muted">
-              <span>API requests</span>
-              <span className="tabular-nums">
-                {summary.api_requests.toLocaleString()} / {account.limits.monthly_requests.toLocaleString()}
-              </span>
-            </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-soft">
-              <div
-                className="h-full rounded-full bg-brand-500"
-                style={{
-                  width: `${
-                    account.limits.monthly_requests
-                      ? Math.min(100, (summary.api_requests / account.limits.monthly_requests) * 100)
-                      : 0
-                  }%`,
-                }}
-              />
-            </div>
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <ButtonLink to="/account/billing" variant="secondary" size="sm">
-              Billing
-            </ButtonLink>
-            <ButtonLink to="/account/api" variant="secondary" size="sm">
-              API keys
-            </ButtonLink>
           </div>
         </Card>
       </div>
-
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-muted">
-        <span>Analytics generated {formatRelative(analytics.generated_at)}</span>
-        {summary.history_truncated ? <span>· Using the latest 1,000 reports</span> : null}
-      </p>
     </div>
   );
 }

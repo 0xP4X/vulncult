@@ -114,13 +114,16 @@ export function StatCard({
   detail,
   icon: IconComponent,
   accent,
+  meter,
 }: {
   label: string;
   value: string | number;
   detail: string;
   icon: Icon;
   accent?: boolean;
+  meter?: { value: number; max: number };
 }) {
+  const percent = meter && meter.max > 0 ? Math.min(100, (meter.value / meter.max) * 100) : 0;
   return (
     <div
       className={cn(
@@ -138,6 +141,11 @@ export function StatCard({
       <p className="mt-1.5 text-[1.35rem] font-semibold leading-none tracking-[-0.01em] tabular-nums text-ink">
         {value}
       </p>
+      {meter ? (
+        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-soft">
+          <div className="h-full rounded-full bg-brand-500" style={{ width: `${percent}%` }} />
+        </div>
+      ) : null}
       <p className="mt-1 text-[0.74rem] leading-4 text-muted">{detail}</p>
     </div>
   );

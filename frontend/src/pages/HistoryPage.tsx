@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -22,8 +22,24 @@ import { clearLocalRuns, readLocalRuns } from '../lib/history';
 import { SearchInput } from '../components/SearchInput';
 
 export function HistoryPage() {
-  const [query, setQuery] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
   const [limit, setLimit] = useState(10);
+
+  // Keep the search box in sync when the URL query changes (e.g. header search).
+  useEffect(() => {
+    const urlQuery = searchParams.get('q') ?? '';
+    setQuery((current) => (current === urlQuery ? current : urlQuery));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  function updateQuery(value: string) {
+    setQuery(value);
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set('q', value);
+    else next.delete('q');
+    setSearchParams(next, { replace: true });
+  }
 
   const local = useQuery({
     queryKey: ['local-runs'],
@@ -54,12 +70,12 @@ export function HistoryPage() {
       <PageHero
         eyebrow="Recent activity"
         title="Assessment history."
-        description="Track down a past report by target, finding or CVE. Recent assessments from this browser are listed below."
+        description="Track down a past report by target, finding or CVE."
       >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <SearchInput
             value={query}
-            onChange={setQuery}
+            onChange={updateQuery}
             placeholder="Search by target, finding or CVE (e.g. HSTS, CVE-2024)"
           />
           <div className="flex flex-wrap items-center gap-2.5">
@@ -164,7 +180,7 @@ function SearchPanel({
       <EmptyState
         icon={<MagnifyingGlass className="h-5 w-5" />}
         title="Search is unavailable"
-        body="Full-text search could not be reached. Your recent assessments from this browser are still listed when you clear the search."
+        body="Clear the search to see your recent assessments from this browser."
       />
     );
   }
@@ -174,7 +190,7 @@ function SearchPanel({
       <EmptyState
         icon={<MagnifyingGlass className="h-5 w-5" />}
         title={`No reports match “${query}”`}
-        body="Try a different target, finding title, module name or CVE identifier."
+        body="Try a different target, finding title or CVE."
       />
     );
   }

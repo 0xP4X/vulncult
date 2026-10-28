@@ -259,10 +259,16 @@ def search_runs(
     limit: int = 20,
     offset: int = 0,
 ) -> dict[str, Any]:
-    """Full-text search over runs the viewer is allowed to see."""
+    """Full-text search over runs the viewer is allowed to see.
+
+    Uses OpenSearch when configured; otherwise falls back to a database query so
+    search still works on single-node deployments.
+    """
     client = _opensearch_client()
     if client is None:
-        return {"results": [], "total": 0, "error": "search unavailable"}
+        return _search_runs_db(
+            query, owner_id=owner_id, staff=staff, limit=limit, offset=offset
+        )
     filters: list[dict[str, Any]] = []
     if not staff:
         filters.append(
@@ -344,6 +350,72 @@ def search_runs(
                 "findings": source.get("findings"),
                 "created_at": source.get("created_at"),
                 "matched_findings": matched,
+            }
+        )
+    return {"results": results, "total": total}
+
+
+def _search_runs_db(
+    query: str,
+    *,
+    owner_id: int | None = None,
+    staff: bool = False,
+    limit: int = 20,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """Database-backed full-text fallback for run search (no OpenSearch)."""
+    from django.db.models import Q
+
+    from scanner.models import CheckResult, Run
+
+    needle = query.strip()
+    qs = Run.objects.all()
+    if not staff and owner_id is not None:
+        qs = qs.filter(owner_id=owner_id)
+    terms = [term for term in needle.split() if term]
+    for term in terms:
+        qs = qs.filter(
+            Q(target__icontains=term)
+            | Q(headline__icontains=term)
+            | Q(id__icontains=term)
+            | Q(normalized_findings__title__icontains=term)
+            | Q(normalized_checks__title__icontains=term)
+        )
+    qs = qs.distinct().order_by("-created_at")
+
+    total = qs.count()
+    page = list(qs[offset : offset + limit])
+    matched: dict[str, list[dict[str, Any]]] = {}
+    if page and terms:
+        run_ids = [run.id for run in page]
+        rows = CheckResult.objects.filter(run_id__in=run_ids)
+        for term in terms:
+            rows = rows.filter(
+                Q(title__icontains=term) | Q(summary__icontains=term)
+            )
+        for row in rows[:60]:
+            bucket = matched.setdefault(row.run_id, [])
+            if len(bucket) < 3:
+                bucket.append(
+                    {
+                        "check_id": row.check_id,
+                        "title": row.title,
+                        "severity": row.severity,
+                    }
+                )
+
+    results = []
+    for run in page:
+        results.append(
+            {
+                "run_id": run.id,
+                "target": run.target,
+                "profile": run.profile,
+                "risk": run.risk,
+                "headline": run.headline,
+                "findings": run.findings,
+                "created_at": run.created_at.isoformat(),
+                "matched_findings": matched.get(run.id, []),
             }
         )
     return {"results": results, "total": total}

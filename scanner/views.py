@@ -716,12 +716,13 @@ def runs(request: HttpRequest) -> JsonResponse:
 
 @require_safe
 def search(request: HttpRequest) -> JsonResponse:
-    """Full-text search over assessment reports (OpenSearch-backed)."""
+    """Search over assessment reports.
+
+    Uses OpenSearch when enabled; otherwise searches saved runs in the database.
+    """
     query = request.GET.get("q", "").strip()
     if not query:
         return error("a search term is required", 400, code="missing_query")
-    if not settings.OPENSEARCH_ENABLED:
-        return error("search is not available on this deployment", 503, code="search_disabled")
     try:
         limit = min(max(1, int(request.GET.get("limit", "20"))), 50)
         offset = max(0, int(request.GET.get("offset", "0")))
