@@ -628,10 +628,10 @@ export function HomePage() {
                 Get help
               </h2>
               <p className="mt-2 text-[0.85rem] leading-6 text-muted">
-                Docs, guides, API reference and enterprise sales.
+                Read the docs or reach the team.
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="overflow-hidden rounded-md border border-line bg-surface divide-y divide-line">
               {[
                 {
                   icon: BookOpen,
@@ -649,19 +649,16 @@ export function HomePage() {
                 <Link
                   key={item.title}
                   to={item.to}
-                  className="group border border-line bg-surface p-5 rounded-lg hover:border-brand-200 transition-colors"
+                  className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-surface-soft/60"
                 >
-                  <div className="flex items-center gap-2">
-                    <item.icon className="h-5 w-5 text-brand-600 dark:text-brand-400" />
-                    <h3 className="font-semibold text-[0.9rem] tracking-tight text-ink">
+                  <item.icon className="h-4 w-4 shrink-0 text-brand-600 dark:text-brand-400" />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[0.875rem] font-semibold tracking-tight text-ink group-hover:text-brand-600">
                       {item.title}
-                    </h3>
+                    </p>
+                    <p className="mt-0.5 truncate text-[0.8125rem] text-muted">{item.text}</p>
                   </div>
-                  <p className="mt-2 text-[0.75rem] leading-5 text-muted">{item.text}</p>
-                  <div className="mt-5 flex items-center gap-1 text-[0.75rem] font-medium text-brand-600 group-hover:text-brand-700 dark:text-brand-400">
-                    Open
-                    <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
-                  </div>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" />
                 </Link>
               ))}
             </div>
