@@ -630,44 +630,37 @@ export function HomePage() {
               Start with the docs, browse the module catalog, or talk to us about Enterprise. No
               install, just an authorized target and a few clicks.
             </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <ButtonLink to="/docs" size="sm">
-                Read the docs
-                <ArrowRight className="h-3.5 w-3.5" />
-              </ButtonLink>
-              <ButtonLink to="/contact-sales" variant="secondary" size="sm">
-                Talk to sales
-              </ButtonLink>
-            </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {[
               {
                 icon: BookOpen,
-                title: 'First check support',
-                text: 'Step-by-step guides for your first assessment and understanding findings.',
+                title: 'Docs',
+                text: 'Guides, API reference and MCP setup.',
                 to: '/docs',
               },
               {
                 icon: Headset,
-                title: 'Talk to a human',
-                text: 'Enterprise onboarding, scope questions or commercial terms via the sales form.',
+                title: 'Talk to sales',
+                text: 'Enterprise onboarding, scope or commercial terms.',
                 to: '/contact-sales',
               },
             ].map((item) => (
               <Link
                 key={item.title}
                 to={item.to}
-                className="border border-line bg-surface p-3 rounded-md flex items-center gap-2 hover:border-brand-200"
+                className="group border border-line bg-surface p-5 rounded-md hover:border-brand-200 transition"
               >
-                <item.icon className="h-4 w-4 text-brand-500" />
-                <h3 className="font-semibold text-[0.85rem] tracking-tight text-ink">
-                  {item.title}
-                </h3>
-                <p className="mt-0.5 text-[0.7rem] leading-5 text-muted">{item.text}</p>
-                <span className="mt-2 inline-flex items-center gap-1.5 text-[0.7rem] text-brand-600 group-hover:text-brand-700 dark:text-brand-400">
-                  Get started
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                <div className="flex items-center gap-2 mb-2">
+                  <item.icon className="h-4 w-4 text-brand-500" />
+                  <h3 className="font-semibold text-[0.875rem] tracking-tight text-ink">
+                    {item.title}
+                  </h3>
+                </div>
+                <p className="text-[0.75rem] leading-5 text-muted">{item.text}</p>
+                <span className="mt-5 inline-flex items-center gap-1 text-[0.75rem] font-medium text-brand-600 group-hover:text-brand-700 dark:text-brand-400 group-hover:translate-x-1 transition-transform">
+                  Open
+                  <ArrowRight className="h-3 w-3" />
                 </span>
               </Link>
             ))}
