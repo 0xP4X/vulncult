@@ -2019,47 +2019,70 @@ html[data-theme="dark"] .vc-state-api {
     line-height: 1.55;
 }
 
-/* Control sign-in */
-.vc-control-login #header {
-    justify-content: space-between;
-}
-
-.vc-control-login #user-tools {
-    display: flex;
-    align-items: center;
+/* Control sign-in: fixed navy page, brand mark above the form */
+body.vc-control-login,
+.vc-control-login #container {
+    background:
+        radial-gradient(900px 480px at 50% -12%, rgba(74, 222, 128, 0.07), transparent 62%),
+        #0a1120;
 }
 
 .vc-control-login #container {
     min-height: 100vh;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
 }
 
-.vc-control-login .main {
-    min-height: calc(100vh - 64px);
+.vc-control-login #main {
+    flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: 48px 16px;
 }
 
 .vc-control-login #content {
-    width: min(100%, 380px);
+    width: 100%;
+    padding: 0;
+}
+
+.vc-login-panel {
+    width: min(430px, 100%);
     margin: 0 auto;
-    padding: 40px 32px;
-    border: 1px solid var(--vc-line);
-    border-radius: 8px;
-    background: var(--vc-surface);
-    box-shadow: var(--vc-shadow);
+    padding: 36px 34px 30px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
 }
 
-.vc-control-login .vc-login-intro {
-    margin-bottom: 24px;
+.vc-login-logo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 28px;
+    color: #a3e46d;
+    text-decoration: none;
 }
 
-.vc-control-login .vc-login-intro h1 {
-    margin: 0;
-    color: var(--vc-ink);
-    font-size: 24px;
-    font-weight: 650;
-    line-height: 1.2;
+.vc-login-logo svg {
+    width: clamp(44px, 11vw, 58px);
+    height: auto;
+    display: block;
+}
+
+.vc-login-logo span {
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
 }
 
 .vc-control-login .form-row {
@@ -2067,53 +2090,72 @@ html[data-theme="dark"] .vc-state-api {
 }
 
 .vc-control-login .form-row label {
+    display: block;
     margin-bottom: 5px;
-    color: var(--vc-ink);
+    color: #9fb0c3;
     font-size: 13px;
     font-weight: 600;
 }
 
-.vc-control-login .form-row input {
+.vc-control-login .form-row input[type="text"],
+.vc-control-login .form-row input[type="password"] {
     min-height: 42px;
     padding: 9px 11px;
-    border: 1px solid var(--vc-line);
+    width: 100%;
+    box-sizing: border-box;
+    border: 1px solid #263349;
     border-radius: 5px;
-    background: var(--body-bg);
-    color: var(--body-fg);
+    background: #0d1728;
+    color: #e6edf3;
 }
 
-.vc-control-login .form-row input:focus {
-    border-color: var(--vc-accent);
-    outline: 2px solid color-mix(in srgb, var(--vc-accent) 28%, transparent);
+.vc-control-login .form-row input[type="text"]:focus,
+.vc-control-login .form-row input[type="password"]:focus {
+    border-color: #4ade80;
+    outline: 2px solid rgba(74, 222, 128, 0.25);
     outline-offset: 1px;
 }
 
 .vc-control-login .submit-row {
-    padding: 8px 0 0;
+    padding: 10px 0 0;
+    margin: 0;
 }
 
 .vc-control-login .submit-row input {
     width: 100%;
     min-height: 42px;
+    border: none;
     border-radius: 5px;
-    background: var(--vc-accent);
-    color: var(--vc-accent-ink);
-    font-weight: 700;
+    background: #a3e46d;
+    color: #0a1120;
+    font-weight: 800;
 }
 
 .vc-control-login .submit-row input:hover {
-    background: var(--vc-accent-hover);
+    background: #8ed355;
 }
 
-.vc-control-login .theme-toggle:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
+.vc-control-login .submit-row input:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+}
+
+.vc-control-login .errornote {
+    margin: 0 0 16px;
+    padding: 10px 12px;
+    border: 1px solid rgba(248, 113, 113, 0.4);
+    border-radius: 5px;
+    background: rgba(248, 113, 113, 0.12);
+    color: #fca5a5;
 }
 
 @media (max-width: 480px) {
-    .vc-control-login #content {
-        width: calc(100% - 32px);
-        padding: 32px 24px;
+    .vc-control-login #main {
+        padding: 32px 14px;
+    }
+
+    .vc-login-panel {
+        padding: 28px 20px 24px;
     }
 }
 

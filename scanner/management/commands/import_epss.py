@@ -36,7 +36,12 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        scores = self._load(options.get("input"))
+        cve_ids = list(
+            Advisory.objects.values_list("cve_id", flat=True)
+            if not options.get("input")
+            else []
+        )
+        scores = self._load(options.get("input"), cve_ids)
         if not scores:
             raise CommandError("No EPSS scores loaded.")
 
@@ -93,7 +98,9 @@ class Command(BaseCommand):
             )
         )
 
-    def _load(self, input_path: str | None) -> dict[str, dict[str, Any]]:
+    def _load(
+        self, input_path: str | None, cve_ids: list[str] | None = None
+    ) -> dict[str, dict[str, Any]]:
         if input_path:
             try:
                 with open(input_path, encoding="utf-8", newline="") as handle:
@@ -102,18 +109,29 @@ class Command(BaseCommand):
             except OSError as exc:
                 raise CommandError(f"could not read EPSS input: {exc}") from exc
 
-        try:
-            response = requests.get(EPSS_CSV_URL, timeout=60)
-            response.raise_for_status()
-            payload = response.json()
-        except (requests.RequestException, ValueError) as exc:
-            raise CommandError(f"FIRST EPSS fetch failed: {exc}") from exc
+        scores: dict[str, dict[str, Any]] = {}
+        cve_ids = cve_ids or []
+        for offset in range(0, len(cve_ids), 100):
+            batch = cve_ids[offset : offset + 100]
+            try:
+                response = requests.get(
+                    EPSS_CSV_URL,
+                    params={"cve": ",".join(batch), "limit": 100},
+                    timeout=60,
+                )
+                response.raise_for_status()
+                payload = response.json()
+            except (requests.RequestException, ValueError) as exc:
+                raise CommandError(f"FIRST EPSS fetch failed: {exc}") from exc
 
-        rows = payload.get("data") if isinstance(payload, dict) else None
-        if not isinstance(rows, list):
-            raise CommandError("FIRST EPSS response did not contain a data array.")
-        return {
-            str(row["cve"]): row
-            for row in rows
-            if isinstance(row, dict) and row.get("cve")
-        }
+            rows = payload.get("data") if isinstance(payload, dict) else None
+            if not isinstance(rows, list):
+                raise CommandError("FIRST EPSS response did not contain a data array.")
+            scores.update(
+                {
+                    str(row["cve"]): row
+                    for row in rows
+                    if isinstance(row, dict) and row.get("cve")
+                }
+            )
+        return scores

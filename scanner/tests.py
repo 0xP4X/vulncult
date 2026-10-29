@@ -2966,10 +2966,15 @@ class AdminLoginPageTests(SimpleTestCase):
         self.assertIn('name="next"', html)
         self.assertIn("csrfmiddlewaretoken", html)
 
-    def test_theme_toggle_is_rendered_on_login_page(self) -> None:
+    def test_theme_toggle_is_absent_from_login_page(self) -> None:
         html = self._login_html()
-        self.assertIn('class="theme-toggle"', html)
+        self.assertNotIn('class="theme-toggle"', html)
         self.assertIn('src="/static/admin/js/theme.js"', html)
+
+    def test_login_page_shows_scalable_logo_above_form(self) -> None:
+        html = self._login_html()
+        self.assertIn('class="vc-login-logo"', html)
+        self.assertLess(html.index('vc-login-logo'), html.index('id="login-form"'))
 
 
 class AdvisoryImportCompatibilityTests(SimpleTestCase):
@@ -2986,9 +2991,24 @@ class AdvisoryImportCompatibilityTests(SimpleTestCase):
             request.return_value = response
 
             self.assertEqual(
-                command._load(None),
+                command._load(None, ["CVE-2026-1000"]),
                 {"CVE-2026-1000": {"cve": "CVE-2026-1000", "epss": "0.4200", "percentile": "0.9900"}},
             )
+
+    def test_epss_importer_requests_scores_for_imported_cves(self) -> None:
+        command = ImportEpssCommand()
+        with patch("scanner.management.commands.import_epss.requests.get") as request:
+            response = MagicMock()
+            response.raise_for_status.return_value = None
+            response.json.return_value = {"data": []}
+            request.return_value = response
+
+            command._load(None, ["CVE-2024-3400", "CVE-2023-34362"])
+
+        self.assertEqual(
+            request.call_args.kwargs["params"],
+            {"cve": "CVE-2024-3400,CVE-2023-34362", "limit": 100},
+        )
 
     def test_nvd_entry_converts_floats_for_turso_parameters(self) -> None:
         values = _normalize_entry({"cvss_score": 9.8, "raw": {"score": 9.8}})
