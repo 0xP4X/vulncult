@@ -2019,60 +2019,109 @@ html[data-theme="dark"] .vc-state-api {
     line-height: 1.55;
 }
 
-/* Company-only Control sign-in */
+/* Control sign-in */
+.vc-control-login #header {
+    justify-content: space-between;
+}
+
+.vc-control-login #user-tools {
+    display: flex;
+    align-items: center;
+}
+
+.vc-control-login #container {
+    min-height: 100vh;
+}
+
+.vc-control-login .main {
+    min-height: calc(100vh - 64px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
 .vc-control-login #content {
-    max-width: 420px;
+    width: min(100%, 380px);
     margin: 0 auto;
-    padding-top: 48px;
+    padding: 40px 32px;
+    border: 1px solid var(--vc-line);
+    border-radius: 8px;
+    background: var(--vc-surface);
+    box-shadow: var(--vc-shadow);
 }
 
 .vc-control-login .vc-login-intro {
     margin-bottom: 24px;
 }
 
-.vc-control-login .vc-login-eyebrow {
-    display: inline-block;
-    margin-bottom: 8px;
-    color: var(--vc-accent);
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.16em;
-    text-transform: none;
-}
-
 .vc-control-login .vc-login-intro h1 {
     margin: 0;
-    color: var(--vc-ink, #101828);
-    font-size: 26px;
-    line-height: 1.15;
+    color: var(--vc-ink);
+    font-size: 24px;
+    font-weight: 650;
+    line-height: 1.2;
 }
 
-.vc-control-login .vc-login-intro p {
-    margin: 10px 0 0;
-    color: var(--vc-muted, #667085);
+.vc-control-login .form-row {
+    margin-bottom: 16px;
+}
+
+.vc-control-login .form-row label {
+    margin-bottom: 5px;
+    color: var(--vc-ink);
     font-size: 13px;
-    line-height: 1.6;
+    font-weight: 600;
 }
 
-.vc-control-login .vc-login-alt {
-    margin-top: 18px;
-    color: var(--vc-muted, #667085);
-    font-size: 12px;
-    text-align: center;
+.vc-control-login .form-row input {
+    min-height: 42px;
+    padding: 9px 11px;
+    border: 1px solid var(--vc-line);
+    border-radius: 5px;
+    background: var(--body-bg);
+    color: var(--body-fg);
 }
 
-.vc-control-login .vc-login-alt a {
-    color: var(--vc-accent);
-    font-weight: 700;
+.vc-control-login .form-row input:focus {
+    border-color: var(--vc-accent);
+    outline: 2px solid color-mix(in srgb, var(--vc-accent) 28%, transparent);
+    outline-offset: 1px;
+}
+
+.vc-control-login .submit-row {
+    padding: 8px 0 0;
 }
 
 .vc-control-login .submit-row input {
     width: 100%;
+    min-height: 42px;
+    border-radius: 5px;
     background: var(--vc-accent);
-    color: #fff;
+    color: var(--vc-accent-ink);
     font-weight: 700;
 }
 
 .vc-control-login .submit-row input:hover {
     background: var(--vc-accent-hover);
+}
+
+.vc-control-login .theme-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+    .vc-control-login #content {
+        width: calc(100% - 32px);
+        padding: 32px 24px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vc-control-login *,
+    .vc-control-login *::before,
+    .vc-control-login *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
 }

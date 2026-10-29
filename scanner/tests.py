@@ -21,7 +21,8 @@ import requests
 
 from django.core.management import call_command
 from django.contrib.auth import get_user_model
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
 from django.utils import timezone
 
 from scanner.brief import build_assessment_brief
@@ -2936,3 +2937,34 @@ class RunSearchTests(TestCase):
 
         result = search_runs("example", owner_id=user.pk)
         self.assertEqual(result["total"], 0)
+
+
+class AdminLoginPageTests(SimpleTestCase):
+    """The Control sign-in page stays minimal and the theme control works."""
+
+    def _login_html(self) -> str:
+        response = Client().get(reverse("admin:login"))
+        self.assertEqual(response.status_code, 200)
+        return response.content.decode()
+
+    def test_login_page_omits_explanatory_copy(self) -> None:
+        html = self._login_html()
+        for phrase in (
+            "Company access",
+            "for VulnCult operators only",
+            "customer portal",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertNotIn(phrase, html)
+
+    def test_login_page_keeps_only_the_sign_in_form(self) -> None:
+        html = self._login_html()
+        self.assertIn('name="username"', html)
+        self.assertIn('name="password"', html)
+        self.assertIn('name="next"', html)
+        self.assertIn("csrfmiddlewaretoken", html)
+
+    def test_theme_toggle_is_rendered_on_login_page(self) -> None:
+        html = self._login_html()
+        self.assertIn('class="theme-toggle"', html)
+        self.assertIn('src="/static/admin/js/theme.js"', html)

@@ -1,4 +1,15 @@
-{% comment %}
-  Intentionally empty: VulnCult Control has no admin theme toggle.
-  Django's stock color_theme_toggle.html is overridden to render nothing.
-{% endcomment %}
+{% load i18n %}
+<button type="button" class="theme-toggle" aria-label="{% translate 'Toggle theme' %}">
+  <span class="visually-hidden theme-label-when-auto">{% translate 'Toggle theme (current theme: auto)' %}</span>
+  <span class="visually-hidden theme-label-when-light">{% translate 'Toggle theme (current theme: light)' %}</span>
+  <span class="visually-hidden theme-label-when-dark">{% translate 'Toggle theme (current theme: dark)' %}</span>
+  <svg aria-hidden="true" class="theme-icon-when-auto">
+    <use xlink:href="#icon-auto" />
+  </svg>
+  <svg aria-hidden="true" class="theme-icon-when-dark">
+    <use xlink:href="#icon-moon" />
+  </svg>
+  <svg aria-hidden="true" class="theme-icon-when-light">
+    <use xlink:href="#icon-sun" />
+  </svg>
+</button>

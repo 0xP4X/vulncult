@@ -4,8 +4,17 @@
 {% block title %}{{ title }} | VulnCult Control{% endblock %}
 
 {% block dark-mode-vars %}
-  {# Admin uses the custom VulnCult palette only; no theme toggle or theme.js. #}
-  <link rel="stylesheet" href="{% static 'admin/css/dark_mode.css' %}">
+  {{ block.super }}
+{% endblock %}
+
+{% block usertools %}
+  {% if has_permission %}
+    {{ block.super }}
+  {% else %}
+    <div id="user-tools">
+      {% include "admin/color_theme_toggle.html" %}
+    </div>
+  {% endif %}
 {% endblock %}
 
 {% block responsive %}

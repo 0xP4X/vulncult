@@ -1,7 +1,7 @@
 {% extends "admin/base_site.html" %}
 {% load i18n static %}
 
-{% block title %}Company sign-in | VulnCult Control{% endblock %}
+{% block title %}Sign in | VulnCult Control{% endblock %}
 
 {% block extrastyle %}
   {{ block.super }}
@@ -10,7 +10,6 @@
 {% endblock %}
 
 {% block bodyclass %}{{ block.super }} login vc-control-login{% endblock %}
-{% block usertools %}{% endblock %}
 {% block nav-global %}{% endblock %}
 {% block nav-sidebar %}{% endblock %}
 {% block content_title %}{% endblock %}
@@ -18,12 +17,7 @@
 
 {% block content %}
   <div class="vc-login-intro">
-    <span class="vc-login-eyebrow">Company access</span>
-    <h1>VulnCult Control</h1>
-    <p>
-      This console is for VulnCult operators only. Customer accounts sign in through the
-      customer portal and never use this console.
-    </p>
+    <h1>Sign in</h1>
   </div>
 
   {% if form.errors and not form.non_field_errors %}
@@ -64,12 +58,8 @@
         <input type="hidden" name="next" value="{{ next }}">
       </div>
       <div class="submit-row">
-        <input type="submit" value="{% translate 'Sign in to Control' %}">
+        <input type="submit" value="{% translate 'Sign in' %}">
       </div>
     </form>
-
-    <p class="vc-login-alt">
-      Customer account? <a href="{{ portal_url }}/account">Sign in to the customer portal</a>.
-    </p>
   </div>
 {% endblock %}
