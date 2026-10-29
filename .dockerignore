@@ -1,4 +1,5 @@
 fly.toml
+fly.admin.toml
 .git/
 .github/
 *.sqlite3
