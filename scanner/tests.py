@@ -3011,7 +3011,7 @@ class AdvisoryImportCompatibilityTests(SimpleTestCase):
         )
 
     def test_nvd_entry_converts_floats_for_turso_parameters(self) -> None:
-        values = _normalize_entry({"cvss_score": 9.8, "raw": {"score": 9.8}})
+        values = _normalize_entry({"cvss_score": 9.8, "raw": {"score": 9.8, "nested": {"value": 7.5}}})
 
         self.assertEqual(values["cvss_score"], "9.8")
-        self.assertEqual(values["raw"], {"score": 9.8})
+        self.assertEqual(values["raw"], {"score": "9.8", "nested": {"value": "7.5"}})

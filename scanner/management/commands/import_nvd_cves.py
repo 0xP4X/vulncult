@@ -44,11 +44,24 @@ PRESETS = {
 }
 
 
+def _coerce_floats_to_strings(value: Any) -> Any:
+    """Recursively convert all float values to strings for Turso HTTP API compatibility."""
+    if isinstance(value, float):
+        return str(value)
+    if isinstance(value, dict):
+        return {k: _coerce_floats_to_strings(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_coerce_floats_to_strings(v) for v in value]
+    return value
+
+
 def _normalize_entry(entry: dict[str, Any]) -> dict[str, Any]:
     """Prepare a parsed NVD entry for the libSQL/Turso backend."""
     normalized = dict(entry)
     if isinstance(normalized.get("cvss_score"), float):
         normalized["cvss_score"] = str(normalized["cvss_score"])
+    # Recursively coerce floats in the raw JSON (and any other nested structures)
+    normalized = _coerce_floats_to_strings(normalized)
     return normalized
 
 
