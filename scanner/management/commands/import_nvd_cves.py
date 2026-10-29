@@ -44,6 +44,14 @@ PRESETS = {
 }
 
 
+def _normalize_entry(entry: dict[str, Any]) -> dict[str, Any]:
+    """Prepare a parsed NVD entry for the libSQL/Turso backend."""
+    normalized = dict(entry)
+    if isinstance(normalized.get("cvss_score"), float):
+        normalized["cvss_score"] = str(normalized["cvss_score"])
+    return normalized
+
+
 def _merge_unique(current: list[Any], incoming: list[Any]) -> list[Any]:
     merged = list(current or [])
     for item in incoming:
@@ -91,6 +99,7 @@ class Command(BaseCommand):
             if options["dry_run"]:
                 self.stdout.write(f"DRY {entry['cve_id']} {entry['severity']} {entry['title']}")
                 continue
+            entry = _normalize_entry(entry)
             advisory = Advisory.objects.filter(cve_id=entry["cve_id"]).first()
             if advisory is None:
                 Advisory.objects.create(**entry)

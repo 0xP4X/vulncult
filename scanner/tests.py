@@ -54,6 +54,8 @@ from scanner.payments import valid_paystack_signature
 from scanner.report_access import report_for_viewer
 from scanner.services import save_run, search_runs
 from server.database import database_config
+from scanner.management.commands.import_epss import Command as ImportEpssCommand
+from scanner.management.commands.import_nvd_cves import _normalize_entry
 from verifier import (
     Check,
     ScopeError,
@@ -2968,3 +2970,28 @@ class AdminLoginPageTests(SimpleTestCase):
         html = self._login_html()
         self.assertIn('class="theme-toggle"', html)
         self.assertIn('src="/static/admin/js/theme.js"', html)
+
+
+class AdvisoryImportCompatibilityTests(SimpleTestCase):
+    def test_epss_importer_parses_current_first_json_response(self) -> None:
+        command = ImportEpssCommand()
+        with patch("scanner.management.commands.import_epss.requests.get") as request:
+            response = MagicMock()
+            response.raise_for_status.return_value = None
+            response.json.return_value = {
+                "data": [
+                    {"cve": "CVE-2026-1000", "epss": "0.4200", "percentile": "0.9900"}
+                ]
+            }
+            request.return_value = response
+
+            self.assertEqual(
+                command._load(None),
+                {"CVE-2026-1000": {"cve": "CVE-2026-1000", "epss": "0.4200", "percentile": "0.9900"}},
+            )
+
+    def test_nvd_entry_converts_floats_for_turso_parameters(self) -> None:
+        values = _normalize_entry({"cvss_score": 9.8, "raw": {"score": 9.8}})
+
+        self.assertEqual(values["cvss_score"], "9.8")
+        self.assertEqual(values["raw"], {"score": 9.8})

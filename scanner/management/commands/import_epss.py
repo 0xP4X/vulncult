@@ -105,8 +105,15 @@ class Command(BaseCommand):
         try:
             response = requests.get(EPSS_CSV_URL, timeout=60)
             response.raise_for_status()
-            decoded = response.text.splitlines()
-            reader = csv.DictReader(decoded)
-            return {row["cve"]: row for row in reader if row.get("cve")}
-        except requests.RequestException as exc:
+            payload = response.json()
+        except (requests.RequestException, ValueError) as exc:
             raise CommandError(f"FIRST EPSS fetch failed: {exc}") from exc
+
+        rows = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(rows, list):
+            raise CommandError("FIRST EPSS response did not contain a data array.")
+        return {
+            str(row["cve"]): row
+            for row in rows
+            if isinstance(row, dict) and row.get("cve")
+        }
