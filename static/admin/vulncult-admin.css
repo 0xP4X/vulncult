@@ -193,20 +193,20 @@ body.vc-admin {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: auto;
+    height: auto;
     margin-left: 12px;
-    padding: 0;
+    padding: 2px;
     border: none;
-    border-radius: 3px;
-    background: rgba(255, 255, 255, 0.06);
-    color: rgba(255, 255, 255, 0.8);
+    border-radius: 0;
+    background: transparent;
+    color: var(--header-link-color, rgba(255, 255, 255, 0.8));
     cursor: pointer;
 }
 
 .theme-toggle:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: #ffffff;
+    background: transparent;
+    color: var(--accent);
 }
 
 .theme-toggle svg {
