@@ -20,6 +20,7 @@ console_command = '/code/manage.py shell'
   VV_CSRF_TRUSTED_ORIGINS = 'https://vulncult.fly.dev'
   VV_SECURE_COOKIES = 'true'
   VV_SSL_REDIRECT = 'true'
+  VV_TRUST_PROXY = 'true'
   VV_DATABASE_URL = 'libsql://vulncult-db-vulncult.aws-ap-southeast-1.turso.io'
   VV_VERIFY_SCOPE = 'configured'
 
