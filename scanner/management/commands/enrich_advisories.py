@@ -148,7 +148,7 @@ class Command(BaseCommand):
             advisory.modified = values["modified"]
         if values["severity"] != "unknown":
             advisory.severity = values["severity"]
-            advisory.cvss_score = values["cvss_score"]
+            advisory.cvss_score = str(values["cvss_score"]) if values["cvss_score"] is not None else None
             advisory.cvss_vector = values["cvss_vector"]
         advisory.cwe_ids = _merge_unique(advisory.cwe_ids, values["cwe_ids"])
         advisory.references = _merge_references(advisory.references, values["references"])

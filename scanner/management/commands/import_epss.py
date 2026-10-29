@@ -82,8 +82,8 @@ class Command(BaseCommand):
 
             from django.utils import timezone
 
-            advisory.epss_score = ep_value
-            advisory.epss_percentile = percentile_value
+            advisory.epss_score = str(ep_value)
+            advisory.epss_percentile = str(percentile_value) if percentile_value is not None else None
             advisory.epss_source = "first-org"
             advisory.epss_fetched_at = timezone.now()
             advisory.save(
