@@ -111,6 +111,7 @@ try:
             os.environ.get("VV_DATABASE_URL", ""),
             os.environ.get("VV_DATABASE_PATH", str(BASE_DIR / "runs" / "vulncult.sqlite3")),
             env_int("VV_DATABASE_CONN_MAX_AGE", 60),
+            os.environ.get("VV_TURSO_AUTH_TOKEN", ""),
         )
     }
 except ValueError as exc:

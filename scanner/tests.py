@@ -1150,6 +1150,31 @@ class DatabaseConfigTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             database_config("mysql://localhost/vulncult", "/tmp/vulncult.sqlite3")
 
+    def test_libsql_url_builds_django_config_with_auth_token(self) -> None:
+        config = database_config(
+            "libsql://vulncult-db-vulncult.aws-ap-southeast-1.turso.io",
+            "/tmp/vulncult.sqlite3",
+            60,
+            turso_auth_token="test-token",
+        )
+        self.assertEqual(config["ENGINE"], "django_libsql")
+        self.assertEqual(config["NAME"], "libsql://vulncult-db-vulncult.aws-ap-southeast-1.turso.io")
+        self.assertEqual(config["AUTH_TOKEN"], "test-token")
+        self.assertTrue(config["CONN_HEALTH_CHECKS"])
+
+    def test_libsql_url_strips_auth_token_from_query(self) -> None:
+        config = database_config(
+            "libsql://db.example.turso.io?authToken=secret&timeout=45",
+            "/tmp/vulncult.sqlite3",
+            30,
+            "",
+        )
+        self.assertEqual(config["ENGINE"], "django_libsql")
+        self.assertEqual(config["AUTH_TOKEN"], "secret")
+        self.assertNotIn("authToken", config["NAME"])
+        self.assertEqual(config["OPTIONS"]["timeout"], 45)
+        self.assertEqual(config["CONN_MAX_AGE"], 30)
+
 
 class NormalizedRunDetailTests(TestCase):
     def test_save_run_persists_and_refreshes_checks_and_findings(self) -> None:
