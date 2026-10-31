@@ -70,7 +70,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-50 bg-navy-900">
-      <Container className="grid h-[46px] grid-cols-[auto_1fr_auto] items-center gap-6 sm:gap-8">
+      <Container className="grid h-[46px] grid-cols-[auto_1fr_1fr] items-center gap-6 sm:gap-8">
         <a href="/" className="inline-flex items-center gap-3 shrink-0" aria-label="VulnCult home">
           <Logo tone="light" />
         </a>
