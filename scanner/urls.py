@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-from django.urls import path
+from django.urls import path, include
 
 from scanner import accounts, api_v1, assessments, asset_views, enterprise_views, payments, sso_views, views
 
 urlpatterns = [
     path("health", views.health, name="health"),
+    path("health/metrics", views.health_metrics, name="health-metrics"),
+    path("metrics", views.prometheus_metrics, name="prometheus-metrics"),
     path("auth/session", accounts.session, name="auth-session"),
     path("auth/register", accounts.register, name="auth-register"),
     path("auth/login", accounts.sign_in, name="auth-login"),

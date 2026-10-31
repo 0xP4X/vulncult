@@ -34,6 +34,7 @@ from scanner.legal import LegalDocumentNotFound, list_legal_documents, render_le
 from scanner.models import Advisory, ConsentRecord, Lead, Plan, Run, TrafficEvent
 from scanner.openapi import build_openapi_schema
 from scanner.orchestrator import build_orchestration
+from scanner.orchestrator_optimized import run_verification_optimized
 from scanner.report_access import report_for_viewer
 from scanner.report_pdf import render_report_pdf
 from scanner.services import (
@@ -45,12 +46,11 @@ from scanner.services import (
     scan_semaphore,
     search_runs,
 )
-from scanner.telemetry import analytics_allowed, record_event
+from scanner.performance import get_health_metrics, export_prometheus_metrics
 from verifier import (
     MODULE_CATALOG,
     PROFILES,
     ScopeError,
-    run_verification,
 )
 
 logger = logging.getLogger(__name__)
@@ -194,6 +194,21 @@ def health(request: HttpRequest) -> JsonResponse:
             "profiles": list(PROFILES),
             "modules": [module["id"] for module in MODULE_CATALOG],
         }
+    )
+
+
+@require_safe
+def health_metrics(request: HttpRequest) -> JsonResponse:
+    """Health check with performance metrics."""
+    return JsonResponse(get_health_metrics())
+
+
+@require_safe
+def prometheus_metrics(request: HttpRequest) -> HttpResponse:
+    """Prometheus metrics endpoint."""
+    return HttpResponse(
+        export_prometheus_metrics(),
+        content_type="text/plain; version=0.0.4; charset=utf-8",
     )
 
 
@@ -627,7 +642,7 @@ def _execute_verification(request: HttpRequest, *, api_key=None) -> JsonResponse
         metadata={"profile": profile, "scope": scope},
     )
     try:
-        result = run_verification(
+        result = run_verification_optimized(
             target,
             path=path,
             probe_path=probe_path,

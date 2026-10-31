@@ -83,6 +83,7 @@ MIDDLEWARE = [
     "scanner.middleware.AdminLoginThrottleMiddleware",
     "scanner.telemetry.TrafficMiddleware",
     "scanner.middleware.SecurityHeadersMiddleware",
+    "scanner.performance.PerformanceMiddleware",
 ]
 
 TEMPLATES = [
@@ -255,3 +256,6 @@ PAYSTACK_CALLBACK_URL = os.environ.get(
 )
 PAYSTACK_ENABLED = env_bool("VV_PAYMENTS_ENABLED", False) and bool(PAYSTACK_SECRET_KEY)
 ORCHESTRATOR_VERSION = os.environ.get("VV_ORCHESTRATOR_VERSION", "2026.10")
+
+# NVIDIA API Key for agent
+NVIDIA_API_KEY = os.environ.get("VV_NVIDIA_API_KEY", "").strip()
