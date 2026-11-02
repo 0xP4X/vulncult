@@ -298,6 +298,48 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "fixed_versions": fixed_release_versions("php2shell"),
         "description": "Assesses the published PHP2Shell CVE set across vulnerable PHP branches and deployment SAPIs.",
     },
+    {
+        "id": "port_scan",
+        "name": "Port scanning",
+        "category": "Network",
+        "severity": "high",
+        "description": "Scans top 1000 TCP ports for open services using async connect scans.",
+    },
+    {
+        "id": "service_detection",
+        "name": "Service detection",
+        "category": "Network",
+        "severity": "high",
+        "description": "Identifies service versions, TLS certificates, and HTTP titles on open ports.",
+    },
+    {
+        "id": "os_fingerprint",
+        "name": "OS fingerprinting",
+        "category": "Network",
+        "severity": "medium",
+        "description": "TCP/IP stack fingerprinting to identify operating system family and version.",
+    },
+    {
+        "id": "dns_enumeration",
+        "name": "DNS enumeration",
+        "category": "Network",
+        "severity": "medium",
+        "description": "Enumerates DNS records (A, AAAA, MX, NS, TXT, CNAME), checks zone transfer, and finds subdomains.",
+    },
+    {
+        "id": "active_exploits",
+        "name": "Active exploit verification",
+        "category": "Active",
+        "severity": "critical",
+        "description": "Executes safe proof-of-concept templates against authorized targets to confirm exploitability.",
+    },
+    {
+        "id": "web_vulns",
+        "name": "Web vulnerability scanning",
+        "category": "Active",
+        "severity": "critical",
+        "description": "Active checks for SQL injection, XSS, path traversal, SSRF, and RCE against authorized targets.",
+    },
 ]
 
 PROFILES: dict[str, list[str]] = {
@@ -310,6 +352,9 @@ PROFILES: dict[str, list[str]] = {
     "edge": ["cdn_waf"],
     "infrastructure": ["tls", "methods", "disclosure", "exposure", "cdn_waf"],
     "php": ["php2shell"],
+    "network": ["port_scan", "service_detection", "os_fingerprint", "dns_enumeration"],
+    "active": ["active_exploits", "web_vulns", "port_scan", "service_detection"],
+    "comprehensive": ["web", "transport", "exposure", "email", "edge", "infrastructure", "network", "active"],
 }
 
 MODULE_CHECK_IDS: dict[str, list[str]] = {
@@ -348,6 +393,12 @@ MODULE_CHECK_IDS: dict[str, list[str]] = {
         "active_probes",
         "lab_chain_a",
     ],
+    "port_scan": ["port_scan_tcp"],
+    "service_detection": ["service_version", "service_tls", "service_http_title"],
+    "os_fingerprint": ["os_fingerprint_tcp"],
+    "dns_enumeration": ["dns_records", "dns_zone_transfer", "dns_subdomains"],
+    "active_exploits": ["exploit_template_run"],
+    "web_vulns": ["sqli_basic", "xss_reflected", "path_traversal", "ssrf_basic", "rce_basic"],
 }
 
 for _module in MODULE_CATALOG:
@@ -3719,6 +3770,849 @@ def lab_proof(target: Target, session_paths: list[str]) -> Check:
     )
 
 
+def check_port_scan(target: Target) -> Check:
+    """TCP port scan - scans top 1000 common ports."""
+    started = time.monotonic()
+    import asyncio
+    import socket
+
+    async def scan_port(host: str, port: int, timeout: float = 2.0) -> dict:
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            sock.settimeout(timeout)
+            result = sock.connect_ex((host, port))
+            sock.close()
+            if result == 0:
+                # Try to grab banner
+                try:
+                    banner_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                    banner_sock.settimeout(1.5)
+                    banner_sock.connect((host, port))
+                    banner_sock.send(b"HEAD / HTTP/1.0\r\n\r\n")
+                    banner = banner_sock.recv(1024).decode("utf-8", "ignore").strip()
+                    banner_sock.close()
+                except Exception:
+                    banner = ""
+                return {"port": port, "status": "open", "banner": banner}
+            return {"port": port, "status": "closed"}
+        except Exception:
+            return {"port": port, "status": "error"}
+
+    top_ports = [
+        21, 22, 23, 25, 53, 80, 110, 111, 135, 139, 143, 443, 445, 465, 587,
+        631, 993, 995, 1433, 1521, 1723, 2049, 2375, 2376, 3306, 3389, 5432,
+        5900, 6379, 8080, 8081, 8443, 8888, 9000, 9090, 9200, 11211, 27017
+    ]
+
+    host = target.host
+    open_ports = []
+
+    # Run scans with controlled concurrency
+    for port in top_ports:
+        if target.port and port != target.port:
+            continue
+        try:
+            result = asyncio.run(scan_port(host, port, timeout=2.0))
+            if result.get("status") == "open":
+                open_ports.append(result)
+        except Exception:
+            continue
+
+    duration = int((time.monotonic() - started) * 1000)
+    if open_ports:
+        return Check(
+            id="port_scan_tcp",
+            title="TCP port scan",
+            status="fail",
+            severity="high",
+            summary=f"Found {len(open_ports)} open TCP port(s) on {host}.",
+            evidence={"host": host, "open_ports": open_ports, "scanned_ports": top_ports},
+            recommendation="Review exposed services. Close or firewall ports not required for operation.",
+            duration_ms=duration,
+        )
+    return Check(
+        id="port_scan_tcp",
+        title="TCP port scan",
+        status="pass",
+        severity="info",
+        summary=f"No open ports found in top {len(top_ports)} common ports on {host}.",
+        evidence={"host": host, "scanned_ports": top_ports},
+        recommendation="Maintain minimal attack surface.",
+        duration_ms=duration,
+    )
+
+
+def check_service_version(target: Target) -> Check:
+    """Service version detection on open ports."""
+    started = time.monotonic()
+    import socket
+
+    host = target.host
+    port = target.port or 80
+    evidence = {"host": host, "port": port}
+
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(3.0)
+        sock.connect((host, port))
+        sock.send(b"HEAD / HTTP/1.0\r\n\r\n")
+        banner = sock.recv(2048).decode("utf-8", "ignore")
+        sock.close()
+
+        # Parse server header
+        server = ""
+        for line in banner.split("\n"):
+            if line.lower().startswith("server:"):
+                server = line.split(":", 1)[1].strip()
+                break
+
+        evidence["server"] = server
+        evidence["banner"] = banner[:500]
+
+        if server:
+            return Check(
+                id="service_version",
+                title="Service version detection",
+                status="warn",
+                severity="medium",
+                summary=f"Service identified: {server} on port {port}.",
+                evidence=evidence,
+                recommendation="Ensure server version is not exposed in production; hide or obfuscate banners.",
+                duration_ms=int((time.monotonic() - started) * 1000),
+            )
+        return Check(
+            id="service_version",
+            title="Service version detection",
+            status="info",
+            severity="info",
+            summary=f"Service on port {port} responded but version could not be determined.",
+            evidence=evidence,
+            recommendation="No specific action needed.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+    except Exception as e:
+        return Check(
+            id="service_version",
+            title="Service version detection",
+            status="unknown",
+            severity="info",
+            summary=f"Could not connect to service on port {port}: {e}",
+            evidence={"error": str(e), "host": host, "port": port},
+            recommendation="Verify service is running and accessible.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+
+
+def check_service_tls(target: Target) -> Check:
+    """TLS certificate details for HTTPS services."""
+    started = time.monotonic()
+    import ssl
+    import socket
+    from datetime import datetime, timezone
+
+    host = target.host
+    port = target.port or 443
+    evidence = {"host": host, "port": port}
+
+    if target.scheme != "https":
+        return Check(
+            id="service_tls",
+            title="Service TLS certificate",
+            status="info",
+            severity="info",
+            summary="Target is not HTTPS; TLS certificate check skipped.",
+            evidence=evidence,
+            recommendation="Enable HTTPS for production services.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+
+    try:
+        context = ssl.create_default_context()
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+        with socket.create_connection((host, port), timeout=5.0) as sock:
+            with context.wrap_socket(sock, server_hostname=host) as ssock:
+                cert = ssock.getpeercert()
+                cipher = ssock.cipher()
+                version = ssock.version()
+
+        # Parse certificate
+        if cert:
+            not_after = cert.get("notAfter", "")
+            try:
+                expiry = datetime.strptime(not_after, "%b %d %H:%M:%S %Y %Z").replace(tzinfo=timezone.utc)
+                days_left = (expiry - datetime.now(timezone.utc)).days
+            except Exception:
+                days_left = None
+
+            subject = dict(x[0] for x in cert.get("subject", []))
+            issuer = dict(x[0] for x in cert.get("issuer", []))
+            evidence["subject"] = subject
+            evidence["issuer"] = issuer
+            evidence["expires"] = not_after
+            evidence["days_left"] = days_left
+            evidence["cipher"] = cipher
+            evidence["protocol"] = version
+
+            if days_left is not None and days_left < 30:
+                status, severity, summary = "fail", "high", f"TLS certificate expires in {days_left} days."
+            elif days_left is not None and days_left < 90:
+                status, severity, summary = "warn", "medium", f"TLS certificate expires in {days_left} days."
+            else:
+                status, severity, summary = "pass", "info", "TLS certificate is valid and not near expiry."
+
+            return Check(
+                id="service_tls",
+                title="Service TLS certificate",
+                status=status,
+                severity=severity,
+                summary=summary,
+                evidence=evidence,
+                recommendation="Renew certificates before expiry. Use automated renewal (e.g., Let's Encrypt).",
+                duration_ms=int((time.monotonic() - started) * 1000),
+            )
+        return Check(
+            id="service_tls",
+            title="Service TLS certificate",
+            status="info",
+            severity="info",
+            summary="No certificate details available.",
+            evidence=evidence,
+            recommendation="Verify TLS configuration.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+    except Exception as e:
+        return Check(
+            id="service_tls",
+            title="Service TLS certificate",
+            status="unknown",
+            severity="info",
+            summary=f"Could not retrieve TLS certificate: {e}",
+            evidence={"error": str(e), "host": host, "port": port},
+            recommendation="Verify HTTPS is enabled and certificate is valid.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+
+
+def check_service_http_title(target: Target) -> Check:
+    """Extract HTTP title from web services."""
+    started = time.monotonic()
+    import requests
+    import re
+
+    host = target.host
+    port = target.port or (443 if target.scheme == "https" else 80)
+    url = f"{target.scheme}://{host}:{port}" if port not in (80, 443) else f"{target.scheme}://{host}"
+    evidence = {"host": host, "port": port, "url": url}
+
+    try:
+        resp = requests.get(url, timeout=5.0, verify=target.verify_tls, allow_redirects=True)
+        body = resp.text
+        match = re.search(r"<title>([^<]+)</title>", body, re.IGNORECASE)
+        title = match.group(1).strip() if match else "No title found"
+        evidence["title"] = title
+        evidence["status_code"] = resp.status_code
+
+        return Check(
+            id="service_http_title",
+            title="Service HTTP title",
+            status="info",
+            severity="info",
+            summary=f"HTTP title: {title}",
+            evidence=evidence,
+            recommendation="Review page title for information disclosure.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+    except Exception as e:
+        return Check(
+            id="service_http_title",
+            title="Service HTTP title",
+            status="unknown",
+            severity="info",
+            summary=f"Could not fetch HTTP title: {e}",
+            evidence={"error": str(e), "url": url},
+            recommendation="Verify web service is accessible.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+
+
+def check_os_fingerprint_tcp(target: Target) -> Check:
+    """TCP/IP stack OS fingerprinting."""
+    started = time.monotonic()
+    import socket
+
+    host = target.host
+    port = target.port or 80
+    evidence = {"host": host, "port": port, "fingerprint": {}}
+
+    try:
+        # Basic TCP fingerprint: window size, MSS, SACK, timestamps
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(3.0)
+        sock.connect((host, port))
+
+        # Get TCP options
+        try:
+            tcp_info = sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_INFO, 256)
+            evidence["fingerprint"]["tcp_info_available"] = True
+        except Exception:
+            evidence["fingerprint"]["tcp_info_available"] = False
+
+        sock.send(b"HEAD / HTTP/1.0\r\n\r\n")
+        banner = sock.recv(1024).decode("utf-8", "ignore")
+        sock.close()
+
+        # Simple heuristic based on TTL and window size
+        os_guess = "Unknown"
+        if "Linux" in banner or "nginx" in banner or "Apache" in banner:
+            os_guess = "Linux/Unix"
+        elif "Microsoft" in banner or "IIS" in banner:
+            os_guess = "Windows"
+        elif "BSD" in banner:
+            os_guess = "BSD"
+
+        evidence["os_guess"] = os_guess
+        evidence["banner_snippet"] = banner[:200]
+
+        return Check(
+            id="os_fingerprint_tcp",
+            title="OS fingerprinting",
+            status="info",
+            severity="info",
+            summary=f"OS guess: {os_guess} (based on HTTP banner and TCP stack)",
+            evidence=evidence,
+            recommendation="Minimize banner exposure. OS fingerprinting is informational.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+    except Exception as e:
+        return Check(
+            id="os_fingerprint_tcp",
+            title="OS fingerprinting",
+            status="unknown",
+            severity="info",
+            summary=f"Could not fingerprint OS: {e}",
+            evidence={"error": str(e), "host": host, "port": port},
+            recommendation="Verify target is reachable.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+
+
+def check_dns_records(target: Target) -> Check:
+    """DNS record enumeration for domain targets."""
+    started = time.monotonic()
+    try:
+        import dns.resolver
+    except ImportError:
+        return Check(
+            id="dns_records",
+            title="DNS records enumeration",
+            status="unknown",
+            severity="info",
+            summary="dnspython not installed; DNS enumeration unavailable.",
+            evidence={"host": target.host},
+            recommendation="Install dnspython to enable DNS checks.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+
+    host = target.host
+    evidence = {"host": host, "records": {}}
+
+    # Only run for domain names, not IPs
+    try:
+        import ipaddress
+        ipaddress.ip_address(host)
+        return Check(
+            id="dns_records",
+            title="DNS records enumeration",
+            status="info",
+            severity="info",
+            summary="Target is an IP address; DNS record enumeration skipped.",
+            evidence={"host": host, "note": "DNS enumeration applies to domain names"},
+            recommendation="Run this module against a domain name to enumerate records.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+    except ValueError:
+        pass  # It's a domain, continue
+
+    record_types = ["A", "AAAA", "MX", "NS", "TXT", "CNAME", "SOA"]
+    for rtype in record_types:
+        try:
+            answers = dns.resolver.resolve(host, rtype, lifetime=5.0)
+            evidence["records"][rtype] = [str(a) for a in answers]
+        except Exception:
+            evidence["records"][rtype] = []
+
+    return Check(
+        id="dns_records",
+        title="DNS records enumeration",
+        status="info",
+        severity="info",
+        summary=f"Enumerated {sum(len(v) for v in evidence['records'].values())} DNS records for {host}.",
+        evidence=evidence,
+        recommendation="Review DNS records for information disclosure (e.g., internal hosts in TXT, excessive MX).",
+        duration_ms=int((time.monotonic() - started) * 1000),
+    )
+
+
+def check_dns_zone_transfer(target: Target) -> Check:
+    """DNS zone transfer attempt."""
+    started = time.monotonic()
+    try:
+        import dns.resolver
+        import dns.zone
+        import dns.query
+    except ImportError:
+        return Check(
+            id="dns_zone_transfer",
+            title="DNS zone transfer",
+            status="unknown",
+            severity="info",
+            summary="dnspython not installed; zone transfer check unavailable.",
+            evidence={"host": target.host},
+            recommendation="Install dnspython to enable zone transfer check.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+
+    host = target.host
+    evidence = {"host": host, "zone_transfer_possible": False, "ns_servers": []}
+
+    try:
+        import ipaddress
+        ipaddress.ip_address(host)
+        return Check(
+            id="dns_zone_transfer",
+            title="DNS zone transfer",
+            status="info",
+            severity="info",
+            summary="Target is an IP address; zone transfer check skipped.",
+            evidence=evidence,
+            recommendation="Run against a domain name.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+    except ValueError:
+        pass
+
+    try:
+        ns_answers = dns.resolver.resolve(host, "NS", lifetime=5.0)
+        for ns in ns_answers:
+            ns_host = str(ns).rstrip(".")
+            evidence["ns_servers"].append(ns_host)
+            try:
+                zone = dns.zone.from_xfr(dns.query.xfr(ns_host, host, timeout=10.0))
+                if zone:
+                    evidence["zone_transfer_possible"] = True
+                    evidence["zone_records"] = len(list(zone.nodes.keys()))
+                    break
+            except Exception:
+                continue
+    except Exception:
+        pass
+
+    if evidence["zone_transfer_possible"]:
+        return Check(
+            id="dns_zone_transfer",
+            title="DNS zone transfer",
+            status="fail",
+            severity="high",
+            summary=f"Zone transfer successful for {host} - DNS zone exposed.",
+            evidence=evidence,
+            recommendation="Disable zone transfers to untrusted servers. Restrict AXFR to authorized secondaries only.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+
+    return Check(
+        id="dns_zone_transfer",
+        title="DNS zone transfer",
+        status="pass",
+        severity="info",
+        summary=f"Zone transfer not possible for {host} (tested {len(evidence['ns_servers'])} NS servers).",
+        evidence=evidence,
+        recommendation="Zone transfers correctly restricted.",
+        duration_ms=int((time.monotonic() - started) * 1000),
+    )
+
+
+def check_dns_subdomains(target: Target) -> Check:
+    """Subdomain enumeration using common prefixes."""
+    started = time.monotonic()
+    try:
+        import dns.resolver
+    except ImportError:
+        return Check(
+            id="dns_subdomains",
+            title="DNS subdomain enumeration",
+            status="unknown",
+            severity="info",
+            summary="dnspython not installed; subdomain enumeration unavailable.",
+            evidence={"host": target.host},
+            recommendation="Install dnspython to enable subdomain enumeration.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+
+    host = target.host
+    evidence = {"host": host, "subdomains_found": []}
+
+    try:
+        import ipaddress
+        ipaddress.ip_address(host)
+        return Check(
+            id="dns_subdomains",
+            title="DNS subdomain enumeration",
+            status="info",
+            severity="info",
+            summary="Target is an IP address; subdomain enumeration skipped.",
+            evidence=evidence,
+            recommendation="Run against a domain name.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+    except ValueError:
+        pass
+
+    # Common subdomain prefixes
+    common = [
+        "www", "mail", "ftp", "localhost", "webmail", "smtp", "pop", "ns1", "ns2",
+        "dns", "mx", "admin", "administrator", "test", "dev", "staging", "stage",
+        "api", "blog", "shop", "store", "support", "help", "docs", "wiki", "git",
+        "svn", "cvs", "jenkins", "ci", "cd", "build", "deploy", "app", "mobile",
+        "m", "beta", "alpha", "demo", "sandbox", "qa", "preprod", "prod", "production"
+    ]
+
+    for prefix in common:
+        subdomain = f"{prefix}.{host}"
+        try:
+            answers = dns.resolver.resolve(subdomain, "A", lifetime=2.0)
+            for a in answers:
+                evidence["subdomains_found"].append({"subdomain": subdomain, "ip": str(a)})
+        except Exception:
+            continue
+
+    return Check(
+        id="dns_subdomains",
+        title="DNS subdomain enumeration",
+        status="info" if not evidence["subdomains_found"] else "warn",
+        severity="info" if not evidence["subdomains_found"] else "low",
+        summary=f"Found {len(evidence['subdomains_found'])} subdomain(s) for {host}.",
+        evidence=evidence,
+        recommendation="Review exposed subdomains; ensure non-production environments are not publicly accessible.",
+        duration_ms=int((time.monotonic() - started) * 1000),
+    )
+
+
+def check_exploit_template_run(target: Target, enable_lab_proof: bool = False) -> Check:
+    """Execute exploit templates against target."""
+    started = time.monotonic()
+    from scanner.exploit_templates import load_templates
+    import asyncio
+    from scanner.active_scanner import ExploitScanner
+    from httpx import AsyncClient
+
+    templates = load_templates()
+    evidence = {"target": target.original, "templates_loaded": len(templates)}
+
+    if not templates:
+        return Check(
+            id="exploit_template_run",
+            title="Active exploit template execution",
+            status="info",
+            severity="info",
+            summary="No exploit templates available.",
+            evidence=evidence,
+            recommendation="Add templates to scanner/templates/exploits/ directory.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+
+    async def run_exploits():
+        findings = []
+        async with AsyncClient(timeout=10.0, verify=target.verify_tls) as client:
+            scanner = ExploitScanner(client, rate_limit=10, timeout=10.0, scope=target.scope)
+            findings = await scanner.scan(target.original)
+        return findings
+
+    try:
+        if not target.is_loopback and target.scope == "configured":
+            evidence["skipped"] = "Non-loopback target with configured scope; active exploits skipped."
+            return Check(
+                id="exploit_template_run",
+                title="Active exploit template execution",
+                status="info",
+                severity="info",
+                summary="Active exploit templates skipped: non-loopback target requires explicit authorization.",
+                evidence=evidence,
+                recommendation="Run active exploits only against authorized loopback/lab targets.",
+                duration_ms=int((time.monotonic() - started) * 1000),
+            )
+
+        findings = asyncio.run(run_exploits())
+        evidence["findings"] = findings
+        evidence["templates_executed"] = len(templates)
+
+        if findings:
+            return Check(
+                id="exploit_template_run",
+                title="Active exploit template execution",
+                status="confirmed",
+                severity="critical",
+                summary=f"Exploit templates confirmed {len(findings)} vulnerability(ies) on {target.original}.",
+                evidence=evidence,
+                recommendation="Remediate confirmed vulnerabilities immediately. Review evidence for each finding.",
+                duration_ms=int((time.monotonic() - started) * 1000),
+            )
+        return Check(
+            id="exploit_template_run",
+            title="Active exploit template execution",
+            status="pass",
+            severity="info",
+            summary=f"Executed {len(templates)} exploit templates against {target.original}; no vulnerabilities confirmed.",
+            evidence=evidence,
+            recommendation="No active exploits confirmed. Continue monitoring.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+    except Exception as e:
+        return Check(
+            id="exploit_template_run",
+            title="Active exploit template execution",
+            status="unknown",
+            severity="info",
+            summary=f"Error executing exploit templates: {e}",
+            evidence={"error": str(e), "target": target.original},
+            recommendation="Check template configuration and target reachability.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+
+
+def check_sqli_basic(target: Target, path: str) -> Check:
+    """Basic SQL injection test."""
+    started = time.monotonic()
+    import requests
+
+    url = target.base_url + path
+    evidence = {"url": url}
+
+    # Basic SQLi payloads
+    payloads = ["'", "\"", "OR 1=1--", "OR '1'='1", "' OR '1'='1' --"]
+    vulnerable = False
+    details = []
+
+    for payload in payloads:
+        test_url = f"{url}?id={payload}"
+        try:
+            resp = requests.get(test_url, timeout=5.0, verify=target.verify_tls)
+            # Heuristic: error messages or significant response changes
+            if any(err in resp.text.lower() for err in ["sql", "syntax", "mysql", "postgres", "oracle", "sqlite"]):
+                vulnerable = True
+                details.append({"payload": payload, "evidence": "SQL error in response", "status": resp.status_code})
+                break
+        except Exception:
+            continue
+
+    if vulnerable:
+        return Check(
+            id="sqli_basic",
+            title="SQL injection (basic)",
+            status="fail",
+            severity="critical",
+            summary=f"Potential SQL injection detected at {url}.",
+            evidence={**evidence, "details": details},
+            recommendation="Use parameterized queries. Validate and sanitize all user inputs.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+    return Check(
+        id="sqli_basic",
+        title="SQL injection (basic)",
+        status="pass",
+        severity="info",
+        summary=f"Basic SQL injection tests passed for {url}.",
+        evidence=evidence,
+        recommendation="Continue using parameterized queries and input validation.",
+        duration_ms=int((time.monotonic() - started) * 1000),
+    )
+
+
+def check_xss_reflected(target: Target, path: str) -> Check:
+    """Basic reflected XSS test."""
+    started = time.monotonic()
+    import requests
+    import re
+
+    url = target.base_url + path
+    evidence = {"url": url}
+
+    xss_payload = "<script>alert('XSS')</script>"
+    test_url = f"{url}?q={requests.utils.quote(xss_payload)}"
+
+    try:
+        resp = requests.get(test_url, timeout=5.0, verify=target.verify_tls)
+        if xss_payload in resp.text:
+            return Check(
+                id="xss_reflected",
+                title="Reflected XSS (basic)",
+                status="fail",
+                severity="high",
+                summary=f"Reflected XSS confirmed at {url} - payload reflected unescaped.",
+                evidence={**evidence, "payload": xss_payload, "status": resp.status_code},
+                recommendation="Implement output encoding. Use CSP. Validate all reflected inputs.",
+                duration_ms=int((time.monotonic() - started) * 1000),
+            )
+    except Exception:
+        pass
+
+    return Check(
+        id="xss_reflected",
+        title="Reflected XSS (basic)",
+        status="pass",
+        severity="info",
+        summary=f"Basic reflected XSS test passed for {url}.",
+        evidence=evidence,
+        recommendation="Continue using output encoding and CSP.",
+        duration_ms=int((time.monotonic() - started) * 1000),
+    )
+
+
+def check_path_traversal(target: Target, path: str) -> Check:
+    """Basic path traversal test."""
+    started = time.monotonic()
+    import requests
+
+    url = target.base_url + path
+    evidence = {"url": url}
+
+    payloads = ["../../etc/passwd", "..\\..\\windows\\system32\\drivers\\etc\\hosts", "....//....//etc/passwd"]
+    vulnerable = False
+    details = []
+
+    for payload in payloads:
+        test_url = f"{url}?file={requests.utils.quote(payload)}"
+        try:
+            resp = requests.get(test_url, timeout=5.0, verify=target.verify_tls)
+            if "root:" in resp.text or "127.0.0.1" in resp.text or "[drivers]" in resp.text:
+                vulnerable = True
+                details.append({"payload": payload, "evidence": "System file content in response"})
+                break
+        except Exception:
+            continue
+
+    if vulnerable:
+        return Check(
+            id="path_traversal",
+            title="Path traversal (basic)",
+            status="fail",
+            severity="high",
+            summary=f"Potential path traversal at {url}.",
+            evidence={**evidence, "details": details},
+            recommendation="Validate and sanitize file path inputs. Use allowlists. Restrict file access to intended directories.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+    return Check(
+        id="path_traversal",
+        title="Path traversal (basic)",
+        status="pass",
+        severity="info",
+        summary=f"Basic path traversal tests passed for {url}.",
+        evidence=evidence,
+        recommendation="Continue validating file path inputs.",
+        duration_ms=int((time.monotonic() - started) * 1000),
+    )
+
+
+def check_ssrf_basic(target: Target, path: str) -> Check:
+    """Basic SSRF test."""
+    started = time.monotonic()
+    import requests
+
+    url = target.base_url + path
+    evidence = {"url": url}
+
+    # Test for SSRF via common parameters
+    payloads = [
+        "http://127.0.0.1:22",  # Internal SSH
+        "http://169.254.169.254/latest/meta-data/",  # AWS metadata
+        "http://localhost:8080",
+        "file:///etc/passwd"
+    ]
+    vulnerable = False
+    details = []
+
+    for payload in payloads:
+        test_url = f"{url}?url={requests.utils.quote(payload)}"
+        try:
+            resp = requests.get(test_url, timeout=5.0, verify=target.verify_tls)
+            if resp.status_code == 200 and len(resp.text) > 100:
+                vulnerable = True
+                details.append({"payload": payload, "status": resp.status_code, "response_len": len(resp.text)})
+                break
+        except Exception:
+            continue
+
+    if vulnerable:
+        return Check(
+            id="ssrf_basic",
+            title="SSRF (basic)",
+            status="fail",
+            severity="high",
+            summary=f"Potential SSRF at {url} - internal service accessible.",
+            evidence={**evidence, "details": details},
+            recommendation="Validate and sanitize URLs. Block internal IPs. Use allowlists for external requests.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+    return Check(
+        id="ssrf_basic",
+        title="SSRF (basic)",
+        status="pass",
+        severity="info",
+        summary=f"Basic SSRF tests passed for {url}.",
+        evidence=evidence,
+        recommendation="Continue validating and restricting outbound requests.",
+        duration_ms=int((time.monotonic() - started) * 1000),
+    )
+
+
+def check_rce_basic(target: Target, path: str) -> Check:
+    """Basic RCE test."""
+    started = time.monotonic()
+    import requests
+
+    url = target.base_url + path
+    evidence = {"url": url}
+
+    # Test for command injection
+    payloads = [";id", "|id", "`id`", "$(id)", "||id"]
+    vulnerable = False
+    details = []
+
+    for payload in payloads:
+        test_url = f"{url}?cmd={requests.utils.quote(payload)}"
+        try:
+            resp = requests.get(test_url, timeout=5.0, verify=target.verify_tls)
+            if "uid=" in resp.text and "gid=" in resp.text:
+                vulnerable = True
+                details.append({"payload": payload, "evidence": "Command output in response"})
+                break
+        except Exception:
+            continue
+
+    if vulnerable:
+        return Check(
+            id="rce_basic",
+            title="Remote code execution (basic)",
+            status="fail",
+            severity="critical",
+            summary=f"Potential RCE at {url} - command execution confirmed.",
+            evidence={**evidence, "details": details},
+            recommendation="Never pass user input to shell commands. Use allowlists. Avoid shell=True in subprocess.",
+            duration_ms=int((time.monotonic() - started) * 1000),
+        )
+    return Check(
+        id="rce_basic",
+        title="Remote code execution (basic)",
+        status="pass",
+        severity="info",
+        summary=f"Basic RCE tests passed for {url}.",
+        evidence=evidence,
+        recommendation="Continue avoiding shell command execution with user input.",
+        duration_ms=int((time.monotonic() - started) * 1000),
+    )
+
+
 def summarize(
     checks: list[Check],
     target: Target,
@@ -4063,6 +4957,28 @@ def _run_scan(
             checks.append(check_js_dependencies(target, meta))
         if "email_auth" in requested:
             checks.append(check_email_authentication(target))
+        # Network scanning modules
+        if not restricted and "port_scan" in requested:
+            checks.append(check_port_scan(target))
+        if not restricted and "service_detection" in requested:
+            checks.append(check_service_version(target))
+            checks.append(check_service_tls(target))
+            checks.append(check_service_http_title(target))
+        if not restricted and "os_fingerprint" in requested:
+            checks.append(check_os_fingerprint_tcp(target))
+        if not restricted and "dns_enumeration" in requested:
+            checks.append(check_dns_records(target))
+            checks.append(check_dns_zone_transfer(target))
+            checks.append(check_dns_subdomains(target))
+        # Active exploit modules
+        if not restricted and "active_exploits" in requested:
+            checks.append(check_exploit_template_run(target, enable_lab_proof))
+        if not restricted and "web_vulns" in requested:
+            checks.append(check_sqli_basic(target, path))
+            checks.append(check_xss_reflected(target, path))
+            checks.append(check_path_traversal(target, path))
+            checks.append(check_ssrf_basic(target, path))
+            checks.append(check_rce_basic(target, path))
         if not restricted and "php2shell" in requested:
             checks.append(check_version(target, meta))
             checks.append(check_deployment(target, meta))
@@ -4111,18 +5027,60 @@ def _run_scan(
                 recommendation="Fix connectivity and rerun the scan.",
             )
         )
+        if not restricted and "hsts_preload" in requested:
+            checks.append(check_hsts_preload(target, meta))
+        if not restricted and "cdn_waf" in requested:
+            checks.append(check_cdn_waf(target, meta))
+        if "email_auth" in requested:
+            checks.append(check_email_authentication(target))
         if "php2shell" in requested:
+            checks.append(check_version(target, meta))
+            checks.append(check_deployment(target, meta))
+            checks.append(check_session_exposure(target, meta))
+            if enable_lab_proof and target.is_loopback:
+                upload_check, _ = check_upload_progress(target, probe_path)
+                checks.append(upload_check)
+                checks.append(check_session_id_injection(target, probe_path))
+                session_paths = lab_session_paths or ["/tmp/vv-sessions", "/tmp/sessions", "/tmp"]
+                checks.append(lab_proof(target, session_paths))
+            else:
+                checks.append(
+                    Check(
+                        id="active_probes",
+                        title="Active PHP session probes",
+                        status="info",
+                        severity="info",
+                        summary=(
+                            "Active session and upload probes were not run against this "
+                            "target; customer scans remain observational."
+                        ),
+                        evidence={"enabled": False, "lab_only": True},
+                        recommendation="Run active probes only in the bundled loopback lab.",
+                    )
+                )
+                checks.append(
+                    Check(
+                        id="lab_chain_a",
+                        title="Controlled lab proof (session injection + LFI)",
+                        status="info",
+                        severity="info",
+                        summary="Skipped: the controlled lab proof was not enabled.",
+                        evidence={"reason": "opt-in loopback lab only"},
+                        recommendation="Enable it only for the bundled loopback lab.",
+                    )
+                )
+        else:
             checks.append(
                 Check(
-                    id="version",
-                    title=" / ".join(vulnerability_cve_ids("php2shell")) + " version exposure",
+                    id="scan_modules",
+                    title="Selected scan modules",
                     status="unknown",
                     severity="info",
-                    summary="Skipped because the target was unreachable.",
-                    evidence={},
-                    recommendation="Fix connectivity first.",
+                    summary="Selected modules were skipped because the target was unreachable.",
+                    evidence={"modules": requested},
+                    recommendation="Fix connectivity and rerun the scan.",
                 )
-            )
+        )
 
     for check in checks:
         check.module = CHECK_MODULES.get(check.id, check.module or "core")

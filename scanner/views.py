@@ -35,6 +35,10 @@ from scanner.models import Advisory, ConsentRecord, Lead, Plan, Run, TrafficEven
 from scanner.openapi import build_openapi_schema
 from scanner.orchestrator import build_orchestration
 from scanner.orchestrator_optimized import run_verification_optimized
+from verifier import run_verification as verifier_run_verification
+
+# Alias for backward compatibility with tests
+run_verification = run_verification_optimized
 from scanner.report_access import report_for_viewer
 from scanner.report_pdf import render_report_pdf
 from scanner.services import (
@@ -643,7 +647,7 @@ def _execute_verification(request: HttpRequest, *, api_key=None) -> JsonResponse
         metadata={"profile": profile, "scope": scope},
     )
     try:
-        result = run_verification_optimized(
+        result = run_verification(
             target,
             path=path,
             probe_path=probe_path,
