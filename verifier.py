@@ -5027,6 +5027,7 @@ def _run_scan(
                 recommendation="Fix connectivity and rerun the scan.",
             )
         )
+        restricted = True
         if not restricted and "hsts_preload" in requested:
             checks.append(check_hsts_preload(target, meta))
         if not restricted and "cdn_waf" in requested:
@@ -5069,6 +5070,7 @@ def _run_scan(
                         recommendation="Enable it only for the bundled loopback lab.",
                     )
                 )
+            restricted = True
         else:
             checks.append(
                 Check(
@@ -5080,7 +5082,7 @@ def _run_scan(
                     evidence={"modules": requested},
                     recommendation="Fix connectivity and rerun the scan.",
                 )
-        )
+            )
 
     for check in checks:
         check.module = CHECK_MODULES.get(check.id, check.module or "core")
