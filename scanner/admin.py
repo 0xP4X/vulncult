@@ -27,6 +27,51 @@ from .models import (
 )
 
 
+class SubscriptionInline(admin.TabularInline):
+    model = Subscription
+    fk_name = "user"
+    extra = 0
+    readonly_fields = ("provider_email_token", "created_at", "updated_at")
+    fields = (
+        "plan",
+        "status",
+        "provider",
+        "provider_customer_id",
+        "provider_subscription_id",
+        "monthly_amount",
+        "currency",
+        "started_on",
+        "current_period_end",
+        "cancel_at_period_end",
+        "canceled_on",
+    )
+    verbose_name = "Subscription"
+    verbose_name_plural = "Subscriptions"
+
+
+class CustomUserAdmin(UserAdmin):
+    inlines = (SubscriptionInline,)
+
+    def get_inline_instances(self, request, obj=None):
+        if obj is None:
+            return []
+        return super().get_inline_instances(request, obj)
+
+
+# Replace default User admin with custom one that has subscription inline
+# Unregister from both default site and custom site if present
+try:
+    admin.site.unregister(User)
+except admin.sites.NotRegistered:
+    pass
+try:
+    admin_site.unregister(User)
+except admin.sites.NotRegistered:
+    pass
+admin_site.register(User, CustomUserAdmin)
+admin_site.register(Group, GroupAdmin)
+
+
 @admin.register(Run, site=admin_site)
 class RunAdmin(admin.ModelAdmin):
     list_display = ("id", "target", "owner", "profile", "risk", "findings", "created_at")
@@ -219,10 +264,6 @@ class AdminChatMessageAdmin(admin.ModelAdmin):
         return False
 
 
-admin_site.register(User, UserAdmin)
-admin_site.register(Group, GroupAdmin)
-
-
 @admin.register(Plan, site=admin_site)
 class PlanAdmin(admin.ModelAdmin):
     list_display = (
@@ -235,6 +276,7 @@ class PlanAdmin(admin.ModelAdmin):
         "is_featured",
         "is_active",
         "sort_order",
+        "subscription_count",
     )
     list_editable = ("is_featured", "is_active", "sort_order")
     list_filter = ("is_active", "is_featured", "includes_full_report", "includes_api_access")
@@ -273,6 +315,14 @@ class PlanAdmin(admin.ModelAdmin):
         ),
         ("Placement", {"fields": ("is_featured", "is_active", "sort_order")}),
     )
+
+    @admin.display(description="Subscriptions")
+    def subscription_count(self, obj):
+        return obj.subscriptions.count()
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        return qs.prefetch_related("subscriptions")
 
 
 @admin.action(description="Mark selected leads as contacted")
@@ -341,9 +391,30 @@ def mark_subscriptions_active(modeladmin, request, queryset):
     queryset.update(status=Subscription.Status.ACTIVE)
 
 
+@admin.action(description="Mark selected subscriptions paused")
+def mark_subscriptions_paused(modeladmin, request, queryset):
+    queryset.update(status=Subscription.Status.PAUSED)
+
+
+@admin.action(description="Mark selected subscriptions past_due")
+def mark_subscriptions_past_due(modeladmin, request, queryset):
+    queryset.update(status=Subscription.Status.PAST_DUE)
+
+
 @admin.action(description="Mark selected subscriptions canceled")
 def mark_subscriptions_canceled(modeladmin, request, queryset):
     queryset.update(status=Subscription.Status.CANCELED, canceled_on=timezone.localdate())
+
+
+@admin.action(description="Extend period by 30 days")
+def extend_subscription_period(modeladmin, request, queryset):
+    from datetime import timedelta
+    for sub in queryset:
+        if sub.current_period_end:
+            sub.current_period_end += timedelta(days=30)
+        else:
+            sub.current_period_end = timezone.localdate() + timedelta(days=30)
+        sub.save(update_fields=["current_period_end", "updated_at"])
 
 
 @admin.register(Subscription, site=admin_site)
@@ -355,6 +426,8 @@ class SubscriptionAdmin(admin.ModelAdmin):
         "status",
         "monthly_amount",
         "current_period_end",
+        "is_current_display",
+        "has_access_display",
         "cancel_at_period_end",
         "provider",
         "started_on",
@@ -364,7 +437,21 @@ class SubscriptionAdmin(admin.ModelAdmin):
     readonly_fields = ("provider_email_token",)
     date_hierarchy = "started_on"
     autocomplete_fields = ("plan",)
-    actions = (mark_subscriptions_active, mark_subscriptions_canceled)
+    actions = (
+        mark_subscriptions_active,
+        mark_subscriptions_paused,
+        mark_subscriptions_past_due,
+        mark_subscriptions_canceled,
+        extend_subscription_period,
+    )
+
+    @admin.display(boolean=True, description="Current")
+    def is_current_display(self, obj):
+        return obj.is_current
+
+    @admin.display(boolean=True, description="Has access")
+    def has_access_display(self, obj):
+        return obj.has_access
     fieldsets = (
         ("Customer", {"fields": ("organization", "contact_name", "contact_email", "user")}),
         ("Plan", {"fields": ("plan", "status", "seats", "monthly_amount", "currency")}),

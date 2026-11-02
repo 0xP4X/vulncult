@@ -51,8 +51,39 @@ from scanner.verifier_optimized import (
     PROFILES,
     modules_for_profile,
 )
-# MODULE_CATALOG is not in verifier_optimized.py, import from verifier
-from verifier import MODULE_CATALOG
+# Checks that have no cached variant live in the base verifier.
+from verifier import (
+    MODULE_CATALOG,
+    check_api_discovery,
+    check_cache_control,
+    check_cdn_waf,
+    check_clickjacking,
+    check_cookies,
+    check_cookies_deep,
+    check_cors,
+    check_cors_deep,
+    check_csp_deep,
+    check_directory_listing,
+    check_email_authentication,
+    check_exposed_files,
+    check_hsts,
+    check_hsts_preload,
+    check_http_methods,
+    check_http_methods_deep,
+    check_info_leak,
+    check_js_dependencies,
+    check_mixed_content,
+    check_redirect_chain,
+    check_robots_txt,
+    check_security_headers,
+    check_security_txt,
+    check_server_disclosure,
+    check_subresource_integrity,
+    check_tech_fingerprint,
+    check_tls,
+    check_tls_certificate,
+    check_tls_protocols,
+)
 
 logger = logging.getLogger(__name__)
 

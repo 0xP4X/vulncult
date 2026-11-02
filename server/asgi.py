@@ -29,17 +29,32 @@ if surface != "admin" and os.environ.get("VV_MCP_REMOTE") == "1":
     else:
         application = build_application(django_application)
 
-# Mount FastAPI agent API if not admin surface
+# Mount FastAPI agent API if not admin surface.
+# The agent router already declares prefix /api/v1/agent, so its routes are
+# /api/v1/agent/verify-finding and so on. Forward only that prefix and leave
+# every other path on Django. A Mount at "/" would let FastAPI answer the
+# whole site with {"detail":"Not Found"}.
 if surface != "admin":
     try:
         from agent.api import router as agent_router
         from fastapi import FastAPI
+        from starlette.types import ASGIApp, Receive, Scope, Send
 
         agent_app = FastAPI(title="Verification Agent API")
         agent_app.include_router(agent_router)
 
-        # Mount at /api/v1/agent
-        from starlette.routing import Mount
-        application = Mount("/api/v1/agent", app=agent_app, name="agent-api")
+        class _AgentPrefix:
+            def __init__(self, inner: ASGIApp, fallback: ASGIApp, prefix: str) -> None:
+                self.inner = inner
+                self.fallback = fallback
+                self.prefix = prefix
+
+            async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+                if scope["type"] == "http" and scope.get("path", "").startswith(self.prefix):
+                    await self.inner(scope, receive, send)
+                    return
+                await self.fallback(scope, receive, send)
+
+        application = _AgentPrefix(agent_app, application, "/api/v1/agent")
     except ImportError:
         logging.getLogger(__name__).warning("FastAPI agent API not available")

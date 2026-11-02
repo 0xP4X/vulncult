@@ -46,6 +46,7 @@ from scanner.services import (
     scan_semaphore,
     search_runs,
 )
+from scanner.telemetry import analytics_allowed, record_event
 from scanner.performance import get_health_metrics, export_prometheus_metrics
 from verifier import (
     MODULE_CATALOG,
