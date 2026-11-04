@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { ShieldCheck } from '@phosphor-icons/react';
 import { openCookieSettings } from '../CookieConsent';
 import { Container } from '../ui/Container';
-import { Logo } from '../ui/Logo';
+import { Mark } from '../ui/Mark';
 
 const columns = [
   {
@@ -46,7 +46,7 @@ export function Footer() {
       <Container>
         <div className="grid gap-12 py-14 lg:grid-cols-[1.35fr_repeat(3,1fr)] lg:gap-10">
           <div className="max-w-sm">
-            <Logo tone="light" />
+            <Mark variant="lock" className="h-14 w-14 text-white" title="VulnCult" />
             <p className="mt-5 text-sm leading-7 text-white/60">
               Vulnerability assessment for authorized systems.
             </p>

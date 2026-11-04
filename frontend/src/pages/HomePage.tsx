@@ -25,6 +25,7 @@ import { api } from '../lib/api';
 import type { Plan, ScanProfile, VerifyPayload } from '../lib/types';
 import { cn } from '../lib/utils';
 import { Container } from '../components/ui/Container';
+import { Mark } from '../components/ui/Mark';
 import { SectionHeading } from '../components/ui/SectionHeading';
 import { ButtonAnchor, ButtonLink } from '../components/ui/Button';
 import { ScanForm } from '../components/ScanForm';
@@ -65,15 +66,15 @@ const proofPoints: Array<{ icon: Icon; title: string; text: string }> = [
 const reasonPoints = [
   {
     title: 'A free check that is actually useful',
-    text: 'Headers and cookie analysis on one target every 24 hours, with no card and no trial timer.',
+    text: 'Headers and cookies on one target every 24 hours. No card, no trial timer.',
   },
   {
     title: 'Evidence you can hand to someone else',
-    text: 'Every finding carries its observation, its confidence and its known limits — exportable as PDF or JSON.',
+    text: 'Every finding carries its observation, confidence and limits — exportable as PDF or JSON.',
   },
   {
     title: 'Authorization is enforced, not assumed',
-    text: 'Each assessment records a timestamped attestation against your account before a single request is sent.',
+    text: 'A timestamped attestation against your account before any request is sent.',
   },
 ];
 
@@ -83,7 +84,7 @@ const productCards: Array<{ icon: Icon; title: string; text: string; to: string 
   {
     icon: Scan,
     title: 'Run a full assessment',
-    text: 'All 27 modules across web policy, transport, exposure, email and runtime. Evidence attached to every result.',
+    text: 'All modules across web policy, transport, exposure, email and runtime. Evidence attached to every result.',
     to: '/account/new',
   },
   {
@@ -95,7 +96,7 @@ const productCards: Array<{ icon: Icon; title: string; text: string; to: string 
   {
     icon: Code,
     title: 'Connect the API',
-    text: '10,000 requests per month on Business, with scoped keys and OpenAPI 3.1 documentation.',
+    text: '10,000 requests per month on Business, with scoped keys and OpenAPI 3.1 docs.',
     to: '/account/api',
   },
   {
@@ -117,17 +118,17 @@ const commitments = [
   {
     icon: Shield,
     title: 'Responsible by design',
-    text: 'Every scan needs explicit authorization and stays inside a verified scope. Findings stop at what the check can prove.',
+    text: 'Every scan needs explicit authorization and stays inside a verified scope.',
   },
   {
     icon: FileX,
     title: 'No invented results',
-    text: 'The scanner never generates a finding a model suggested. Orchestration is deterministic and reproducible.',
+    text: 'The scanner never generates a finding a model suggested. Orchestration is deterministic.',
   },
   {
     icon: Headset,
     title: 'Support that answers',
-    text: 'Business plans get email support with a real response. Enterprise plans get priority onboarding.',
+    text: 'Business plans get email support. Enterprise plans get priority onboarding.',
   },
 ];
 
@@ -135,7 +136,7 @@ const homeFaqs = [
   {
     question: 'What does a VulnCult assessment actually check?',
     answer:
-      'Nine bounded modules covering security headers, cookie policy, CORS, HTTP methods, server disclosure, directory listing, TLS, sensitive-file exposure and PHP runtime risk. Every check is non-destructive and runs only against targets you have authorized.',
+      'Nine bounded modules covering security headers, cookies, CORS, HTTP methods, server disclosure, directory listing, TLS, sensitive-file exposure and PHP runtime risk. Every check is non-destructive and runs only against targets you have authorized.',
   },
   {
     question: 'Is the free check really free?',
@@ -320,6 +321,7 @@ export function HomePage() {
       <section id="scanner" className="scroll-mt-24 border-b border-line bg-surface">
         <Container className="grid gap-8 py-10 lg:grid-cols-[1.04fr_0.96fr] lg:items-center lg:gap-10 lg:py-12">
           <div>
+            <Mark variant="scanline" className="mb-5 h-16 w-16 text-ink" title="VulnCult" />
             <h1 className="max-w-2xl text-balance font-display text-[1.7rem] font-bold leading-tight tracking-[-0.02em] text-ink sm:text-[2rem] lg:text-[2.25rem]">
               Vulnerability scanning with verifiable evidence.
             </h1>
@@ -338,16 +340,18 @@ export function HomePage() {
             />
 
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[0.74rem] font-medium text-muted">
-              {[
-                { icon: CheckCircle, label: 'Authorization required' },
-                { icon: Clock, label: 'Bounded execution' },
-                { icon: ShieldCheck, label: 'Evidence first' },
-              ].map((item) => (
-                <span key={item.label} className="inline-flex items-center gap-1.5">
-                  <item.icon className="h-4 w-4 text-muted" />
-                  {item.label}
-                </span>
-              ))}
+              <div className="inline-flex items-center gap-1.5">
+                <CheckCircle className="h-4 w-4 text-muted" />
+                <span>Authorization required</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5">
+                <Clock className="h-4 w-4 text-muted" />
+                <span>Bounded execution</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="h-4 w-4 text-muted" />
+                <span>Evidence first</span>
+              </div>
             </div>
           </div>
 

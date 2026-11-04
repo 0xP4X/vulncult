@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, FileText, MagnifyingGlass, ShieldCheck } from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import { Container } from '../components/ui/Container';
+import { Mark } from '../components/ui/Mark';
 
 export function DocsIndexPage() {
   const [query, setQuery] = useState('');
@@ -29,10 +30,13 @@ export function DocsIndexPage() {
     <>
       <section className="border-b border-line bg-surface">
         <Container className="py-12 sm:py-14 lg:py-16">
-          <span className="inline-flex items-center gap-2 rounded border border-line bg-surface-soft px-3.5 py-1.5 text-[0.7rem] font-semibold tracking-[0.04em] text-muted-strong">
-            <BookOpen className="h-3.5 w-3.5 text-brand-500" />
-            Documentation
-          </span>
+          <div className="flex items-center gap-4">
+            <Mark variant="lock" className="h-12 w-12 text-ink" title="VulnCult" />
+            <span className="inline-flex items-center gap-2 rounded border border-line bg-surface-soft px-3.5 py-1.5 text-[0.7rem] font-semibold tracking-[0.04em] text-muted-strong">
+              <BookOpen className="h-3.5 w-3.5 text-brand-500" />
+              Documentation
+            </span>
+          </div>
           <h1 className="mt-5 max-w-3xl text-balance font-display text-[2.15rem] font-bold leading-[1.1] tracking-[-0.035em] text-ink sm:text-[2.5rem]">
             VulnCult documentation.
           </h1>

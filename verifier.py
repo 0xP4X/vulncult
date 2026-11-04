@@ -354,7 +354,14 @@ PROFILES: dict[str, list[str]] = {
     "php": ["php2shell"],
     "network": ["port_scan", "service_detection", "os_fingerprint", "dns_enumeration"],
     "active": ["active_exploits", "web_vulns", "port_scan", "service_detection"],
-    "comprehensive": ["web", "transport", "exposure", "email", "edge", "infrastructure", "network", "active"],
+    "comprehensive": [
+        "headers", "cookies", "cookies_deep", "cors", "cors_deep", "methods", "methods_deep",
+        "disclosure", "tech_fingerprint", "listing", "securitytxt", "robots", "api_discovery",
+        "infoleak", "mixed_content", "csp_deep", "clickjacking", "subresource", "js_deps",
+        "cache_headers", "tls", "hsts_preload", "redirects", "exposure", "email_auth", "cdn_waf",
+        "port_scan", "service_detection", "os_fingerprint", "dns_enumeration",
+        "active_exploits", "web_vulns"
+    ],
 }
 
 MODULE_CHECK_IDS: dict[str, list[str]] = {

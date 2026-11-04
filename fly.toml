@@ -23,7 +23,9 @@ console_command = '/code/manage.py shell'
   VV_SSL_REDIRECT = 'true'
   VV_TRUST_PROXY = 'true'
   VV_DATABASE_URL = 'libsql://vulncult-db-vulncult.aws-ap-southeast-1.turso.io'
-  VV_VERIFY_SCOPE = 'configured'
+  VV_VERIFY_SCOPE = 'public'
+          VV_MAX_REQUESTS_PER_SCAN = '300'
+          VV_SCAN_TIMEOUT = '300.0'
 
 [http_service]
   internal_port = 8000
