@@ -26,6 +26,7 @@ import type { Plan, ScanProfile, VerifyPayload } from '../lib/types';
 import { cn } from '../lib/utils';
 import { Container } from '../components/ui/Container';
 import { Mark } from '../components/ui/Mark';
+import { Scene3D } from '../components/ui/Scene3D';
 import { SectionHeading } from '../components/ui/SectionHeading';
 import { ButtonAnchor, ButtonLink } from '../components/ui/Button';
 import { ScanForm } from '../components/ScanForm';
@@ -393,6 +394,16 @@ export function HomePage() {
               <p className="mt-0.5 text-[0.72rem] text-muted">{stat.label}</p>
             </div>
           ))}
+        </Container>
+      </section>
+
+      {/* 3D animated mark scene — demonstrates the expanded SVG catalog in a
+          genuine CSS‑3D perspective space. Uses the 7 new SVG variants
+          (pulse, draw_on, orbit, spin, hover_float, glitch_clean, reveal)
+          arranged at real depth planes with per-layer orbital motion. */}
+      <section className="border-y border-line bg-surface py-14 sm:py-16">
+        <Container>
+          <Scene3D className="h-[420px] max-w-4xl mx-auto" />
         </Container>
       </section>
 
