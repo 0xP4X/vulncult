@@ -77,7 +77,7 @@ function FreeOnboarding({ account }: { account: AccountResponse }) {
 
       <LockedNotice
         title="Free preview"
-        body={`One check per day, one visible finding. Business unlocks everything for ${price}/mo.`}
+        body={`One scan per day, one visible finding. Business unlocks full reports for ${price}/mo.`}
       >
         <ButtonLink to="/checkout/business" size="sm">
           Upgrade
@@ -88,7 +88,7 @@ function FreeOnboarding({ account }: { account: AccountResponse }) {
         <OnboardingCard
           icon={Plus}
           title="Run an assessment"
-          body="Enter a target you own or are authorized to test."
+          body="Test a target you own or are authorized to assess."
           to="/account/new"
           cta="New assessment"
         />
@@ -103,7 +103,7 @@ function FreeOnboarding({ account }: { account: AccountResponse }) {
         <OnboardingCard
           icon={ShieldCheck}
           title="Compare plans"
-          body="Full evidence, exports and API access."
+          body="Full evidence, exports, and API access."
           to="/pricing"
           cta="Pricing"
           variant="secondary"

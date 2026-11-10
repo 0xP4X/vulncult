@@ -1,6 +1,6 @@
 # Security resources
 
-This is a working reference set for interpreting VulnCult reports, reviewing remediation and building evidence-grounded integrations. It is not a substitute for the target owner's standards, legal review or professional judgment.
+A working reference set for interpreting VulnCult reports, reviewing remediation and building evidence-grounded integrations. Not a substitute for the target owner's standards, legal review or professional judgment.
 
 ## Start here
 

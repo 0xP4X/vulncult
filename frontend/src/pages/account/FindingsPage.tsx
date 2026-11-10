@@ -235,7 +235,7 @@ export function FindingsPage() {
             title={analytics.data?.summary.reports_total ? 'No active findings' : 'No findings yet'}
             body={
               analytics.data?.summary.reports_total
-                ? 'The latest scan of each target has no fail or warning findings.'
+                ? 'The latest scans have no active warnings or failures.'
                 : 'Run an assessment to collect findings across your targets.'
             }
           >

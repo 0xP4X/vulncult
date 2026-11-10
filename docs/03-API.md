@@ -1,6 +1,6 @@
 # API reference
 
-The VulnCult API is served from the same origin as the application. Requests and responses use JSON. API access is included with Business and Enterprise subscriptions and uses a bearer key created from your [account](/account). Free accounts can scan and review a report preview, but cannot create API keys.
+The VulnCult API is served from the same origin as the application. Requests and responses use JSON. API access is included with Business and Enterprise subscriptions via a bearer key created from your [account](/account). Free accounts can scan and review a report preview, but cannot create API keys.
 
 ## Authentication
 

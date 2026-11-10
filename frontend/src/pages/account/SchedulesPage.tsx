@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, Plus, WarningCircle } from '@phosphor-icons/react';
+import { CalendarCheck, Plus, Trash, WarningCircle } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import type { ScheduleFrequency, ScheduleStatus } from '../../lib/types';
 import { cn, formatRelative } from '../../lib/utils';
@@ -70,6 +70,15 @@ export function SchedulesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['account-schedules'] });
     },
+  });
+
+  const deleteSchedule = useMutation({
+    mutationFn: (id: number) => api.accountScheduleDelete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['account-schedules'] });
+    },
+    onError: (err) =>
+      setCreateError(err instanceof Error ? err.message : 'Could not delete schedule.'),
   });
 
   if (schedulesQuery.isLoading) {
@@ -215,6 +224,19 @@ export function SchedulesPage() {
                         Resume
                       </Button>
                     )}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={deleteSchedule.isPending}
+                      onClick={() => {
+                        if (window.confirm('Delete this scheduled scan? This cannot be undone.')) {
+                          deleteSchedule.mutate(schedule.id);
+                        }
+                      }}
+                    >
+                      <Trash className="h-3.5 w-3.5" />
+                      Delete
+                    </Button>
                   </div>
                 </div>
               );
@@ -224,7 +246,7 @@ export function SchedulesPage() {
           <EmptyState
             icon={CalendarCheck}
             title="No schedules yet"
-            body="Add a target above to have VulnCult re-test it automatically every day, week or month."
+            body="Add a target above to have VulnCult re-test it automatically every day, week, or month."
           >
             <ButtonLink to="/account/new" variant="secondary" size="sm">
               <Plus className="h-3.5 w-3.5" weight="bold" />
@@ -236,8 +258,8 @@ export function SchedulesPage() {
 
       <p className="flex items-start gap-2 text-[0.8125rem] leading-6 text-muted">
         <WarningCircle className="mt-1 h-3.5 w-3.5 shrink-0" />
-        Schedules only run while your subscription is active. Pausing keeps the schedule; resuming
-        re-arms the timer from that moment.
+        Schedules run only while your subscription is active. Pausing keeps the schedule; resuming
+        restarts the timer from that moment.
       </p>
     </div>
   );
