@@ -125,36 +125,44 @@ function AuthPanel({ next }: { next: string }) {
     setError('');
   }
 
+  function AuthIllustration() {
+    return (
+      <svg
+        viewBox="0 0 500 500"
+        className="w-full max-w-[400px] mx-auto"
+        aria-hidden="true"
+        role="img"
+      >
+        <defs>
+          <clipPath id="scanline-clip">
+            <rect x="45" y="45" width="410" height="410" />
+          </clipPath>
+        </defs>
+        <rect width="500" height="500" fill="transparent" />
+        <g color="#e8512e" fill="none" stroke="currentColor" stroke-width="14" stroke-dasharray="1400" stroke-dashoffset="1400" stroke-linejoin="miter" stroke-linecap="square">
+          <path d="M70 70H430L250 430L165 295" />
+          <path d="M70 70L155 185" />
+          <path d="M155 185H335L250 355" />
+          <animate attributeName="stroke-dashoffset" values="1400;0;0;1400" dur="4s" repeatCount="indefinite" />
+        </g>
+        <g clip-path="url(#scanline-clip)" color="#e8512e">
+          <rect x="45" y="45" width="410" height="5" fill="currentColor">
+            <animate attributeName="y" values="45;455;45" dur="2.8s" repeatCount="indefinite" />
+          </rect>
+          <rect x="45" y="10" width="410" height="70" fill="currentColor" opacity="0.07">
+            <animate attributeName="y" values="10;420;10" dur="2.8s" repeatCount="indefinite" />
+          </rect>
+        </g>
+      </svg>
+    );
+  }
+
   return (
     <section className="py-10 sm:py-16">
       <Container>
-        <div className="mx-auto grid max-w-[980px] gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14">
-          <div className="lg:pt-8">
-            <h1 className="max-w-md font-display text-[2rem] font-semibold leading-[1.15] tracking-[-0.03em] text-ink sm:text-[2.35rem]">
-              One place for reports, billing and API access.
-            </h1>
-            <p className="mt-4 max-w-md text-[0.9375rem] leading-7 text-muted">
-              {next.startsWith('/checkout')
-                ? 'Sign in to continue to secure checkout. Your plan and payment details stay on this account.'
-                : 'Sign in to review saved assessments, manage your Business subscription and issue scoped API keys.'}
-            </p>
-            <ul className="mt-7 space-y-3">
-              {[
-                'Saved assessment history and full reports',
-                'Self-service billing, renewal and cancellation',
-                'API keys, usage and integration commands',
-              ].map((item) => (
-                <li key={item} className="flex items-start gap-2.5 text-[0.875rem] leading-6 text-muted">
-                  <CheckCircle className="mt-1 h-4 w-4 shrink-0 text-emerald-600" weight="fill" />
-                  {item}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-8 rounded-lg border border-line bg-surface px-4 py-3.5 text-[0.8125rem] leading-6 text-muted">
-              <span className="font-semibold text-ink">Security note.</span> VulnCult never asks
-              for card details outside Paystack checkout. API secrets are shown once and stored
-              hashed.
-            </div>
+        <div className="mx-auto grid max-w-[980px] gap-8 lg:grid-cols-[1fr_1.1fr] lg:gap-14">
+          <div className="lg:pt-12 xl:pt-16 flex items-center justify-center">
+            <AuthIllustration />
           </div>
 
           <div className="rounded-lg border border-line bg-surface p-6 sm:p-8">
