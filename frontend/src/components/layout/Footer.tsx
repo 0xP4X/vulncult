@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { ShieldCheck } from '@phosphor-icons/react';
 import { openCookieSettings } from '../CookieConsent';
 import { Container } from '../ui/Container';
-import { Mark } from '../ui/Mark';
+import { Logo } from '../ui/Logo';
 
 const columns = [
   {
@@ -12,7 +12,6 @@ const columns = [
       { label: 'Module catalog', to: '/modules' },
       { label: 'How it works', to: '/modules#how' },
       { label: 'Vulnerability intelligence', to: '/intelligence' },
-      { label: 'Scan history', to: '/history' },
     ],
   },
   {
@@ -46,7 +45,7 @@ export function Footer() {
       <Container>
         <div className="grid gap-12 py-14 lg:grid-cols-[1.35fr_repeat(3,1fr)] lg:gap-10">
           <div className="max-w-sm">
-            <Mark variant="lock" className="h-14 w-14 text-white" title="VulnCult" />
+            <Logo tone="light" />
             <p className="mt-5 text-sm leading-7 text-white/60">
               Vulnerability assessment for authorized systems.
             </p>

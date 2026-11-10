@@ -4,11 +4,13 @@ import {
   ArrowRight,
   BookOpen,
   Brain,
+  Broadcast,
   CaretDown,
   Check,
   CheckCircle,
   Clock,
   Code,
+  Database,
   FileX,
   Headset,
   ListChecks,
@@ -16,21 +18,23 @@ import {
   Scan,
   Shield,
   ShieldCheck,
+  Siren,
+  SquaresFour,
   Star,
   TerminalWindow,
   Timer,
+  WarningOctagon,
   type Icon,
 } from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import type { Plan, ScanProfile, VerifyPayload } from '../lib/types';
 import { cn } from '../lib/utils';
 import { Container } from '../components/ui/Container';
-import { Mark } from '../components/ui/Mark';
 import { SectionHeading } from '../components/ui/SectionHeading';
 import { ButtonAnchor, ButtonLink } from '../components/ui/Button';
 import { ScanForm } from '../components/ScanForm';
 import { saveRunLocally } from '../lib/history';
-import { IntelligenceSnapshot } from '../components/IntelligenceSnapshot';
+import { Logo } from '../components/ui/Logo';
 
 const moduleIcons: Record<string, Icon> = {
   headers: ListChecks,
@@ -44,37 +48,37 @@ const proofPoints: Array<{ icon: Icon; title: string; text: string }> = [
   {
     icon: ShieldCheck,
     title: 'Scope enforced',
-    text: 'Scope and authorization checks precede every request.',
+    text: 'Authorization checks run before every request.',
   },
   {
     icon: Scan,
     title: 'Evidence documented',
-    text: 'Each finding records its observation, confidence and limits.',
+    text: 'Each finding includes observation, confidence, and limits.',
   },
   {
     icon: Clock,
     title: 'Bounded execution',
-    text: 'Requests have strict time limits and a fixed assessment scope.',
+    text: 'Strict time limits and fixed assessment scope.',
   },
   {
     icon: Lock,
-    title: 'Non-destructive by default',
-    text: 'No exploit payloads, writes or target changes.',
+    title: 'Non-destructive',
+    text: 'No exploit payloads, writes, or target changes.',
   },
 ];
 
 const reasonPoints = [
   {
-    title: 'A free check that is actually useful',
-    text: 'Headers and cookies on one target every 24 hours. No card, no trial timer.',
+    title: 'Free daily check, no card',
+    text: 'Headers and cookie analysis on one target every 24 hours — no trial, no payment required.',
   },
   {
-    title: 'Evidence you can hand to someone else',
-    text: 'Every finding carries its observation, confidence and limits — exportable as PDF or JSON.',
+    title: 'Exportable evidence',
+    text: 'Every finding includes observation, confidence, and limits — exportable as PDF or JSON on Business.',
   },
   {
-    title: 'Authorization is enforced, not assumed',
-    text: 'A timestamped attestation against your account before any request is sent.',
+    title: 'Authorization enforced',
+    text: 'Each assessment requires a timestamped attestation before any request is sent.',
   },
 ];
 
@@ -84,84 +88,84 @@ const productCards: Array<{ icon: Icon; title: string; text: string; to: string 
   {
     icon: Scan,
     title: 'Run a full assessment',
-    text: 'All modules across web policy, transport, exposure, email and runtime. Evidence attached to every result.',
+    text: 'All 27 modules. Evidence attached to every result.',
     to: '/account/new',
   },
   {
     icon: Brain,
     title: 'Track exploit intelligence',
-    text: 'CISA KEV and NVD imports with exploitation status and severity, browsable per CVE.',
+    text: 'CISA KEV and NVD imports, browsable per CVE.',
     to: '/intelligence',
   },
   {
     icon: Code,
     title: 'Connect the API',
-    text: '10,000 requests per month on Business, with scoped keys and OpenAPI 3.1 docs.',
+    text: '10,000 req/month on Business. Scoped keys, OpenAPI 3.1.',
     to: '/account/api',
   },
   {
     icon: TerminalWindow,
     title: 'Assess from your editor',
-    text: 'The MCP server lets Claude Code call assessment and report tools directly.',
+    text: 'MCP server lets Claude Code call assessment tools directly.',
     to: '/docs/ai-and-mcp',
   },
   {
     icon: BookOpen,
     title: 'Read the method',
-    text: 'How checks are bounded, what evidence is kept and what a clean report does not prove.',
+    text: 'How checks are bounded, what evidence is kept, limits of a clean report.',
     to: '/docs/platform-overview',
   },
 ];
 
-// "Simple — it's all about you" values trio.
+// Core commitments
 const commitments = [
   {
     icon: Shield,
     title: 'Responsible by design',
-    text: 'Every scan needs explicit authorization and stays inside a verified scope.',
+    text: 'Explicit authorization required. Findings stop at what the check can prove.',
   },
   {
     icon: FileX,
     title: 'No invented results',
-    text: 'The scanner never generates a finding a model suggested. Orchestration is deterministic.',
+    text: 'Deterministic orchestration — no model-generated findings.',
   },
   {
     icon: Headset,
     title: 'Support that answers',
-    text: 'Business plans get email support. Enterprise plans get priority onboarding.',
+    text: 'Business: email support. Enterprise: priority onboarding.',
   },
 ];
 
 const homeFaqs = [
   {
-    question: 'What does a VulnCult assessment actually check?',
+    question: 'What does a VulnCult assessment check?',
     answer:
-      'Nine bounded modules covering security headers, cookies, CORS, HTTP methods, server disclosure, directory listing, TLS, sensitive-file exposure and PHP runtime risk. Every check is non-destructive and runs only against targets you have authorized.',
+      'Nine modules: headers, cookies, CORS, HTTP methods, server disclosure, directory listing, TLS, sensitive files, PHP runtime. All non-destructive, authorized targets only.',
   },
   {
     question: 'Is the free check really free?',
     answer:
-      'Yes. One limited check every 24 hours on the headers and cookies modules, with no card and no trial timer. The saved report previews one finding; full evidence and exports come with Business.',
+      'Yes. One limited check every 24 hours on headers and cookies — no card, no trial. Full evidence and exports require Business.',
   },
   {
     question: 'Do I need to install anything?',
     answer:
-      'No. VulnCult assesses your external attack surface from its own infrastructure. Point it at an authorized target and read the report in the browser.',
+      'No. VulnCult runs from its own infrastructure. Point it at an authorized target and read the report in the browser.',
   },
   {
     question: 'How is this different from an alert feed?',
     answer:
-      'Advisories tell you a vulnerability exists somewhere. An assessment tells you whether it exists on your target, with the request evidence attached so you can verify each finding yourself.',
+      'Advisories tell you a CVE exists. An assessment tells you if it exists on your target, with evidence you can verify.',
   },
   {
-    question: 'Can my team or my AI tools use the results?',
+    question: 'Can my team or AI tools use the results?',
     answer:
-      'Yes. Reports export as PDF and JSON on Business, and the MCP server lets Claude Code and other MCP clients pull deterministic assessment briefs from the same evidence.',
+      'Yes. PDF/JSON exports on Business. MCP server lets Claude Code pull deterministic briefs from the same evidence.',
   },
   {
     question: 'What are the limits of a clean report?',
     answer:
-      'A clean report means the externally observable checks found nothing. It is not code review, authenticated testing or a manual penetration test, and it does not guarantee the absence of vulnerabilities.',
+      'A clean report means the checked conditions were not observed. It is not code review, authenticated testing, or a pentest — and does not guarantee absence of vulnerabilities.',
   },
 ];
 
@@ -245,11 +249,6 @@ export function HomePage() {
     queryFn: api.modules,
     staleTime: 5 * 60_000,
   });
-  const advisoriesQuery = useQuery({
-    queryKey: ['advisory-stats'],
-    queryFn: () => api.advisories({ limit: 1 }),
-    staleTime: 60_000,
-  });
   const plansQuery = useQuery({
     queryKey: ['plans'],
     queryFn: api.plans,
@@ -267,7 +266,6 @@ export function HomePage() {
 
   const modules = modulesQuery.data?.modules ?? [];
   const profileCount = Object.keys(modulesQuery.data?.profiles ?? {}).length;
-  const advisoryStats = advisoriesQuery.data?.stats;
   const fullAccess = Boolean(sessionQuery.data?.entitlements?.full_report);
   const availableProfiles: ScanProfile[] = fullAccess
     ? ['full', 'web', 'transport', 'exposure', 'email', 'edge', 'infrastructure', 'php']
@@ -285,16 +283,6 @@ export function HomePage() {
     {
       value: modulesQuery.isLoading ? '—' : profileCount.toLocaleString(),
       label: 'assessment profiles',
-    },
-    {
-      value: advisoriesQuery.isLoading ? '—' : (advisoryStats?.total ?? 0).toLocaleString(),
-      label: 'catalogued CVEs',
-    },
-    {
-      value: advisoriesQuery.isLoading
-        ? '—'
-        : (advisoryStats?.known_exploited ?? 0).toLocaleString(),
-      label: 'CISA KEV listed',
     },
   ];
 
@@ -321,13 +309,11 @@ export function HomePage() {
       <section id="scanner" className="scroll-mt-24 border-b border-line bg-surface">
         <Container className="grid gap-8 py-10 lg:grid-cols-[1.04fr_0.96fr] lg:items-center lg:gap-10 lg:py-12">
           <div>
-            <Mark variant="scanline" className="mb-5 h-16 w-16 text-ink" title="VulnCult" />
             <h1 className="max-w-2xl text-balance font-display text-[1.7rem] font-bold leading-tight tracking-[-0.02em] text-ink sm:text-[2rem] lg:text-[2.25rem]">
               Vulnerability scanning with verifiable evidence.
             </h1>
             <p className="mt-3 max-w-lg text-[0.875rem] leading-6 text-muted">
-              Bounded checks across your external attack surface, with evidence-backed findings and
-              clear remediation guidance.
+              Bounded checks across your external surface. Evidence-backed findings with clear remediation.
             </p>
 
             <ScanForm
@@ -340,27 +326,96 @@ export function HomePage() {
             />
 
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[0.74rem] font-medium text-muted">
-              <div className="inline-flex items-center gap-1.5">
-                <CheckCircle className="h-4 w-4 text-muted" />
-                <span>Authorization required</span>
-              </div>
-              <div className="inline-flex items-center gap-1.5">
-                <Clock className="h-4 w-4 text-muted" />
-                <span>Bounded execution</span>
-              </div>
-              <div className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-muted" />
-                <span>Evidence first</span>
-              </div>
+              {[
+                { icon: CheckCircle, label: 'Authorization required' },
+                { icon: Clock, label: 'Bounded execution' },
+                { icon: ShieldCheck, label: 'Evidence first' },
+              ].map((item) => (
+                <span key={item.label} className="inline-flex items-center gap-1.5">
+                  <item.icon className="h-4 w-4 text-muted" />
+                  {item.label}
+                </span>
+              ))}
             </div>
           </div>
 
           <div>
-            <IntelligenceSnapshot
-              stats={advisoryStats}
-              moduleCount={modulesQuery.isLoading ? undefined : modules.length}
-              error={advisoriesQuery.isError}
-            />
+            <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
+              <div className="flex items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/30">
+                  <Broadcast className="h-4.5 w-4.5" />
+                </span>
+                <div className="leading-tight">
+                  <p className="text-sm font-bold text-ink">Intelligence</p>
+                  <p className="mt-0.5 text-[0.68rem] font-semibold tracking-[0.04em] text-muted">
+                    Advisory catalog
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex shrink-0 items-center">
+                <Logo tone="auto" className="h-5 w-auto" />
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-px bg-line">
+              <div className="bg-surface p-4">
+                <div className="flex items-center gap-1.5 text-muted">
+                  <Database className="h-3.5 w-3.5" />
+                  <span className="text-[0.66rem] font-bold tracking-[0.04em]">Advisories</span>
+                </div>
+                <p className="mt-2 text-[1.55rem] font-bold leading-none tracking-tight text-ink">
+                  —
+                </p>
+                <p className="mt-1.5 text-[0.7rem] text-muted">Cross-vendor CVE records</p>
+              </div>
+              <div className="bg-surface p-4">
+                <div className="flex items-center gap-1.5 text-muted">
+                  <Siren className="h-3.5 w-3.5" />
+                  <span className="text-[0.66rem] font-bold tracking-[0.04em]">Known exploited</span>
+                </div>
+                <p className="mt-2 text-[1.55rem] font-bold leading-none tracking-tight text-ink">
+                  —
+                </p>
+                <p className="mt-1.5 text-[0.7rem] text-muted">CISA KEV listed</p>
+              </div>
+              <div className="bg-surface p-4">
+                <div className="flex items-center gap-1.5 text-muted">
+                  <SquaresFour className="h-3.5 w-3.5" />
+                  <span className="text-[0.66rem] font-bold tracking-[0.04em]">Modules</span>
+                </div>
+                <p className="mt-2 text-[1.55rem] font-bold leading-none tracking-tight text-ink">
+                  {modulesQuery.isLoading ? '—' : modules.length.toLocaleString()}
+                </p>
+                <p className="mt-1.5 text-[0.7rem] text-muted">Bounded assessments</p>
+              </div>
+              <div className="bg-surface p-4">
+                <div className="flex items-center gap-1.5 text-muted">
+                  <WarningOctagon className="h-3.5 w-3.5" />
+                  <span className="text-[0.66rem] font-bold tracking-[0.04em]">Critical</span>
+                </div>
+                <p className="mt-2 text-[1.55rem] font-bold leading-none tracking-tight text-ink">
+                  —
+                </p>
+                <p className="mt-1.5 text-[0.7rem] text-muted">Highest severity band</p>
+              </div>
+            </div>
+
+            <div className="border-b border-line px-5 py-3 text-[0.7rem] leading-5 text-muted">
+              Catalog loads on the Intelligence page. Run a scan to see your exposure.
+            </div>
+
+            <div className="flex items-center justify-between gap-4 px-5 py-3">
+              <span className="text-[0.68rem] font-semibold tracking-[0.04em] text-muted">
+                {modulesQuery.isLoading ? 'Loading modules' : `${modules.length} assessment modules`}
+              </span>
+              <Link
+                to="/intelligence"
+                className="inline-flex items-center gap-1.5 text-[0.72rem] font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
+              >
+                Browse catalog
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
         </Container>
       </section>
@@ -475,10 +530,10 @@ export function HomePage() {
               Evidence over alert volume.
             </h2>
             <p className="mt-2 max-w-lg text-[0.85rem] leading-6 text-muted">
-              Findings are limited to what each check can establish.
+              Findings limited to what each check can establish.
             </p>
             <ButtonLink to="/platform" variant="secondary" size="sm" className="mt-4">
-              Review the assessment method
+              Review the method
               <ArrowRight className="h-4 w-4" />
             </ButtonLink>
           </div>
@@ -603,9 +658,9 @@ export function HomePage() {
         <Container>
           <SectionHeading
             align="left"
-            eyebrow="Simple — it's all about you"
+            eyebrow="Core principles"
             title="Built for verifiability, not volume."
-            description="VulnCult keeps scope tight, records evidence and draws a hard line between observable facts and guesses."
+            description="Scope stays tight. Evidence is recorded. Observable facts vs. guesses."
           />
           <div className="grid gap-3 md:grid-cols-3">
             {commitments.map((item) => (
@@ -715,7 +770,7 @@ export function HomePage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <ButtonAnchor href="#scanner" variant="light" size="sm">
-              Start an assessment
+              Start assessment
               <ArrowRight className="h-3.5 w-3.5" />
             </ButtonAnchor>
             <ButtonAnchor
