@@ -249,6 +249,11 @@ export function HomePage() {
     queryFn: api.modules,
     staleTime: 5 * 60_000,
   });
+  const advisoriesQuery = useQuery({
+    queryKey: ['advisory-stats'],
+    queryFn: () => api.advisories({ limit: 1 }),
+    staleTime: 60_000,
+  });
   const plansQuery = useQuery({
     queryKey: ['plans'],
     queryFn: api.plans,
@@ -266,6 +271,7 @@ export function HomePage() {
 
   const modules = modulesQuery.data?.modules ?? [];
   const profileCount = Object.keys(modulesQuery.data?.profiles ?? {}).length;
+  const advisoryStats = advisoriesQuery.data?.stats;
   const fullAccess = Boolean(sessionQuery.data?.entitlements?.full_report);
   const availableProfiles: ScanProfile[] = fullAccess
     ? ['full', 'web', 'transport', 'exposure', 'email', 'edge', 'infrastructure', 'php']
@@ -283,6 +289,16 @@ export function HomePage() {
     {
       value: modulesQuery.isLoading ? '—' : profileCount.toLocaleString(),
       label: 'assessment profiles',
+    },
+    {
+      value: advisoriesQuery.isLoading ? '—' : (advisoryStats?.total ?? 0).toLocaleString(),
+      label: 'catalogued CVEs',
+    },
+    {
+      value: advisoriesQuery.isLoading
+        ? '—'
+        : (advisoryStats?.known_exploited ?? 0).toLocaleString(),
+      label: 'CISA KEV listed',
     },
   ];
 
@@ -364,7 +380,7 @@ export function HomePage() {
                   <span className="text-[0.66rem] font-bold tracking-[0.04em]">Advisories</span>
                 </div>
                 <p className="mt-2 text-[1.55rem] font-bold leading-none tracking-tight text-ink">
-                  —
+                  {advisoriesQuery.isLoading ? '—' : (advisoryStats?.total ?? 0).toLocaleString()}
                 </p>
                 <p className="mt-1.5 text-[0.7rem] text-muted">Cross-vendor CVE records</p>
               </div>
@@ -374,7 +390,7 @@ export function HomePage() {
                   <span className="text-[0.66rem] font-bold tracking-[0.04em]">Known exploited</span>
                 </div>
                 <p className="mt-2 text-[1.55rem] font-bold leading-none tracking-tight text-ink">
-                  —
+                  {advisoriesQuery.isLoading ? '—' : (advisoryStats?.known_exploited ?? 0).toLocaleString()}
                 </p>
                 <p className="mt-1.5 text-[0.7rem] text-muted">CISA KEV listed</p>
               </div>
@@ -394,7 +410,7 @@ export function HomePage() {
                   <span className="text-[0.66rem] font-bold tracking-[0.04em]">Critical</span>
                 </div>
                 <p className="mt-2 text-[1.55rem] font-bold leading-none tracking-tight text-ink">
-                  —
+                  {advisoriesQuery.isLoading ? '—' : (advisoryStats?.severity_counts?.critical ?? 0).toLocaleString()}
                 </p>
                 <p className="mt-1.5 text-[0.7rem] text-muted">Highest severity band</p>
               </div>
