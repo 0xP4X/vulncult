@@ -8,6 +8,8 @@ from django.urls import include, path, re_path
 from django.views.generic import RedirectView
 from django.views.static import serve as static_serve
 
+from django.http import HttpResponseNotFound
+
 from scanner import views
 from scanner.admin_chat import ops_chat, ops_chat_messages
 from scanner.admin_site import admin_site
@@ -54,4 +56,33 @@ public_patterns = [
     re_path(r"^(?P<path>.*)$", views.spa_index, name="spa-index"),
 ]
 
-urlpatterns = public_patterns if settings.SURFACE == "site" else admin_patterns + public_patterns
+# Shared probe. Both apps keep this so a deploy can check the process
+# without exposing the other surface's UI.
+health_patterns = [
+    path("api/health", views.health, name="health"),
+    path("api/health/", views.health, name="health-slash"),
+]
+
+
+def _surface_not_found(request, path: str = ""):
+    response = HttpResponseNotFound("Not found", content_type="text/plain; charset=utf-8")
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+# Catch-all for the admin app. Anything that is not an admin route or the
+# health probe is a hard 404 — the customer SPA is not mounted here at all.
+admin_fallback = [
+    re_path(r"^(?P<path>.*)$", _surface_not_found, name="admin-surface-not-found"),
+]
+
+if settings.SURFACE == "site":
+    urlpatterns = public_patterns
+elif settings.SURFACE == "admin":
+    urlpatterns = admin_patterns + health_patterns + admin_fallback
+else:
+    urlpatterns = admin_patterns + public_patterns

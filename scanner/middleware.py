@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import time
 import uuid
 
@@ -7,6 +8,22 @@ from django.conf import settings
 from django.core.cache import cache
 from django.http import HttpRequest, HttpResponse, HttpResponseNotFound, JsonResponse
 from django.shortcuts import redirect
+
+
+logger = logging.getLogger(__name__)
+
+
+class RequestIDFilter(logging.Filter):
+    """Add request ID to log records from thread-local storage."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        import threading
+        request_id = getattr(threading.current_thread(), "vv_request_id", None)
+        if request_id is None:
+            record.request_id = "-"
+        else:
+            record.request_id = request_id
+        return True
 
 
 class RequestIDMiddleware:
@@ -22,6 +39,12 @@ class RequestIDMiddleware:
         else:
             request_id = uuid.uuid4().hex
         request.vv_request_id = request_id
+        # Add to thread-local for logging
+        import threading
+        if not hasattr(threading.current_thread(), "vv_request_id"):
+            threading.current_thread().vv_request_id = request_id
+        else:
+            threading.current_thread().vv_request_id = request_id
         response = self.get_response(request)
         response.headers["X-Request-ID"] = request_id
         return response
@@ -117,6 +140,9 @@ class SurfaceGuardMiddleware:
     def __call__(self, request: HttpRequest) -> HttpResponse:
         surface = getattr(settings, "SURFACE", "combined")
         admin_path = _is_admin_path(request.path)
+        # Allow health checks on both surfaces
+        if request.path == "/api/health" or request.path == "/api/health/":
+            return self.get_response(request)
         if surface == "site" and admin_path:
             return _harden_surface_response(
                 HttpResponseNotFound("Not found", content_type="text/plain; charset=utf-8")
@@ -145,10 +171,34 @@ class AdminLoginThrottleMiddleware:
         remote = request.META.get("REMOTE_ADDR") or "unknown"
         return f"{self.CACHE_PREFIX}{remote}"
 
+    def _cache_get(self, key: str):
+        """Safely get from cache, returning None on any Redis error."""
+        try:
+            return cache.get(key)
+        except Exception:
+            # Redis unavailable — skip throttling rather than 500
+            return None
+
+    def _cache_set(self, key: str, value: dict, timeout: int) -> bool:
+        """Safely set in cache, returning False on any Redis error."""
+        try:
+            cache.set(key, value, timeout)
+            return True
+        except Exception:
+            return False
+
+    def _cache_delete(self, key: str) -> bool:
+        """Safely delete from cache, returning False on any Redis error."""
+        try:
+            cache.delete(key)
+            return True
+        except Exception:
+            return False
+
     def __call__(self, request: HttpRequest) -> HttpResponse:
         if request.method == "POST" and request.path == "/admin/login/":
             key = self._key(request)
-            state = cache.get(key) or {"count": 0, "started": time.time()}
+            state = self._cache_get(key) or {"count": 0, "started": time.time()}
             if time.time() - state["started"] > self.WINDOW:
                 state = {"count": 0, "started": time.time()}
             if state["count"] >= self.LIMIT:
@@ -163,12 +213,27 @@ class AdminLoginThrottleMiddleware:
 
             response = self.get_response(request)
             if response.status_code in {301, 302}:
-                cache.delete(key)
+                self._cache_delete(key)
             elif response.status_code in {200, 401, 403}:
                 state["count"] += 1
-                cache.set(key, state, self.WINDOW)
+                self._cache_set(key, state, self.WINDOW)
             return response
 
+        return self.get_response(request)
+
+
+import secrets
+
+
+class CSPNonceMiddleware:
+    """Generate CSP nonce early so views can inject it into templates."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        # Generate nonce for CSP
+        request.csp_nonce = secrets.token_urlsafe(16)
         return self.get_response(request)
 
 
@@ -180,6 +245,11 @@ class SecurityHeadersMiddleware:
         request.get_host()
         response = self.get_response(request)
         is_admin = request.path.startswith("/admin/")
+
+        # Remove Server header (Fly.io adds it, we don't need to expose version)
+        if "Server" in response.headers:
+            del response.headers["Server"]
+
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "same-origin" if is_admin else "no-referrer"
@@ -190,11 +260,20 @@ class SecurityHeadersMiddleware:
         response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
         response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
         response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
-        response.headers["Content-Security-Policy"] = (
+
+        # Content-Security-Policy with report-uri if configured
+        # Use nonce for inline scripts (set by spa_index view)
+        nonce = getattr(request, "csp_nonce", None)
+        csp = (
             "default-src 'self'; "
-            "style-src 'self' 'unsafe-inline'; "
+            "style-src 'self'; "
             "font-src 'self' data:; "
-            "script-src 'self'; "
+        )
+        if nonce:
+            csp += f"script-src 'self' 'nonce-{nonce}'; "
+        else:
+            csp += "script-src 'self'; "
+        csp += (
             "img-src 'self' data:; "
             "connect-src 'self'; "
             "manifest-src 'self'; "
@@ -203,6 +282,15 @@ class SecurityHeadersMiddleware:
             "form-action 'self'; "
             "frame-ancestors 'none'"
         )
+        csp_report_uri = getattr(settings, "CSP_REPORT_URI", None)
+        if csp_report_uri:
+            csp += f"; report-uri {csp_report_uri}"
+        response.headers["Content-Security-Policy"] = csp
+
+        # Expect-CT for Certificate Transparency
+        if request.is_secure() and getattr(settings, "SECURE_EXPECT_CT", False):
+            response.headers["Expect-CT"] = 'max-age=86400, enforce, report-uri="https://vulncult.report-uri.com/r/d/ct/enforce"'
+
         if is_admin or request.path.startswith(("/runs/", "/api/runs/")):
             response.headers["X-Robots-Tag"] = "noindex, nofollow"
         if request.is_secure() and settings.SECURE_HSTS_SECONDS:
@@ -220,3 +308,86 @@ class SecurityHeadersMiddleware:
         elif not request.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-cache"
         return response
+
+
+class AdminIPAllowlistMiddleware:
+    """Restrict admin access to allowed IP addresses/CIDRs."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self.allowed_ips = self._parse_allowed_ips()
+
+    def _parse_allowed_ips(self) -> list[str]:
+        """Parse VV_ALLOWED_ADMIN_IPS from settings."""
+        from django.conf import settings
+        raw = getattr(settings, "ALLOWED_ADMIN_IPS", "")
+        if not raw:
+            return []
+        return [ip.strip() for ip in raw.split(",") if ip.strip()]
+
+    def _get_client_ip(self, request: HttpRequest) -> str:
+        xff = request.META.get("HTTP_X_FORWARDED_FOR")
+        if xff:
+            return xff.split(",")[0].strip()
+        return request.META.get("REMOTE_ADDR", "unknown")
+
+    def _ip_matches(self, client_ip: str, allowed: str) -> bool:
+        """Check if client IP matches allowed IP or CIDR."""
+        # Allow wildcard for all IPs
+        if allowed == "*":
+            return True
+        import ipaddress
+        try:
+            client = ipaddress.ip_address(client_ip)
+            if "/" in allowed:
+                network = ipaddress.ip_network(allowed, strict=False)
+                return client in network
+            return client == ipaddress.ip_address(allowed)
+        except ValueError:
+            return False
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        # Only enforce on admin paths
+        if not request.path.startswith("/admin/"):
+            return self.get_response(request)
+
+        # Skip if no allowlist configured (fail-open for safety during setup)
+        if not self.allowed_ips:
+            return self.get_response(request)
+
+        client_ip = self._get_client_ip(request)
+        for allowed in self.allowed_ips:
+            if self._ip_matches(client_ip, allowed):
+                return self.get_response(request)
+
+        logger.warning("Admin access denied for IP: %s", client_ip)
+        return HttpResponseNotFound("Not found", content_type="text/plain; charset=utf-8")
+
+
+class SecurityTxtMiddleware:
+    """Serve security.txt for responsible disclosure."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        if request.path in {"/.well-known/security.txt", "/security.txt"}:
+            from django.conf import settings
+            if not getattr(settings, "SECURITY_TXT_ENABLED", True):
+                return HttpResponseNotFound("Not found")
+
+            from datetime import datetime, timezone as dt_timezone
+            expires = datetime(2027, 10, 23, 0, 0, 0, tzinfo=dt_timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")[:-3] + "Z"
+
+            content = [
+                "Contact: mailto:security@vulncult.com",
+                "Encryption: https://vulncult.com/.well-known/pgp-key.txt",
+                "Acknowledgments: https://vulncult.com/legal/security#acknowledgments",
+                "Preferred-Languages: en",
+                "Canonical: https://vulncult.com/.well-known/security.txt",
+                "Policy: https://vulncult.com/legal/security",
+                "Hiring: https://vulncult.com/careers",
+                f"Expires: {expires}",
+            ]
+            return HttpResponse("\n".join(content), content_type="text/plain; charset=utf-8")
+        return self.get_response(request)

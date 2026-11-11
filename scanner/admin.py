@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from django.contrib import admin
-from django.contrib.auth.admin import GroupAdmin, UserAdmin
-from django.contrib.auth.models import Group, User
+from django.contrib.auth import get_user_model
+from django.contrib.auth.admin import GroupAdmin, UserAdmin as BaseUserAdmin
+from django.contrib.auth.models import Group
 from django.utils import timezone
 
 from .admin_site import admin_site
@@ -25,6 +26,13 @@ from .models import (
     Subscription,
     TrafficEvent,
 )
+
+# Use standard UserAdmin (2FA removed for now)
+BaseUserAdminWith2FA = BaseUserAdmin
+TWO_FACTOR_AVAILABLE = False
+
+
+User = get_user_model()
 
 
 class SubscriptionInline(admin.TabularInline):
@@ -49,8 +57,8 @@ class SubscriptionInline(admin.TabularInline):
     verbose_name_plural = "Subscriptions"
 
 
-class CustomUserAdmin(UserAdmin):
-    inlines = (SubscriptionInline,)
+class CustomUserAdmin(BaseUserAdminWith2FA):
+    inlines = BaseUserAdminWith2FA.inlines + (SubscriptionInline,)
 
     def get_inline_instances(self, request, obj=None):
         if obj is None:

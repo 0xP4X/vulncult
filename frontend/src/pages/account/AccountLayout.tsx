@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createPortal } from 'react-dom';
 import {
   ArrowRight,
   Bug,
@@ -12,6 +13,8 @@ import {
   Gear,
   Globe,
   Key,
+  GithubLogo,
+  GoogleLogo,
   Plugs,
   Plus,
   Scroll,
@@ -132,26 +135,22 @@ function AuthPanel({ next }: { next: string }) {
         className="w-full max-w-[400px] mx-auto"
         aria-hidden="true"
         role="img"
+        style={{ color: 'var(--brand-500)' }}
       >
-        <defs>
-          <clipPath id="scanline-clip">
-            <rect x="45" y="45" width="410" height="410" />
-          </clipPath>
-        </defs>
         <rect width="500" height="500" fill="transparent" />
-        <g color="#e8512e" fill="none" stroke="currentColor" stroke-width="14" stroke-dasharray="1400" stroke-dashoffset="1400" stroke-linejoin="miter" stroke-linecap="square">
+
+        {/* VulnCult mark with built-in floating animation */}
+        <g fill="none" stroke="currentColor" stroke-width="14" stroke-linejoin="miter" stroke-linecap="square">
           <path d="M70 70H430L250 430L165 295" />
           <path d="M70 70L155 185" />
           <path d="M155 185H335L250 355" />
-          <animate attributeName="stroke-dashoffset" values="1400;0;0;1400" dur="4s" repeatCount="indefinite" />
-        </g>
-        <g clip-path="url(#scanline-clip)" color="#e8512e">
-          <rect x="45" y="45" width="410" height="5" fill="currentColor">
-            <animate attributeName="y" values="45;455;45" dur="2.8s" repeatCount="indefinite" />
-          </rect>
-          <rect x="45" y="10" width="410" height="70" fill="currentColor" opacity="0.07">
-            <animate attributeName="y" values="10;420;10" dur="2.8s" repeatCount="indefinite" />
-          </rect>
+          <animateTransform
+            attributeName="transform"
+            type="translate"
+            values="0 0;0 -10;0 0;0 7;0 0"
+            dur="3.2s"
+            repeatCount="indefinite"
+          />
         </g>
       </svg>
     );
@@ -161,11 +160,11 @@ function AuthPanel({ next }: { next: string }) {
     <section className="py-10 sm:py-16">
       <Container>
         <div className="mx-auto grid max-w-[980px] gap-8 lg:grid-cols-[1fr_1.1fr] lg:gap-14">
-          <div className="lg:pt-12 xl:pt-16 flex items-center justify-center">
+          <div className="lg:pt-12 xl:pt-16 flex items-center justify-center min-h-[400px]">
             <AuthIllustration />
           </div>
 
-          <div className="rounded-lg border border-line bg-surface p-6 sm:p-8">
+          <div className="rounded-lg border border-line bg-surface p-6 sm:p-8 flex flex-col justify-center min-h-[420px]">
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 className="font-display text-[1.25rem] font-semibold tracking-tight text-ink">
@@ -186,18 +185,53 @@ function AuthPanel({ next }: { next: string }) {
               </button>
             </div>
 
-            <form className="mt-6 space-y-4" onSubmit={submit}>
-              {mode === 'register' ? (
-                <>
+            <div className="mt-6 space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center gap-2.5 h-10 rounded border border-line bg-surface px-4 text-[0.875rem] font-medium text-ink transition hover:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                  disabled={mutation.isPending}
+                >
+                  <GoogleLogo className="h-5 w-5" />
+                  <span>Continue with Google</span>
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center gap-2.5 h-10 rounded border border-line bg-surface px-4 text-[0.875rem] font-medium text-ink transition hover:bg-surface-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                  disabled={mutation.isPending}
+                >
+                  <GithubLogo className="h-5 w-5" />
+                  <span>Continue with GitHub</span>
+                </button>
+              </div>
+
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-line" />
+                </div>
+                <div className="relative flex justify-center text-sm">
+                  <span className="bg-surface px-2 text-muted">Or continue with email</span>
+                </div>
+              </div>
+
+              <form className="space-y-4" onSubmit={submit}>
+                {/* Register-only fields - always rendered but hidden when not needed */}
+                <div
+                  className={cn(
+                    'space-y-4 transition-all duration-200 ease-out',
+                    mode === 'register' ? 'opacity-100 max-h-96' : 'opacity-0 max-h-0 pointer-events-none -mt-4'
+                  )}
+                >
                   <div>
                     <FieldLabel htmlFor="auth-name">Name</FieldLabel>
                     <input
                       id="auth-name"
                       value={name}
                       onChange={(event) => setName(event.target.value)}
-                      required
+                      required={mode === 'register'}
                       autoComplete="name"
                       className={fieldClass}
+                      disabled={mode !== 'register'}
                     />
                   </div>
                   <div>
@@ -208,97 +242,104 @@ function AuthPanel({ next }: { next: string }) {
                       onChange={(event) => setCompany(event.target.value)}
                       autoComplete="organization"
                       className={fieldClass}
+                      disabled={mode !== 'register'}
                     />
                   </div>
-                </>
-              ) : null}
+                </div>
 
-              <div>
-                <FieldLabel htmlFor="auth-email">Work email</FieldLabel>
-                <input
-                  id="auth-email"
-                  type="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  required
-                  autoComplete="email"
-                  className={fieldClass}
-                />
-              </div>
+                <div>
+                  <FieldLabel htmlFor="auth-email">Work email</FieldLabel>
+                  <input
+                    id="auth-email"
+                    type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    required
+                    autoComplete="email"
+                    className={fieldClass}
+                  />
+                </div>
 
-              <div>
-                <div className="flex items-baseline justify-between gap-3">
-                  <FieldLabel htmlFor="auth-password">Password</FieldLabel>
-                  {mode === 'login' ? (
-                    <Link
-                      to="/reset-password"
-                      className="text-[0.8125rem] font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
-                    >
-                      Forgot password?
-                    </Link>
+                <div>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <FieldLabel htmlFor="auth-password">Password</FieldLabel>
+                    {mode === 'login' ? (
+                      <Link
+                        to="/reset-password"
+                        className="text-[0.8125rem] font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
+                      >
+                        Forgot password?
+                      </Link>
+                    ) : null}
+                  </div>
+                  <input
+                    id="auth-password"
+                    type="password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                    minLength={12}
+                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                    className={fieldClass}
+                  />
+                  {mode === 'register' ? (
+                    <p className="mt-1.5 text-[0.8125rem] leading-5 text-muted">
+                      Use at least 12 characters. A passphrase is ideal.
+                    </p>
                   ) : null}
                 </div>
-                <input
-                  id="auth-password"
-                  type="password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  required
-                  minLength={12}
-                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                  className={fieldClass}
-                />
-                {mode === 'register' ? (
-                  <p className="mt-1.5 text-[0.8125rem] leading-5 text-muted">
-                    Use at least 12 characters. A passphrase is ideal.
+
+                <div
+                  className={cn(
+                    'transition-all duration-200 ease-out',
+                    mode === 'register' ? 'opacity-100 max-h-20' : 'opacity-0 max-h-0 pointer-events-none -mt-4'
+                  )}
+                >
+                  <label className="flex items-start gap-2.5 text-[0.8125rem] leading-6 text-muted">
+                    <input
+                      type="checkbox"
+                      checked={consent}
+                      onChange={(event) => setConsent(event.target.checked)}
+                      className="mt-1 h-4 w-4 shrink-0 rounded border-line accent-brand-500"
+                      disabled={mode !== 'register'}
+                    />
+                    <span>
+                      I agree to the{' '}
+                      <Link to="/legal/terms" className="font-medium text-brand-600 hover:text-brand-700">
+                        Terms
+                      </Link>{' '}
+                      and{' '}
+                      <Link to="/legal/privacy" className="font-medium text-brand-600 hover:text-brand-700">
+                        Privacy Policy
+                      </Link>
+                      .
+                    </span>
+                  </label>
+                </div>
+
+                {error ? (
+                  <p
+                    role="alert"
+                    className="flex items-start gap-2 rounded border border-red-200 bg-red-50 px-3 py-2.5 text-[0.8125rem] font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300"
+                  >
+                    <WarningCircle className="mt-0.5 h-4 w-4 shrink-0" weight="fill" />
+                    {error}
                   </p>
                 ) : null}
-              </div>
 
-              {mode === 'register' ? (
-                <label className="flex items-start gap-2.5 text-[0.8125rem] leading-6 text-muted">
-                  <input
-                    type="checkbox"
-                    checked={consent}
-                    onChange={(event) => setConsent(event.target.checked)}
-                    className="mt-1 h-4 w-4 shrink-0 rounded border-line accent-brand-500"
-                  />
-                  <span>
-                    I agree to the{' '}
-                    <Link to="/legal/terms" className="font-medium text-brand-600 hover:text-brand-700">
-                      Terms
-                    </Link>{' '}
-                    and{' '}
-                    <Link to="/legal/privacy" className="font-medium text-brand-600 hover:text-brand-700">
-                      Privacy Policy
-                    </Link>
-                    .
-                  </span>
-                </label>
-              ) : null}
-
-              {error ? (
-                <p
-                  role="alert"
-                  className="flex items-start gap-2 rounded border border-red-200 bg-red-50 px-3 py-2.5 text-[0.8125rem] font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300"
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={mutation.isPending || (mode === 'register' && !consent)}
                 >
-                  <WarningCircle className="mt-0.5 h-4 w-4 shrink-0" weight="fill" />
-                  {error}
-                </p>
-              ) : null}
-
-              <Button
-                type="submit"
-                className="w-full"
-                disabled={mutation.isPending || (mode === 'register' && !consent)}
-              >
-                {mutation.isPending
-                  ? 'Please wait…'
-                  : mode === 'login'
-                    ? 'Sign in'
-                    : 'Create account'}
-              </Button>
-            </form>
+                  {mutation.isPending
+                    ? 'Please wait…'
+                    : mode === 'login'
+                      ? 'Sign in'
+                      : 'Create account'}
+                </Button>
+              </form>
+            </div>
 
             <p className="mt-5 text-center text-[0.8125rem] leading-6 text-muted">
               The scanner remains available without an account. Signing in only saves reports and
@@ -312,16 +353,51 @@ function AuthPanel({ next }: { next: string }) {
 }
 
 function AccountSkeleton() {
-  return (
-    <Container className="py-10">
-      <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-        <div className="h-72 animate-pulse rounded-lg border border-line bg-surface" />
-        <div className="space-y-4">
-          <div className="h-16 animate-pulse rounded-lg border border-line bg-surface" />
-          <div className="h-56 animate-pulse rounded-lg border border-line bg-surface" />
-        </div>
-      </div>
-    </Container>
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(false), 800);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (!visible) return null;
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-canvas"
+      role="status"
+      aria-label="Loading account dashboard"
+    >
+      <svg
+        viewBox="0 0 500 500"
+        className="w-full max-w-[200px] mx-auto"
+        aria-hidden="true"
+        role="img"
+        style={{ color: 'var(--brand-500)' }}
+      >
+        <defs>
+          <clipPath id="scanline-clip">
+            <rect x="45" y="45" width="410" height="410" />
+          </clipPath>
+        </defs>
+        <rect width="500" height="500" fill="transparent" />
+        <g fill="none" stroke="currentColor" stroke-width="14" stroke-dasharray="1400" stroke-dashoffset="1400" stroke-linejoin="miter" stroke-linecap="square">
+          <path d="M70 70H430L250 430L165 295" />
+          <path d="M70 70L155 185" />
+          <path d="M155 185H335L250 355" />
+          <animate attributeName="stroke-dashoffset" values="1400;0;0;1400" dur="4s" repeatCount="indefinite" />
+        </g>
+        <g clip-path="url(#scanline-clip)">
+          <rect x="45" y="45" width="410" height="5" fill="currentColor">
+            <animate attributeName="y" values="45;455;45" dur="2.8s" repeatCount="indefinite" />
+          </rect>
+          <rect x="45" y="10" width="410" height="70" fill="currentColor" opacity="0.07">
+            <animate attributeName="y" values="10;420;10" dur="2.8s" repeatCount="indefinite" />
+          </rect>
+        </g>
+      </svg>
+    </div>,
+    document.body,
   );
 }
 
@@ -379,9 +455,9 @@ export function AccountLayout() {
       ),
   });
 
-  if (session.isLoading) return <AccountSkeleton />;
+  if (session.isLoading) return createPortal(<AccountSkeleton />, document.body);
   if (!authenticated) return <AuthPanel next={next} />;
-  if (account.isLoading) return <AccountSkeleton />;
+  if (account.isLoading) return createPortal(<AccountSkeleton />, document.body);
   if (account.isError || !account.data) {
     return (
       <Container className="py-12">

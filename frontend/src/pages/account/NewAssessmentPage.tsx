@@ -16,6 +16,7 @@ import { cn, formatRelative } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { ScanForm } from '../../components/ScanForm';
 import { ButtonLink } from '../../components/ui/Button';
+import { ScanProgressScreen } from '../../components/ui/ScanProgressScreen';
 
 export function NewAssessmentPage() {
   const { account } = useAccount();
@@ -123,27 +124,14 @@ export function NewAssessmentPage() {
           />
 
           {activeJob && job.data ? (
-            <div className="mt-4 rounded border border-brand-200 bg-brand-50/50 p-4 dark:border-brand-500/25 dark:bg-brand-500/[0.06]">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[0.78rem] font-bold text-ink">{job.data.stage}</p>
-                  <p className="mt-0.5 text-[0.68rem] text-muted">
-                    {job.data.status === 'queued'
-                      ? 'Your assessment is queued and will start automatically.'
-                      : 'Checks are running against the authorized target. The report will appear in reports when complete.'}
-                  </p>
-                </div>
-                <span className="text-[0.74rem] font-bold tabular-nums text-brand-700 dark:text-brand-300">
-                  {job.data.progress}%
-                </span>
-              </div>
-              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-brand-100 dark:bg-brand-500/15">
-                <div
-                  className="h-full rounded-full bg-brand-600 transition-[width] duration-500"
-                  style={{ width: `${Math.max(3, job.data.progress)}%` }}
-                />
-              </div>
-            </div>
+            <ScanProgressScreen
+              progress={job.data.progress}
+              stage={job.data.stage}
+              currentModule={job.data.current_module}
+              totalModules={job.data.total_modules}
+              estimatedTimeRemaining={job.data.estimated_time_remaining}
+              modulesCompleted={job.data.modules_completed}
+            />
           ) : null}
 
           {limitReached ? (

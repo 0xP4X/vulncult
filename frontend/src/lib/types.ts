@@ -692,6 +692,10 @@ export interface AssessmentJob {
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
+  current_module?: string;
+  total_modules?: number;
+  estimated_time_remaining?: number;
+  modules_completed?: number;
 }
 
 export interface CreateApiKeyResponse {

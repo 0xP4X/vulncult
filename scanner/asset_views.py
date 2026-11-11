@@ -150,6 +150,28 @@ def asset_update(request, asset_id: int) -> JsonResponse:
     return JsonResponse({"ok": True, "asset": row.to_public()})
 
 
+@require_POST
+@require_same_origin
+def asset_delete(request, asset_id: int) -> JsonResponse:
+    user = _current_user(request)
+    if user is None:
+        return error("sign in required", 401)
+    row = user.assets.filter(pk=asset_id).first()
+    if row is None:
+        return error("asset not found", 404)
+    hostname = row.hostname
+    row.delete()
+    audit.log_audit(
+        "asset_deleted",
+        resource_type="asset",
+        resource_id=str(asset_id),
+        actor=user,
+        request=request,
+        metadata={"hostname": hostname},
+    )
+    return JsonResponse({"ok": True})
+
+
 def seed_asset_from_run(user, run) -> None:
     """Call after saving a run to keep the asset inventory fresh."""
     try:

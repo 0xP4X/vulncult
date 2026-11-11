@@ -353,6 +353,27 @@ def schedule_update(request: HttpRequest, schedule_id: int) -> JsonResponse:
     return JsonResponse({"ok": True, "schedule": schedule.to_public()})
 
 
+@require_POST
+@require_same_origin
+def schedule_delete(request: HttpRequest, schedule_id: int) -> JsonResponse:
+    user = _current_user(request)
+    if user is None:
+        return error("sign in required", 401)
+    schedule = user.scan_schedules.filter(pk=schedule_id).first()
+    if schedule is None:
+        return error("schedule not found", 404)
+    schedule.delete()
+    audit.log_audit(
+        "scan_schedule_deleted",
+        resource_type="scan_schedule",
+        resource_id=str(schedule_id),
+        actor=user,
+        request=request,
+        metadata={"target": schedule.target, "frequency": schedule.frequency},
+    )
+    return JsonResponse({"ok": True})
+
+
 # ---------------------------------------------------------------------------
 # Audit log (own account only)
 # ---------------------------------------------------------------------------

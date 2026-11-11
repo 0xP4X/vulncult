@@ -11,11 +11,11 @@ html[data-theme="light"] {
     --body-medium-color: #24292f;
     --body-loud-color: #191c20;
 
-    --header-color: #ffffff;
-    --header-branding-color: #ffffff;
-    --header-branding-link-color: #ffffff;
-    --header-bg: #0b0b0c;
-    --header-link-color: #ffffff;
+    --header-color: #191c20;
+    --header-branding-color: #0d8a63;
+    --header-branding-link-color: #191c20;
+    --header-bg: #ffffff;
+    --header-link-color: #191c20;
 
     --breadcrumbs-fg: #cbd5e1;
     --breadcrumbs-link-fg: #ffffff;
@@ -181,42 +181,61 @@ body.vc-admin {
 
 #header {
     min-height: 64px;
-    padding: 0 24px;
+    padding: 10px 20px;
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: 24px;
+    gap: 12px 20px;
     background: var(--header-bg);
+    color: var(--header-color);
+    overflow: visible;
 }
 
-.theme-toggle {
+/* Theme toggle on the right of the header bar */
+#header .theme-toggle,
+button.theme-toggle {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: auto;
     height: auto;
-    margin-left: 12px;
-    padding: 2px;
-    border: none;
-    border-radius: 0;
+    min-width: 32px;
+    min-height: 32px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    box-shadow: none;
     background: transparent;
-    color: var(--header-link-color, rgba(255, 255, 255, 0.8));
+    color: var(--header-color);
     cursor: pointer;
+    line-height: 0;
+    vertical-align: middle;
+    overflow: visible;
+    transition: background-color 120ms ease;
 }
 
-.theme-toggle:hover {
-    background: transparent;
+#header .theme-toggle:hover,
+#header .theme-toggle:focus-visible,
+button.theme-toggle:hover,
+button.theme-toggle:focus-visible {
+    background: rgba(255, 255, 255, 0.10);
     color: var(--accent);
+    outline: none;
 }
 
-.theme-toggle svg {
-    width: 18px;
-    height: 18px;
+#header .theme-toggle svg,
+button.theme-toggle svg {
+    width: 20px;
+    height: 20px;
+    fill: currentColor;
     display: none;
 }
 
 html[data-theme="dark"] .theme-toggle svg.theme-icon-when-dark,
-html[data-theme="light"] .theme-toggle svg.theme-icon-when-light {
+html[data-theme="light"] .theme-toggle svg.theme-icon-when-light,
+html[data-theme="auto"] .theme-toggle svg.theme-icon-when-auto {
     display: block;
 }
 
@@ -244,7 +263,7 @@ html[data-theme="light"] .theme-toggle svg.theme-icon-when-light {
     display: inline-flex;
     align-items: center;
     gap: 9px;
-    color: #ffffff !important;
+    color: var(--header-color) !important;
     text-decoration: none;
 }
 
@@ -280,9 +299,9 @@ html[data-theme="light"] .theme-toggle svg.theme-icon-when-light {
 
 .vc-brand-tag {
     padding: 3px 7px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    border: 1px solid color-mix(in srgb, var(--header-color) 22%, transparent);
     border-radius: 3px;
-    color: rgba(255, 255, 255, 0.66);
+    color: color-mix(in srgb, var(--header-color) 66%, transparent);
     font-size: 9px;
     font-weight: 600;
     letter-spacing: 0.13em;
@@ -290,35 +309,32 @@ html[data-theme="light"] .theme-toggle svg.theme-icon-when-light {
 }
 
 #user-tools {
-    margin: 0;
-    color: rgba(255, 255, 255, 0.68);
-    font-size: 11px;
-    letter-spacing: 0.01em;
-    text-align: right;
+    display: none;
 }
 
 #user-tools a {
-    color: #ffffff;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+    color: var(--header-color);
+    border-bottom: 1px solid color-mix(in srgb, var(--header-color) 30%, transparent);
 }
 
 #user-tools a:hover {
     border-bottom-color: var(--accent);
-    color: #ffffff;
+    color: var(--header-color);
 }
 
 .vc-global-links {
     display: flex;
     align-items: center;
-    gap: 18px;
-    margin-left: auto;
-    margin-right: 24px;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin: 0;
+    min-width: 0;
 }
 
 .vc-global-links a,
 .vc-global-links a:link,
 .vc-global-links a:visited {
-    color: rgba(255, 255, 255, 0.76);
+    color: color-mix(in srgb, var(--header-color) 76%, transparent);
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.03em;
@@ -543,6 +559,26 @@ div.breadcrumbs {
     color: var(--vc-ink);
 }
 
+/* User tools in sidebar */
+.vc-user-tools a:hover,
+.vc-user-tools button:hover {
+    background: var(--vc-surface-2);
+    text-decoration: none;
+}
+
+.vc-user-tools a:focus-visible,
+.vc-user-tools button:focus-visible {
+    outline: 2px solid var(--vc-accent);
+    outline-offset: -2px;
+}
+
+/* Ensure theme toggle icons display correctly */
+html[data-theme="dark"] .theme-toggle svg.theme-icon-when-dark,
+html[data-theme="light"] .theme-toggle svg.theme-icon-when-light,
+html[data-theme="auto"] .theme-toggle svg.theme-icon-when-auto {
+    display: block;
+}
+
 .button,
 input[type="submit"],
 input[type="button"],
@@ -702,12 +738,12 @@ select,
 }
 
 .vc-kpi-note {
-    overflow: hidden;
+    overflow: visible;
     color: var(--vc-muted);
     font-size: 10.5px;
-    line-height: 1.35;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 
 .vc-grid {
@@ -1285,6 +1321,11 @@ html[data-theme="dark"] .vc-severity-low {
 }
 
 @media (max-width: 1240px) {
+    .vc-page-head {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
     .vc-kpis {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
@@ -1297,26 +1338,29 @@ html[data-theme="dark"] .vc-severity-low {
 
 @media (max-width: 1024px) {
     #header {
-        flex-direction: row;
         align-items: center;
-        justify-content: space-between;
         min-height: 64px;
-        padding: 0 20px;
+        padding: 10px 16px;
     }
 
     #header #branding {
         margin: 0;
     }
 
+    .vc-global-links {
+        order: 3;
+        flex-basis: 100%;
+    }
+
     #user-tools {
-        margin: 0;
+        margin-left: auto;
         text-align: right;
     }
 }
 
 @media (max-width: 900px) {
     .vc-global-links {
-        display: none;
+        display: flex;
     }
 
     .vc-page-head {

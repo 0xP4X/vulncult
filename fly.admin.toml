@@ -1,40 +1,75 @@
+# fly.admin.toml - Admin/Control Panel Configuration
+# =============================================================================
+# App: vulncult-admin (operator console only)
+# Region: Singapore (primary)
+# Separate app for security isolation
+# =============================================================================
+
 app = 'vulncult-admin'
 primary_region = 'sin'
-console_command = '/code/manage.py shell'
+
+# Admin only needs primary region (lower traffic)
+regions = ['sin']
 
 [build]
 
 [deploy]
   release_command = 'python manage.py migrate --noinput'
+  strategy = 'rolling'
 
 [env]
   PORT = '8000'
   VV_ENV = 'production'
   VV_DEBUG = 'false'
   VV_SURFACE = 'admin'
-  VV_SITE_URL = 'https://vulncult.fly.dev'
-  VV_ALLOWED_HOSTS = 'vulncult-admin.fly.dev'
-  VV_CSRF_TRUSTED_ORIGINS = 'https://vulncult-admin.fly.dev'
+  # VV_SITE_URL, VV_ALLOWED_HOSTS, VV_CSRF_TRUSTED_ORIGINS set via secrets
+  # VV_SECRET_KEY set via secrets
   VV_SECURE_COOKIES = 'true'
   VV_SSL_REDIRECT = 'true'
   VV_TRUST_PROXY = 'true'
-  VV_DATABASE_URL = 'libsql://vulncult-db-vulncult.aws-ap-southeast-1.turso.io'
-  VV_VERIFY_SCOPE = 'configured'
+  VV_HSTS_SECONDS = '31536000'
+  VV_HSTS_INCLUDE_SUBDOMAINS = 'true'
+  VV_HSTS_PRELOAD = 'true'
+  VV_RATE_LIMIT_BACKEND = 'cache'
+  # VV_REDIS_URL set via secrets
+  VV_SESSION_AGE = '900'            # 15 minutes for admin (shorter!)
+  VV_ADMIN_SESSION_AGE = '900'      # Explicit admin session age
+  VV_LOG_LEVEL = 'INFO'
+  VV_LOG_FORMAT = 'json'
+  VV_SECURITY_TXT_ENABLED = 'true'
+  # VV_DATABASE_URL, VV_TURSO_AUTH_TOKEN set via secrets
+  VV_DATABASE_CONN_MAX_AGE = '300'
+  # Email settings via secrets
+  VV_EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+  VV_EMAIL_PORT = '587'
+  VV_EMAIL_USE_TLS = 'true'
+  VV_REQUIRE_VERIFIED_EMAIL = 'true'
+  # VV_ALLOWED_ADMIN_IPS set via secrets (RECOMMENDED for admin)
 
 [http_service]
   internal_port = 8000
   force_https = true
   auto_stop_machines = 'stop'
   auto_start_machines = true
-  min_machines_running = 0
+  min_machines_running = 1
   processes = ['app']
 
 [[vm]]
-  memory = '1gb'
+  memory = '512mb'
   cpu_kind = 'shared'
   cpus = 1
-  memory_mb = 1024
 
 [[statics]]
   guest_path = '/code/static'
   url_prefix = '/static/'
+
+# Scale configuration
+[[services]]
+  protocol = 'tcp'
+  internal_port = 8000
+  [[services.ports]]
+    port = 80
+    handlers = ['http']
+  [[services.ports]]
+    port = 443
+    handlers = ['tls', 'http']

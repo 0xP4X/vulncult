@@ -12,8 +12,12 @@ from .dashboard import dashboard_context
 class VulnCultAdminSite(AdminSite):
     site_header = "VulnCult Control"
     site_title = "VulnCult Control"
-    index_title = "Operational overview"
-    index_template = "admin/dashboard.html"
+    index_title = "Dashboard"
+    # Project templates/ wins over scanner/templates, so a bare
+    # "admin/dashboard.html" would render the operations dashboard that
+    # expects business and traffic snapshots. The Control index lives in
+    # the scanner app and reads dashboard_context() plus the snapshots.
+    index_template = "admin/control_dashboard.html"
     login_template = "admin/control_login.html"
 
     def each_context(self, request):
@@ -37,34 +41,34 @@ class VulnCultAdminSite(AdminSite):
             "activity": activity_feed(10),
             **(extra_context or {}),
         }
-        return self._render(request, self.index_template, "Operational overview", **context)
+        return self._render(request, self.index_template, "Dashboard", **context)
 
-    def business_view(self, request):
-        return self._render(
-            request,
-            "admin/business.html",
-            "Business control",
-            business=business_snapshot(),
-            traffic=traffic_snapshot(),
-            activity=activity_feed(8),
-        )
+    def business(self, request, extra_context=None):
+        context = {
+            **dashboard_context(),
+            "business": business_snapshot(),
+            "activity": activity_feed(10),
+            **(extra_context or {}),
+        }
+        return self._render(request, "admin/business.html", "Business", **context)
 
-    def traffic_view(self, request):
-        return self._render(
-            request,
-            "admin/traffic.html",
-            "Traffic control",
-            traffic=traffic_snapshot(),
-            business=business_snapshot(),
-            activity=activity_feed(8),
-        )
+    def traffic(self, request, extra_context=None):
+        context = {
+            **dashboard_context(),
+            "traffic": traffic_snapshot(),
+            "activity": activity_feed(10),
+            **(extra_context or {}),
+        }
+        return self._render(request, "admin/traffic.html", "Traffic", **context)
 
     def get_urls(self):
-        custom = [
-            path("business/", self.admin_view(self.business_view), name="business"),
-            path("traffic/", self.admin_view(self.traffic_view), name="traffic"),
+        urls = super().get_urls()
+        urls = [
+            path("business/", self.admin_view(self.business), name="business"),
+            path("traffic/", self.admin_view(self.traffic), name="traffic"),
+            *urls,
         ]
-        return custom + super().get_urls()
+        return urls
 
 
 admin_site = VulnCultAdminSite(name="admin")

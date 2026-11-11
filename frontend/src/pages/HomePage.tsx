@@ -1,4 +1,5 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -27,7 +28,7 @@ import {
   type Icon,
 } from '@phosphor-icons/react';
 import { api } from '../lib/api';
-import type { Plan, ScanProfile, VerifyPayload } from '../lib/types';
+import type { Plan, ScanProfile, VerifyPayload, AssessmentJob } from '../lib/types';
 import { cn } from '../lib/utils';
 import { Container } from '../components/ui/Container';
 import { SectionHeading } from '../components/ui/SectionHeading';
@@ -35,6 +36,7 @@ import { ButtonAnchor, ButtonLink } from '../components/ui/Button';
 import { ScanForm } from '../components/ScanForm';
 import { saveRunLocally } from '../lib/history';
 import { Logo } from '../components/ui/Logo';
+import { ScanProgressScreen } from '../components/ui/ScanProgressScreen';
 
 const moduleIcons: Record<string, Icon> = {
   headers: ListChecks,
@@ -261,6 +263,8 @@ export function HomePage() {
     retry: false,
   });
 
+  const [jobId, setJobId] = useState(() => window.sessionStorage.getItem('vulncult.activeAssessment') ?? '');
+
   const mutation = useMutation({
     mutationFn: api.verify,
     onSuccess: (run) => {
@@ -268,6 +272,31 @@ export function HomePage() {
       navigate(`/runs/${run.id}`);
     },
   });
+
+  const queueMutation = useMutation({
+    mutationFn: (p: VerifyPayload) => api.createAssessment(p),
+    onSuccess: (job) => {
+      window.sessionStorage.setItem('vulncult.activeAssessment', job.id);
+      setJobId(job.id);
+    },
+  });
+
+  const job = useQuery({
+    queryKey: ['assessment-job', jobId],
+    queryFn: () => api.assessmentJob(jobId),
+    enabled: Boolean(jobId),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status === 'succeeded' || status === 'failed' ? false : 1500;
+    },
+  });
+
+  useEffect(() => {
+    if (job.data?.status === 'succeeded' && job.data.run_id) {
+      window.sessionStorage.removeItem('vulncult.activeAssessment');
+      navigate(`/runs/${job.data.run_id}`);
+    }
+  }, [job.data, navigate]);
 
   const modules = modulesQuery.data?.modules ?? [];
   const profileCount = Object.keys(modulesQuery.data?.profiles ?? {}).length;
@@ -307,6 +336,10 @@ export function HomePage() {
     mutation.mutate(payload);
   }
 
+  function handleQueue(payload: VerifyPayload) {
+    queueMutation.mutate(payload);
+  }
+
   function planPath(plan: Plan) {
     if (plan.slug === 'business') return '/checkout/business';
     if (plan.slug === 'enterprise') return '/contact-sales';
@@ -334,12 +367,23 @@ export function HomePage() {
 
             <ScanForm
               key={sessionQuery.data?.authenticated ? 'authenticated' : 'anonymous'}
-              loading={mutation.isPending}
-              serverError={mutation.isError ? mutation.error.message : null}
-              onRun={handleRun}
+              loading={mutation.isPending || job.isLoading || Boolean(job.data?.status && !['succeeded', 'failed'].includes(job.data.status))}
+              serverError={mutation.isError ? mutation.error.message : job.data?.status === 'failed' ? job.data.error || 'The assessment failed.' : null}
+              onRun={fullAccess ? handleQueue : handleRun}
               profiles={availableProfiles}
               initialProfile={fullAccess ? 'full' : 'free'}
             />
+
+            {job.data && job.data.status && !['succeeded', 'failed'].includes(job.data.status) ? (
+              <ScanProgressScreen
+                progress={job.data.progress}
+                stage={job.data.stage}
+                currentModule={job.data.current_module}
+                totalModules={job.data.total_modules}
+                estimatedTimeRemaining={job.data.estimated_time_remaining}
+                modulesCompleted={job.data.modules_completed}
+              />
+            ) : null}
 
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[0.74rem] font-medium text-muted">
               {[

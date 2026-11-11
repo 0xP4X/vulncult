@@ -46,6 +46,11 @@ urlpatterns = [
         enterprise_views.schedule_update,
         name="account-schedule-update",
     ),
+    path(
+        "account/schedules/<int:schedule_id>/delete",
+        enterprise_views.schedule_delete,
+        name="account-schedule-delete",
+    ),
     path("account/audit", enterprise_views.audit_list, name="account-audit"),
     path(
         "runs/<str:run_id>/compliance",
@@ -64,6 +69,11 @@ urlpatterns = [
         "account/assets/<int:asset_id>",
         asset_views.asset_update,
         name="account-asset-update",
+    ),
+    path(
+        "account/assets/<int:asset_id>/delete",
+        asset_views.asset_delete,
+        name="account-asset-delete",
     ),
     # SSO management (staff only)
     path("sso/config", sso_views.sso_config, name="sso-config"),

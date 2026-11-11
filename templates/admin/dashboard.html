@@ -1,0 +1,364 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}{{ block.super }}
+<link rel="stylesheet" href="{% static 'admin/vulncult-admin.css' %}">
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="dashboard-root">
+  <!-- KPI Row -->
+  <section class="kpi-grid" aria-label="Key metrics">
+    <article class="kpi-card">
+      <header>
+        <span class="kpi-label">{% trans "Total assessments" %}</span>
+        <span class="kpi-trend neutral" aria-hidden="true">—</span>
+      </header>
+      <div class="kpi-value">{{ dashboard.total_runs|default:"0" }}</div>
+      <div class="kpi-sub">
+        <span>{% trans "7 days" %}: {{ dashboard.runs_7d|default:"0" }}</span>
+        <span>{% trans "24 hours" %}: {{ dashboard.runs_24h|default:"0" }}</span>
+      </div>
+    </article>
+
+    <article class="kpi-card">
+      <header>
+        <span class="kpi-label">{% trans "Total findings" %}</span>
+        <span class="kpi-trend neutral" aria-hidden="true">—</span>
+      </header>
+      <div class="kpi-value">{{ dashboard.findings_total|default:"0" }}</div>
+      <div class="kpi-sub">
+        <span>{% trans "7 days" %}: {{ dashboard.findings_7d|default:"0" }}</span>
+        <span>{% trans "Critical runs" %}: {{ dashboard.critical_runs|default:"0" }}</span>
+      </div>
+    </article>
+
+    <article class="kpi-card">
+      <header>
+        <span class="kpi-label">{% trans "Advisories catalogued" %}</span>
+        <span class="kpi-trend neutral" aria-hidden="true">—</span>
+      </header>
+      <div class="kpi-value">{{ dashboard.advisory_total|default:"0" }}</div>
+      <div class="kpi-sub">
+        <span>{% trans "Known exploited (KEV)" %}: {{ dashboard.known_exploited|default:"0" }}</span>
+        <span>{% trans "With checks" %}: {{ dashboard.with_checks|default:"0" }}</span>
+      </div>
+    </article>
+
+    <article class="kpi-card">
+      <header>
+        <span class="kpi-label">{% trans "Active subscriptions" %}</span>
+        <span class="kpi-trend neutral" aria-hidden="true">—</span>
+      </header>
+      <div class="kpi-value">{{ dashboard.active_subscriptions|default:"0" }}</div>
+      <div class="kpi-sub">
+        <span>{% trans "MRR" %}: ${{ dashboard.mrr|default:"0"|floatformat:2 }}</span>
+        <span>{% trans "ARPU" %}: ${{ dashboard.arpu|default:"0"|floatformat:2 }}</span>
+      </div>
+    </article>
+  </section>
+
+  <!-- Main grid: severity + activity -->
+  <section class="dashboard-grid" aria-label="Dashboard charts">
+    <!-- Severity donut -->
+    <article class="chart-card">
+      <header>
+        <h2>{% trans "Advisory severity distribution" %}</h2>
+        <p class="chart-caption">{% trans "All catalogued advisories by severity" %}</p>
+      </header>
+      <div class="chart-wrapper">
+        {% if dashboard.severity_total > 0 %}
+        <svg class="severity-donut" viewBox="0 0 140 140" role="img" aria-label="Severity distribution donut chart">
+          <circle class="donut-bg" cx="70" cy="70" r="46" fill="none" stroke="var(--line)" stroke-width="8" />
+          {% for segment in dashboard.severity_segments %}
+          <circle class="donut-segment"
+            cx="70" cy="70" r="46"
+            fill="none"
+            stroke="{{ segment.color }}"
+            stroke-width="8"
+            stroke-dasharray="{{ segment.dash }} {{ segment.gap }}"
+            stroke-dashoffset="{{ segment.offset }}"
+            style="transform: rotate(-90deg); transform-origin: 70px 70px;"
+            aria-label="{{ segment.label }}: {{ segment.count }} ({{ segment.percent }}%)"
+          />
+          {% endfor %}
+        </svg>
+        <ul class="severity-legend" role="list">
+          {% for segment in dashboard.severity_segments %}
+          <li>
+            <span class="legend-swatch" style="background: {{ segment.color }}"></span>
+            <span class="legend-label">{{ segment.label }}</span>
+            <span class="legend-count">{{ segment.count }}</span>
+            <span class="legend-percent">{{ segment.percent }}%</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="empty-state">{% trans "No advisory data yet" %}</div>
+        {% endif %}
+      </div>
+    </article>
+
+    <!-- Activity bars -->
+    <article class="chart-card wide">
+      <header>
+        <h2>{% trans "Assessment activity (14 days)" %}</h2>
+        <p class="chart-caption">{% trans "Daily assessment runs" %}</p>
+      </header>
+      <div class="chart-wrapper">
+        {% if dashboard.activity_total > 0 %}
+        <svg class="activity-bars" viewBox="0 0 580 140" role="img" aria-label="Daily assessment activity bar chart">
+          {% for day in dashboard.activity %}
+          <g class="bar-group" data-label="{{ day.label }}">
+            <rect class="activity-bar"
+              x="{{ day.x }}" y="{{ day.y }}"
+              width="28" height="{{ day.height }}"
+              fill="var(--brand-500)"
+              rx="2"
+              aria-label="{{ day.label }}: {{ day.count }} assessments"
+            />
+            {% if day.show_label %}
+            <text x="{{ day.x|add:14 }}" y="135" text-anchor="middle" class="axis-label">{{ day.short_label }}</text>
+            {% endif %}
+            {% if day.count > 0 %}
+            <text x="{{ day.x|add:14 }}" y="{{ day.y|add:'-4' }}" text-anchor="middle" class="bar-value">{{ day.count }}</text>
+            {% endif %}
+          </g>
+          {% endfor %}
+        </svg>
+        {% else %}
+        <div class="empty-state">{% trans "No activity in the last 14 days" %}</div>
+        {% endif %}
+      </div>
+    </article>
+  </section>
+
+  <!-- Second row: revenue + funnel -->
+  <section class="dashboard-grid" aria-label="Business charts">
+    <!-- Revenue/leads monthly -->
+    <article class="chart-card wide">
+      <header>
+        <h2>{% trans "Revenue & leads (12 months)" %}</h2>
+        <p class="chart-caption">{% trans "Monthly collected revenue and new leads" %}</p>
+      </header>
+      <div class="chart-wrapper">
+        {% if business.monthly %}
+        <svg class="revenue-leads" viewBox="0 0 700 180" role="img" aria-label="Monthly revenue and leads chart">
+          <!-- Revenue bars -->
+          {% for month in business.monthly %}
+          {% if month.revenue > 0 %}
+          <rect class="revenue-bar"
+            x="{{ month.x }}" y="{{ month.y }}"
+            width="36" height="{{ month.height }}"
+            fill="var(--brand-500)"
+            rx="2"
+            opacity="0.85"
+            aria-label="{{ month.full_label }}: ${{ month.revenue }}"
+          />
+          {% endif %}
+          {% endfor %}
+          <!-- Leads line -->
+          <path class="leads-line"
+            d="{{ business.lead_line_path }}"
+            fill="none"
+            stroke="#22d3ee"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          />
+          {% for month in business.monthly %}
+          {% if month.leads > 0 %}
+          <circle class="leads-dot"
+            cx="{{ month.x|add:18 }}" cy="{{ month.lead_y }}"
+            r="4"
+            fill="#22d3ee"
+            aria-label="{{ month.full_label }}: {{ month.leads }} leads"
+          />
+          {% endif %}
+          <text x="{{ month.x|add:18 }}" y="172" text-anchor="middle" class="axis-label">{{ month.label }}</text>
+          {% endfor %}
+          <!-- Legend -->
+          <g class="chart-legend" transform="translate(20, 10)">
+            <rect x="0" y="0" width="12" height="12" fill="var(--brand-500)" opacity="0.85" rx="2"/>
+            <text x="18" y="9" class="legend-text">{% trans "Revenue" %}</text>
+            <circle cx="6" cy="30" r="4" fill="#22d3ee"/>
+            <text x="18" y="33" class="legend-text">{% trans "Leads" %}</text>
+          </g>
+        </svg>
+        {% else %}
+        <div class="empty-state">{% trans "No revenue data yet" %}</div>
+        {% endif %}
+      </div>
+    </article>
+
+    <!-- Conversion funnel -->
+    <article class="chart-card">
+      <header>
+        <h2>{% trans "Conversion funnel (30 days)" %}</h2>
+        <p class="chart-caption">{% trans "Pricing views → Upgrade clicks → Leads" %}</p>
+      </header>
+      <div class="chart-wrapper">
+        {% if traffic.funnel %}
+        <div class="funnel">
+          {% for stage in traffic.funnel %}
+          <div class="funnel-stage">
+            <div class="funnel-bar-wrapper">
+              <div class="funnel-bar" style="width: {{ stage.percent }}%; background: var(--brand-500);"></div>
+            </div>
+            <div class="funnel-label">{{ stage.label }}</div>
+            <div class="funnel-stats">
+              <span class="funnel-count">{{ stage.count }}</span>
+              <span class="funnel-percent">{{ stage.percent }}%</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <p class="funnel-basis">{% trans "Basis" %}: {{ traffic.funnel_basis }}</p>
+        {% else %}
+        <div class="empty-state">{% trans "No funnel data yet" %}</div>
+        {% endif %}
+      </div>
+    </article>
+  </section>
+
+  <!-- Third row: status rows + top paths -->
+  <section class="dashboard-grid" aria-label="Operational tables">
+    <!-- API status codes -->
+    <article class="chart-card wide">
+      <header>
+        <h2>{% trans "API status codes (14 days)" %}</h2>
+        <p class="chart-caption">{% trans "Top response codes by volume" %}</p>
+      </header>
+      <div class="chart-wrapper">
+        {% if traffic.status_rows %}
+        <table class="status-table" role="table">
+          <thead>
+            <tr>
+              <th scope="col">{% trans "Code" %}</th>
+              <th scope="col">{% trans "Count" %}</th>
+              <th scope="col">{% trans "Share" %}</th>
+              <th scope="col">{% trans "Band" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in traffic.status_rows %}
+            <tr>
+              <td><code>{{ row.code }}</code></td>
+              <td>{{ row.count }}</td>
+              <td>{{ row.percent }}%</td>
+              <td><span class="status-badge status-{{ row.band }}">{{ row.band|capfirst }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">{% trans "No API traffic yet" %}</div>
+        {% endif %}
+      </div>
+    </article>
+
+    <!-- Top paths -->
+    <article class="chart-card wide">
+      <header>
+        <h2>{% trans "Top pages (14 days)" %}</h2>
+        <p class="chart-caption">{% trans "Most viewed paths" %}</p>
+      </header>
+      <div class="chart-wrapper">
+        {% if traffic.top_paths %}
+        <table class="status-table" role="table">
+          <thead>
+            <tr>
+              <th scope="col">{% trans "Path" %}</th>
+              <th scope="col">{% trans "Views" %}</th>
+              <th scope="col">{% trans "Unique" %}</th>
+              <th scope="col">{% trans "Share" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in traffic.top_paths %}
+            <tr>
+              <td><code>{{ row.path }}</code></td>
+              <td>{{ row.views }}</td>
+              <td>{{ row.unique }}</td>
+              <td>{{ row.percent }}%</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state">{% trans "No page views yet" %}</div>
+        {% endif %}
+      </div>
+    </article>
+  </section>
+
+  <!-- Activity feed -->
+  <section class="activity-feed-section" aria-label="Recent activity">
+    <header>
+      <h2>{% trans "Recent activity" %}</h2>
+      <p class="chart-caption">{% trans "Latest assessments, leads, billing events, and operator messages" %}</p>
+    </header>
+    <div class="activity-list">
+      {% for item in activity %}
+      <article class="activity-item">
+        <span class="activity-kind kind-{{ item.kind }}">{{ item.kind|capfirst }}</span>
+        <div class="activity-content">
+          <h3>{{ item.title }}</h3>
+          <p>{{ item.detail }}</p>
+        </div>
+        <time class="activity-time" datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|timesince }} {% trans "ago" %}</time>
+      </article>
+      {% empty %}
+      <div class="empty-state">{% trans "No recent activity" %}</div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Recent objects quick links -->
+  <section class="quick-links" aria-label="Quick links">
+    <div class="quick-link-group">
+      <h3>{% trans "Recent assessments" %}</h3>
+      <ul>
+        {% for run in dashboard.recent_runs %}
+        <li><a href="{% url 'admin:scanner_run_change' run.id %}">{{ run.target }} — {{ run.risk|capfirst }} ({{ run.findings }} findings)</a></li>
+        {% empty %}
+        <li class="empty">{% trans "No assessments yet" %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="quick-link-group">
+      <h3>{% trans "Recent leads" %}</h3>
+      <ul>
+        {% for lead in business.recent_leads %}
+        <li><a href="{% url 'admin:scanner_lead_change' lead.id %}">{{ lead.name }} — {{ lead.company|default:lead.email }}</a></li>
+        {% empty %}
+        <li class="empty">{% trans "No leads yet" %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="quick-link-group">
+      <h3>{% trans "Recent subscriptions" %}</h3>
+      <ul>
+        {% for sub in business.recent_subscriptions %}
+        <li><a href="{% url 'admin:scanner_subscription_change' sub.id %}">{{ sub.plan.name }} — {{ sub.get_status_display }}</a></li>
+        {% empty %}
+        <li class="empty">{% trans "No subscriptions yet" %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="quick-link-group">
+      <h3>{% trans "Recent advisories" %}</h3>
+      <ul>
+        {% for adv in dashboard.recent_advisories %}
+        <li><a href="{% url 'admin:scanner_advisory_change' adv.id %}">{{ adv.cve_id }} — {{ adv.severity|capfirst }}</a></li>
+        {% empty %}
+        <li class="empty">{% trans "No advisories yet" %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+</div>
+{% endblock %}

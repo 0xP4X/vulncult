@@ -4,7 +4,7 @@ from typing import Any
 
 from django.conf import settings
 
-from scanner.entitlements import user_entitlements
+from scanner.entitlements import current_subscription, user_entitlements
 from verifier import sanitize_report
 
 SENSITIVE_FINDING_FIELDS = {"recommendation", "evidence", "proof", "request", "response"}
@@ -67,6 +67,25 @@ def report_for_viewer(
             0, int(counts.get("findings") or 0) - min(len(findings), preview_findings)
         )
         locked_checks = max(0, len(checks) - min(len(checks), preview_checks))
+
+    # Restrict preview access for free users based on subscription tier
+    if not full and user and user.is_authenticated and not entitlements.get("staff"):
+        subscription = current_subscription(user)
+        if subscription and subscription.plan:
+            plan = subscription.plan
+            # If plan is Free tier, restrict preview further
+            if plan.slug == "free":
+                # Free tier: Only 1 finding + 2 checks preview, and daily limits apply
+                if preview_findings > 1:
+                    preview_findings = 1
+                    summary["findings"] = [_preview_finding(item) for item in findings[:preview_findings]]
+                    payload["summary"] = summary
+                if preview_checks > 2:
+                    preview_checks = 2
+                    payload["checks"] = [_preview_check(item) for item in checks[:preview_checks]]
+            else:
+                # Business/Enterprise tiers keep original preview limits
+                pass
     payload["access"] = {
         "full_report": full,
         "owned": owned,

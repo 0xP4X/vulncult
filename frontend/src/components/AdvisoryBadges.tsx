@@ -40,12 +40,13 @@ export function AdvisorySeverityBadge({
   score,
 }: {
   severity: AdvisorySeverity;
-  score?: number | null;
+  score?: number | string | null;
 }) {
+  const numericScore = typeof score === 'string' ? parseFloat(score) : score;
   return (
     <Badge className={cn(severityStyles[severity] ?? severityStyles.unknown)}>
       {severity === 'unknown' ? 'Not scored' : severity}
-      {score !== null && score !== undefined ? ` ${score.toFixed(1)}` : ''}
+      {numericScore !== null && numericScore !== undefined && !isNaN(numericScore) ? ` ${numericScore.toFixed(1)}` : ''}
     </Badge>
   );
 }

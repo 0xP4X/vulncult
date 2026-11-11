@@ -120,8 +120,9 @@ def record_event(
             label=label[:255],
             metadata=metadata or {},
         )
-    except Exception:
-        logger.exception("could not record analytics event %s", event_name or kind)
+    except Exception as exc:
+        # Log but don't crash - telemetry must never block the user journey
+        logger.warning("telemetry record failed: %s", exc)
         return None
 
 

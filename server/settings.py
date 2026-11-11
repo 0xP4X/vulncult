@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import logging.config
 import os
 import secrets
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
+
+# Set up environment variables for Turso connection
+os.environ.setdefault("VV_DATABASE_URL", "")
+os.environ.setdefault("VV_TURSO_AUTH_TOKEN", "")
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -33,6 +38,10 @@ def env_list(name: str, default: tuple[str, ...]) -> list[str]:
     raw = os.environ.get(name, "")
     values = [item.strip() for item in raw.split(",") if item.strip()]
     return values or list(default)
+
+
+def env_str(name: str, default: str = "") -> str:
+    return os.environ.get(name, default).strip()
 
 
 ENVIRONMENT = os.environ.get("VV_ENV", "development").strip().lower() or "development"
@@ -75,12 +84,15 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "scanner.middleware.RequestIDMiddleware",
+    "scanner.middleware.CSPNonceMiddleware",         # Generate CSP nonce early
     "scanner.middleware.PortalSeparationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "scanner.middleware.SurfaceGuardMiddleware",
     "scanner.middleware.RequestBodyLimitMiddleware",
     "scanner.middleware.AdminLoginThrottleMiddleware",
+    "scanner.middleware.AdminIPAllowlistMiddleware",  # IP allowlist for admin
+    "scanner.middleware.SecurityTxtMiddleware",       # security.txt endpoint
     "scanner.telemetry.TrafficMiddleware",
     "scanner.middleware.SecurityHeadersMiddleware",
     "scanner.performance.PerformanceMiddleware",
@@ -111,7 +123,7 @@ try:
         "default": database_config(
             os.environ.get("VV_DATABASE_URL", ""),
             os.environ.get("VV_DATABASE_PATH", str(BASE_DIR / "runs" / "vulncult.sqlite3")),
-            env_int("VV_DATABASE_CONN_MAX_AGE", 60),
+            env_int("VV_DATABASE_CONN_MAX_AGE", 300),  # Increased from 60 to 300 for Turso
             os.environ.get("VV_TURSO_AUTH_TOKEN", ""),
         )
     }
@@ -120,12 +132,51 @@ except ValueError as exc:
 if DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3":
     Path(str(DATABASES["default"]["NAME"])).parent.mkdir(parents=True, exist_ok=True)
 
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-        "LOCATION": "vulncult",
+# Redis Cache Configuration
+# Use Redis for both rate limiting and Django cache in production
+REDIS_URL = os.environ.get("VV_REDIS_URL", "").strip()
+RATE_LIMIT_BACKEND = os.environ.get("VV_RATE_LIMIT_BACKEND", "memory").strip().lower()
+if RATE_LIMIT_BACKEND not in {"memory", "cache"}:
+    raise ImproperlyConfigured("VV_RATE_LIMIT_BACKEND must be memory or cache")
+if RATE_LIMIT_BACKEND == "cache" and not REDIS_URL:
+    raise ImproperlyConfigured("VV_RATE_LIMIT_BACKEND=cache requires VV_REDIS_URL")
+
+if REDIS_URL:
+    # Parse Redis URL for connection pooling
+    # Format: redis://[:password@]host:port[/db]
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+            "OPTIONS": {
+                "socket_timeout": 5,
+                "socket_connect_timeout": 5,
+                "retry_on_timeout": True,
+                "health_check_interval": 30,
+                "max_connections": 50,
+            },
+            "KEY_PREFIX": "vulncult",
+        }
     }
-}
+    # Session cache (separate from default for TTL control)
+    CACHES["sessions"] = {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": REDIS_URL,
+        "OPTIONS": {
+            "socket_timeout": 5,
+            "socket_connect_timeout": 5,
+        },
+        "KEY_PREFIX": "vulncult:sessions",
+    }
+    SESSION_ENGINE = "django.contrib.sessions.backends.cache"
+    SESSION_CACHE_ALIAS = "sessions"
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "vulncult",
+        }
+    }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 DATA_UPLOAD_MAX_MEMORY_SIZE = env_int("VV_MAX_REQUEST_BYTES", 65536)
@@ -144,19 +195,29 @@ X_FRAME_OPTIONS = "DENY"
 CSRF_TRUSTED_ORIGINS = env_list("VV_CSRF_TRUSTED_ORIGINS", ())
 MAX_REQUEST_BYTES = env_int("VV_MAX_REQUEST_BYTES", 65536)
 
-SESSION_COOKIE_AGE = env_int("VV_SESSION_AGE", 60 * 60 * 8)
+# Session Configuration
+# Admin gets shorter session (15 min), Site gets longer (8 hrs)
+# Both configurable via env
+SESSION_COOKIE_AGE = env_int("VV_SESSION_AGE", 60 * 60 * 8)  # 8 hours default (site)
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = env_bool("VV_SECURE_COOKIES", ENVIRONMENT == "production")
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
+# Admin-specific session settings (used in admin middleware)
+ADMIN_SESSION_COOKIE_AGE = env_int("VV_ADMIN_SESSION_AGE", 15 * 60)  # 15 minutes
+ADMIN_SESSION_COOKIE_NAME = env_str("VV_ADMIN_SESSION_COOKIE_NAME", "vv_admin_session")
+
 SECURE_SSL_REDIRECT = env_bool("VV_SSL_REDIRECT", ENVIRONMENT == "production")
 SECURE_HSTS_SECONDS = env_int("VV_HSTS_SECONDS", 31536000 if ENVIRONMENT == "production" else 0)
-SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("VV_HSTS_INCLUDE_SUBDOMAINS", False)
-SECURE_HSTS_PRELOAD = env_bool("VV_HSTS_PRELOAD", False)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("VV_HSTS_INCLUDE_SUBDOMAINS", ENVIRONMENT == "production")
+SECURE_HSTS_PRELOAD = env_bool("VV_HSTS_PRELOAD", ENVIRONMENT == "production")
 SECURE_REFERRER_POLICY = "same-origin"
 if TRUST_PROXY := env_bool("VV_TRUST_PROXY", False):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Security.txt and well-known endpoints
+SECURITY_TXT_ENABLED = env_bool("VV_SECURITY_TXT_ENABLED", True)
 
 SPA_DIR = BASE_DIR / "static" / "spa"
 DOCS_DIR = BASE_DIR / "docs"
@@ -189,6 +250,13 @@ ASSESSMENT_JOB_TIMEOUT = env_int("VV_ASSESSMENT_JOB_TIMEOUT", 15 * 60)
 ASSESSMENT_POLL_INTERVAL = env_int("VV_ASSESSMENT_POLL_INTERVAL", 2)
 LAB_AUTOSTART = env_bool("VV_AUTOSTART_LAB", False)
 LAB_SESSION_DIR = os.environ.get("VV_LAB_SESSION_DIR", "/tmp/vv-sessions")
+
+# Site URL (needed early for PAYSTACK_CALLBACK_URL)
+SITE_URL = os.environ.get("VV_SITE_URL", "http://127.0.0.1:8099").rstrip("/")
+
+# Email Configuration
+# Production: Use SMTP (SendGrid, Resend, Postmark, etc.)
+# Development: Console backend
 EMAIL_BACKEND = os.environ.get(
     "VV_EMAIL_BACKEND",
     "django.core.mail.backends.smtp.EmailBackend"
@@ -196,13 +264,17 @@ EMAIL_BACKEND = os.environ.get(
     else "django.core.mail.backends.console.EmailBackend",
 )
 EMAIL_HOST = os.environ.get("VV_EMAIL_HOST", "localhost")
-EMAIL_PORT = env_int("VV_EMAIL_PORT", 25)
+EMAIL_PORT = env_int("VV_EMAIL_PORT", 587)  # Default to 587 (TLS)
 EMAIL_HOST_USER = os.environ.get("VV_EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("VV_EMAIL_HOST_PASSWORD", "")
-EMAIL_USE_TLS = env_bool("VV_EMAIL_USE_TLS", False)
+EMAIL_USE_TLS = env_bool("VV_EMAIL_USE_TLS", True)  # Default to True for security
+EMAIL_USE_SSL = env_bool("VV_EMAIL_USE_SSL", False)
+EMAIL_TIMEOUT = env_int("VV_EMAIL_TIMEOUT", 30)
 DEFAULT_FROM_EMAIL = os.environ.get("VV_DEFAULT_FROM_EMAIL", "VulnCult <security@vulncult.com>")
+SERVER_EMAIL = os.environ.get("VV_SERVER_EMAIL", DEFAULT_FROM_EMAIL)
 EMAIL_VERIFICATION_TIMEOUT = env_int("VV_EMAIL_VERIFICATION_TIMEOUT", 24 * 60 * 60)
-REQUIRE_VERIFIED_EMAIL = env_bool("VV_REQUIRE_VERIFIED_EMAIL", False)
+REQUIRE_VERIFIED_EMAIL = env_bool("VV_REQUIRE_VERIFIED_EMAIL", ENVIRONMENT == "production")
+
 SERVICE_NAME = os.environ.get("VV_SERVICE_NAME", "vulncult.com")
 SERVICE_VERSION = os.environ.get("VV_SERVICE_VERSION", "2.0.0")
 TRUST_PROXY = env_bool("VV_TRUST_PROXY", False)
@@ -223,22 +295,7 @@ API_RATE_WINDOW = env_int("VV_API_RATE_WINDOW", 60)
 API_DEFAULT_MONTHLY_LIMIT = env_int("VV_API_MONTHLY_LIMIT", 1000)
 API_MAX_KEYS = env_int("VV_API_MAX_KEYS", 5)
 API_KEY_PREFIX = os.environ.get("VV_API_KEY_PREFIX", "vc_live")
-RATE_LIMIT_BACKEND = os.environ.get("VV_RATE_LIMIT_BACKEND", "memory").strip().lower()
-REDIS_URL = os.environ.get("VV_REDIS_URL", "").strip()
-if RATE_LIMIT_BACKEND not in {"memory", "cache"}:
-    raise ImproperlyConfigured("VV_RATE_LIMIT_BACKEND must be memory or cache")
-if RATE_LIMIT_BACKEND == "cache" and not REDIS_URL:
-    raise ImproperlyConfigured("VV_RATE_LIMIT_BACKEND=cache requires VV_REDIS_URL")
-if REDIS_URL:
-    CACHES = {
-        "default": {
-            "BACKEND": "django.core.cache.backends.redis.RedisCache",
-            "LOCATION": REDIS_URL,
-            "OPTIONS": {"socket_timeout": 1, "socket_connect_timeout": 1},
-        }
-    }
-
-SITE_URL = os.environ.get("VV_SITE_URL", "http://127.0.0.1:8099").rstrip("/")
+ORCHESTRATOR_VERSION = os.environ.get("VV_ORCHESTRATOR_VERSION", "2026.10")
 
 # OpenSearch (optional). When configured, runs and findings are indexed for fast
 # search and analytics. Leave empty to use the database fallback.
@@ -248,6 +305,7 @@ OPENSEARCH_INDEX = os.environ.get("VV_OPENSEARCH_INDEX", "vulncult-runs").strip(
 OPENSEARCH_USERNAME = os.environ.get("VV_OPENSEARCH_USERNAME", "").strip()
 OPENSEARCH_PASSWORD = os.environ.get("VV_OPENSEARCH_PASSWORD", "").strip()
 OPENSEARCH_VERIFY_CERTS = env_bool("VV_OPENSEARCH_VERIFY_CERTS", True)
+
 PAYSTACK_SECRET_KEY = os.environ.get("VV_PAYSTACK_SECRET_KEY", "")
 PAYSTACK_PUBLIC_KEY = os.environ.get("VV_PAYSTACK_PUBLIC_KEY", "")
 PAYSTACK_API_BASE = os.environ.get("VV_PAYSTACK_API_BASE", "https://api.paystack.co").rstrip("/")
@@ -255,7 +313,77 @@ PAYSTACK_CALLBACK_URL = os.environ.get(
     "VV_PAYSTACK_CALLBACK_URL", f"{SITE_URL}/api/payments/paystack/callback"
 )
 PAYSTACK_ENABLED = env_bool("VV_PAYMENTS_ENABLED", False) and bool(PAYSTACK_SECRET_KEY)
-ORCHESTRATOR_VERSION = os.environ.get("VV_ORCHESTRATOR_VERSION", "2026.10")
 
 # NVIDIA API Key for agent
 NVIDIA_API_KEY = os.environ.get("VV_NVIDIA_API_KEY", "").strip()
+
+# Health check endpoint
+HEALTH_CHECK_ENABLED = env_bool("VV_HEALTH_CHECK_ENABLED", True)
+
+# Security.txt
+SECURITY_TXT_ENABLED = env_bool("VV_SECURITY_TXT_ENABLED", True)
+
+# CSP Report URI (optional - set to your report-uri.io or similar endpoint)
+CSP_REPORT_URI = env_str("VV_CSP_REPORT_URI", "")
+
+# Expect-CT header for Certificate Transparency
+SECURE_EXPECT_CT = env_bool("VV_EXPECT_CT", False)
+
+# Admin IP Allowlist (comma-separated IPs or CIDRs)
+# Example: "1.2.3.4, 192.168.1.0/24"
+ALLOWED_ADMIN_IPS = env_str("VV_ALLOWED_ADMIN_IPS", "")
+
+# Logging Configuration
+LOGGING_CONFIG = None  # Disable default logging config
+LOG_LEVEL = env_str("VV_LOG_LEVEL", "INFO" if ENVIRONMENT == "production" else "DEBUG")
+LOG_FORMAT = env_str("VV_LOG_FORMAT", "json" if ENVIRONMENT == "production" else "console")
+
+# Try to use JSON formatter if python-json-logger is available
+try:
+    import pythonjsonlogger.jsonlogger  # noqa: F401
+    JSON_FORMATTER_AVAILABLE = True
+except ImportError:
+    JSON_FORMATTER_AVAILABLE = False
+    if LOG_FORMAT == "json":
+        LOG_FORMAT = "console"
+
+USE_JSON_FORMATTER = JSON_FORMATTER_AVAILABLE and LOG_FORMAT == "json"
+
+formatters = {
+    "console": {
+        "format": "%(asctime)s %(levelname)s %(name)s %(message)s",
+    },
+}
+if USE_JSON_FORMATTER:
+    formatters["json"] = {
+        "()": "pythonjsonlogger.jsonlogger.JsonFormatter",
+        "format": "%(asctime)s %(levelname)s %(name)s %(message)s %(request_id)s",
+    }
+
+logging.config.dictConfig({
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": formatters,
+    "filters": {
+        "request_id": {
+            "()": "scanner.middleware.RequestIDFilter",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "json" if USE_JSON_FORMATTER else "console",
+            "filters": ["request_id"],
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": LOG_LEVEL,
+    },
+    "loggers": {
+        "django": {"level": "WARNING"},
+        "django.request": {"level": "ERROR"},
+        "scanner": {"level": LOG_LEVEL},
+        "server": {"level": LOG_LEVEL},
+    },
+})

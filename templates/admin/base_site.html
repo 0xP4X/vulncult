@@ -9,21 +9,13 @@
 
 {% block usertools %}
   {% if has_permission %}
-    {{ block.super }}
+    <!-- User tools (welcome, view site, change password, logout) moved to sidebar via nav_sidebar.html -->
   {% else %}
     <div id="user-tools">
       {% include "admin/color_theme_toggle.html" %}
     </div>
   {% endif %}
 {% endblock %}
-
-{% block responsive %}
-  {{ block.super }}
-  <link rel="stylesheet" href="{% static 'admin/phosphor/style.css' %}">
-  <link rel="stylesheet" href="{% static 'admin/vulncult-admin.css' %}">
-{% endblock %}
-
-{% block bodyclass %}vc-admin{% endblock %}
 
 {% block branding %}
   <div class="vc-brand">
@@ -39,7 +31,16 @@
     </a>
     <span class="vc-brand-tag">Control</span>
   </div>
+  {% include "admin/color_theme_toggle.html" %}
 {% endblock %}
+
+{% block responsive %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'admin/phosphor/style.css' %}">
+  <link rel="stylesheet" href="{% static 'admin/vulncult-admin.css' %}">
+{% endblock %}
+
+{% block bodyclass %}vc-admin{% endblock %}
 
 {% block nav-global %}
   <div class="vc-global-links">

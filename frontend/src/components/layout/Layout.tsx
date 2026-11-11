@@ -24,6 +24,9 @@ function ScrollManager() {
 }
 
 export function Layout() {
+  const location = useLocation();
+  const isAccountPage = location.pathname.startsWith('/account');
+
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
       <a
@@ -37,7 +40,7 @@ export function Layout() {
       <main id="main-content" className="flex-1" tabIndex={-1}>
         <Outlet />
       </main>
-      <Footer />
+      {!isAccountPage && <Footer />}
       <CookieConsent />
     </div>
   );

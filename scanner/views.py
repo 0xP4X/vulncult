@@ -190,16 +190,28 @@ def client_address(request: HttpRequest) -> str:
 
 @require_safe
 def health(request: HttpRequest) -> JsonResponse:
-    return JsonResponse(
-        {
-            "ok": True,
-            "service": settings.SERVICE_NAME,
-            "version": settings.SERVICE_VERSION,
-            "time": timezone.now().isoformat(timespec="seconds"),
-            "profiles": list(PROFILES),
-            "modules": [module["id"] for module in MODULE_CATALOG],
-        }
-    )
+    """Basic health check - always returns 200 if the app is running."""
+    from scanner.performance import check_dependencies
+
+    # Check dependencies if detailed health check requested
+    detailed = request.GET.get("detailed", "").lower() in ("1", "true", "yes")
+    dependencies = check_dependencies() if detailed else None
+
+    response_data = {
+        "ok": True,
+        "service": settings.SERVICE_NAME,
+        "version": settings.SERVICE_VERSION,
+        "time": timezone.now().isoformat(timespec="seconds"),
+        "profiles": list(PROFILES),
+        "modules": [module["id"] for module in MODULE_CATALOG],
+    }
+    if dependencies:
+        response_data["dependencies"] = dependencies
+        # Return 503 if any dependency is unhealthy
+        if dependencies["status"] != "healthy":
+            return JsonResponse(response_data, status=503)
+
+    return JsonResponse(response_data)
 
 
 @require_safe
@@ -264,8 +276,6 @@ def robots_txt(request: HttpRequest) -> HttpResponse:
     body = "\n".join(
         [
             "User-agent: *",
-            "Disallow: /admin/",
-            "Disallow: /api/",
             "Disallow: /runs/",
             "",
         ]
@@ -275,7 +285,8 @@ def robots_txt(request: HttpRequest) -> HttpResponse:
 
 @require_safe
 def security_txt(request: HttpRequest) -> HttpResponse:
-    expires = "2027-10-23T00:00:00.000Z"
+    from datetime import datetime, timezone as dt_timezone
+    expires = datetime(2027, 10, 23, 0, 0, 0, tzinfo=dt_timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")[:-3] + "Z"
     body = "\n".join(
         [
             f"Contact: mailto:{settings.SECURITY_EMAIL}",
@@ -866,6 +877,14 @@ def _index_file() -> Path:
     return Path(settings.SPA_DIR) / "index.html"
 
 
+def _inject_csp_nonce(content: str, nonce: str) -> str:
+    """Inject CSP nonce into inline script tags in HTML."""
+    return content.replace(
+        '<script src="/static/spa/theme-init.js"></script>',
+        f'<script src="/static/spa/theme-init.js" nonce="{nonce}"></script>'
+    )
+
+
 @require_safe
 def spa_index(request: HttpRequest, path: str = "") -> HttpResponse:
     if path.startswith(("api/", "static/")):
@@ -877,7 +896,12 @@ def spa_index(request: HttpRequest, path: str = "") -> HttpResponse:
             status=503,
             content_type="text/plain; charset=utf-8",
         )
-    return FileResponse(open(index, "rb"), content_type="text/html; charset=utf-8")
+    content = index.read_text(encoding="utf-8")
+    # Inject CSP nonce if available
+    nonce = getattr(request, "csp_nonce", None)
+    if nonce:
+        content = _inject_csp_nonce(content, nonce)
+    return HttpResponse(content, content_type="text/html; charset=utf-8")
 
 
 @require_safe

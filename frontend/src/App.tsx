@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/layout/Layout';
-import { Mark } from './components/ui/Mark';
+import { PageLoader, WithMinLoading } from './components/ui/PageLoader';
 
 const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })));
 const ModulesPage = lazy(() =>
@@ -94,15 +94,9 @@ const NotFoundPage = lazy(() =>
 
 function Page({ children }: { children: ReactNode }) {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-[55vh] items-center justify-center" role="status">
-          <Mark variant="loader" className="h-16 w-16 text-ink" title="Loading page" />
-        </div>
-      }
-    >
+    <WithMinLoading minMs={800} fallback={<PageLoader />}>
       {children}
-    </Suspense>
+    </WithMinLoading>
   );
 }
 

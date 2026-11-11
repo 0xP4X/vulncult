@@ -242,7 +242,7 @@ export function AdvisoryDetailPage() {
                       : data.severity.toUpperCase()}
                   </MetaRow>
                   <MetaRow label="CVSS">
-                    {data.cvss_score !== null ? data.cvss_score.toFixed(1) : '—'}
+                    {data.cvss_score !== null && data.cvss_score !== undefined && !isNaN(parseFloat(String(data.cvss_score))) ? parseFloat(String(data.cvss_score)).toFixed(1) : '—'}
                     {data.cvss_vector ? (
                       <span className="mt-1 block break-all font-mono text-[0.64rem] leading-4 text-muted">
                         {data.cvss_vector}

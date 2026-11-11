@@ -294,6 +294,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  accountScheduleDelete: (id: number) =>
+    request<{ ok: boolean }>(`/api/account/schedules/${id}/delete`, {
+      method: 'POST',
+      body: '{}',
+    }),
   accountAssets: () => request<{ assets: AssetRecord[] }>('/api/account/assets'),
   accountAssetCreate: (payload: {
     target: string;
@@ -310,6 +315,11 @@ export const api = {
     request<{ ok: boolean; asset: AssetRecord }>(`/api/account/assets/${id}`, {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+  accountAssetDelete: (id: number) =>
+    request<{ ok: boolean }>(`/api/account/assets/${id}/delete`, {
+      method: 'POST',
+      body: '{}',
     }),
   accountAudit: (limit = 50, offset = 0) =>
     request<AuditPageResponse>(`/api/account/audit?limit=${limit}&offset=${offset}`),

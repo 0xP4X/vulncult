@@ -247,6 +247,63 @@ def get_health_metrics() -> dict[str, Any]:
     stats = get_performance_stats()
     return {
         "status": "healthy",
+        "metrics": stats,
+    }
+
+
+def check_dependencies() -> dict[str, Any]:
+    """Check health of external dependencies (DB, Redis, etc.)."""
+    from django.db import connection
+    from django.core.cache import cache
+    import time
+
+    checks = {}
+
+    # Database check
+    try:
+        start = time.monotonic()
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+        checks["database"] = {
+            "status": "healthy",
+            "latency_ms": int((time.monotonic() - start) * 1000),
+        }
+    except Exception as e:
+        checks["database"] = {
+            "status": "unhealthy",
+            "error": str(e),
+        }
+
+    # Redis/Cache check
+    try:
+        start = time.monotonic()
+        test_key = "health_check_test"
+        cache.set(test_key, "ok", 10)
+        result = cache.get(test_key)
+        cache.delete(test_key)
+        checks["cache"] = {
+            "status": "healthy" if result == "ok" else "degraded",
+            "latency_ms": int((time.monotonic() - start) * 1000),
+        }
+    except Exception as e:
+        checks["cache"] = {
+            "status": "unhealthy",
+            "error": str(e),
+        }
+
+    # Overall status
+    all_healthy = all(c.get("status") == "healthy" for c in checks.values())
+
+    return {
+        "status": "healthy" if all_healthy else "degraded",
+        "checks": checks,
+    }
+
+
+def get_health_summary() -> dict[str, Any]:
+    """Get a summary of health metrics for the basic health endpoint."""
+    stats = get_performance_stats()
+    return {
         "scans": {
             "total": stats["scans"]["total"],
             "avg_duration_ms": round(stats["scans"]["avg_ms"], 2),
