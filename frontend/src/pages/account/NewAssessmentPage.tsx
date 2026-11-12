@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -50,6 +50,16 @@ export function NewAssessmentPage() {
     refetchInterval: (query) => {
       const status = query.state.data?.status;
       return status === 'succeeded' || status === 'failed' ? false : 1500;
+    },
+  });
+  const queryClient = useQueryClient();
+
+  const cancelMutation = useMutation({
+    mutationFn: (id: string) => api.cancelAssessment(id),
+    onSuccess: () => {
+      window.sessionStorage.removeItem('vulncult.activeAssessment');
+      setJobId('');
+      queryClient.invalidateQueries({ queryKey: ['assessment-job'] });
     },
   });
 
@@ -131,6 +141,7 @@ export function NewAssessmentPage() {
               totalModules={job.data.total_modules}
               estimatedTimeRemaining={job.data.estimated_time_remaining}
               modulesCompleted={job.data.modules_completed}
+              onCancel={() => cancelMutation.mutate(jobId)}
             />
           ) : null}
 

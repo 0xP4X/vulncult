@@ -264,6 +264,7 @@ export function HomePage() {
   });
 
   const [jobId, setJobId] = useState(() => window.sessionStorage.getItem('vulncult.activeAssessment') ?? '');
+  const queryClient = useQueryClient();
 
   const mutation = useMutation({
     mutationFn: api.verify,
@@ -288,6 +289,15 @@ export function HomePage() {
     refetchInterval: (query) => {
       const status = query.state.data?.status;
       return status === 'succeeded' || status === 'failed' ? false : 1500;
+    },
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: (id: string) => api.cancelAssessment(id),
+    onSuccess: () => {
+      window.sessionStorage.removeItem('vulncult.activeAssessment');
+      setJobId('');
+      queryClient.invalidateQueries({ queryKey: ['assessment-job'] });
     },
   });
 
@@ -382,6 +392,7 @@ export function HomePage() {
                 totalModules={job.data.total_modules}
                 estimatedTimeRemaining={job.data.estimated_time_remaining}
                 modulesCompleted={job.data.modules_completed}
+                onCancel={() => cancelMutation.mutate(jobId)}
               />
             ) : null}
 

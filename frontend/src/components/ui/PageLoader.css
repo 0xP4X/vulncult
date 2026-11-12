@@ -1,0 +1,18 @@
+/* PageLoader styles to avoid CSP inline style violations */
+
+.page-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--canvas);
+}
+
+.page-loader-svg {
+  color: var(--brand-500);
+  width: 100%;
+  max-width: 160px;
+  margin: 0 auto;
+}

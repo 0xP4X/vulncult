@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { X } from '@phosphor-icons/react';
+import './ScanProgressScreen.css';
 
 interface ScanProgressScreenProps {
   /** Current progress percentage (0-100) */
@@ -14,6 +16,8 @@ interface ScanProgressScreenProps {
   estimatedTimeRemaining?: number;
   /** Optional: modules completed count */
   modulesCompleted?: number;
+  /** Optional: callback when user cancels the scan */
+  onCancel?: () => void;
 }
 
 /**
@@ -28,6 +32,7 @@ export function ScanProgressScreen({
   totalModules,
   estimatedTimeRemaining,
   modulesCompleted,
+  onCancel,
 }: ScanProgressScreenProps) {
   const [visible, setVisible] = useState(true);
 
@@ -50,7 +55,7 @@ export function ScanProgressScreen({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-canvas/95 backdrop-blur-sm"
+      className="scan-progress-screen"
       role="status"
       aria-label={`Scan progress: ${progress}% complete`}
     >
@@ -58,10 +63,9 @@ export function ScanProgressScreen({
       <div className="w-full max-w-[320px] mx-auto mb-8">
         <svg
           viewBox="0 0 500 500"
-          className="w-full h-auto"
+          className="scan-progress-svg"
           aria-hidden="true"
           role="img"
-          style={{ color: 'var(--brand-500)' }}
         >
           <defs>
             <clipPath id="scan-target-clip">
@@ -81,7 +85,7 @@ export function ScanProgressScreen({
           <g transform="translate(250 250)">
             {/* Outer targeting brackets - pulse with progress */}
             <g stroke-width="3" stroke-linecap="square">
-              <g opacity={0.4 + progress * 0.006} style={{ transition: 'opacity 300ms ease-out' }}>
+              <g className="scan-progress-brackets-outer" style={{ opacity: 0.4 + progress * 0.006 }}>
                 {/* Top-left bracket */}
                 <path d="M-200 -200 H-120 M-200 -200 V-120" />
                 {/* Top-right bracket */}
@@ -93,7 +97,7 @@ export function ScanProgressScreen({
               </g>
 
               {/* Inner targeting brackets - tighter, brighter */}
-              <g opacity={0.7 + progress * 0.003} style={{ transition: 'opacity 300ms ease-out, stroke-width 300ms ease-out' }} stroke-width={2 + progress * 0.02}>
+              <g className="scan-progress-brackets-inner" style={{ opacity: 0.7 + progress * 0.003, strokeWidth: 2 + progress * 0.02 }}>
                 <path d="M-120 -120 H-60 M-120 -120 V-60" />
                 <path d="M60 -120 H120 M120 -120 V-60" />
                 <path d="M-120 60 H-60 M-120 120 V60" />
@@ -120,9 +124,9 @@ export function ScanProgressScreen({
                   dur="3s"
                   repeatCount="indefinite"
                 />
-                <line x1="-220" y1="0" x2="220" y2="0" opacity="0.9" style={{ filter: 'drop-shadow(0 0 8px currentColor)' }} />
+                <line className="scan-progress-sweep-primary" x1="-220" y1="0" x2="220" y2="0" opacity="0.9" />
                 {/* Glow trail */}
-                <line x1="-220" y1="0" x2="220" y2="0" opacity="0.3" stroke-width="8" style={{ filter: 'blur(4px)' }} />
+                <line className="scan-progress-sweep-glow" x1="-220" y1="0" x2="220" y2="0" opacity="0.3" stroke-width="8" />
               </g>
 
               {/* Secondary sweep line - offset */}
@@ -135,7 +139,7 @@ export function ScanProgressScreen({
                   repeatCount="indefinite"
                   begin="1.5s"
                 />
-                <line x1="-180" y1="0" x2="180" y2="0" style={{ filter: 'drop-shadow(0 0 6px currentColor)' }} />
+                <line className="scan-progress-sweep-secondary" x1="-180" y1="0" x2="180" y2="0" />
               </g>
 
               {/* Fast scanning lines - multiple quick passes */}
@@ -178,26 +182,20 @@ export function ScanProgressScreen({
 
             {/* Center dot - pulses with activity */}
             <circle
+              className="scan-progress-center-dot"
               cx="0"
               cy="0"
               r={6 + progress * 0.08}
               fill="currentColor"
               opacity={0.9}
-              style={{
-                transition: 'r 300ms ease-out',
-                filter: 'drop-shadow(0 0 12px currentColor)',
-              }}
             />
             <circle
+              className="scan-progress-center-glow"
               cx="0"
               cy="0"
               r={12 + progress * 0.1}
               fill="currentColor"
               opacity={0.15 + progress * 0.002}
-              style={{
-                transition: 'r 300ms ease-out, opacity 300ms ease-out',
-                filter: 'blur(8px)',
-              }}
             />
           </g>
         </svg>
@@ -208,8 +206,7 @@ export function ScanProgressScreen({
         {/* Progress percentage */}
         <div className="flex items-baseline justify-center gap-2 mb-4">
           <span
-            className="font-display text-5xl font-bold tabular-nums text-ink"
-            style={{ transition: 'opacity 200ms' }}
+            className="font-display text-5xl font-bold tabular-nums text-ink scan-progress-percentage"
           >
             {Math.min(Math.round(progress), 100)}%
           </span>
@@ -223,10 +220,9 @@ export function ScanProgressScreen({
         {/* Progress bar */}
         <div className="h-3 overflow-hidden rounded-full bg-brand-100 dark:bg-brand-500/15 mb-6">
           <div
-            className="h-full rounded-full bg-brand-600 transition-[width] duration-500 ease-out"
+            className="scan-progress-bar"
             style={{
               width: `${Math.max(3, Math.min(progress, 100))}%`,
-              boxShadow: '0 0 12px var(--brand-500)',
             }}
           />
         </div>
@@ -272,6 +268,21 @@ export function ScanProgressScreen({
               />
             </svg>
             <span>Estimated time remaining: <span className="font-mono tabular-nums text-ink">{formatTime(estimatedTimeRemaining)}</span></span>
+          </div>
+        )}
+
+        {/* Cancel button */}
+        {onCancel && progress < 100 && (
+          <div className="mt-6">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="scan-progress-cancel-btn"
+              aria-label="Cancel assessment"
+            >
+              <X className="h-4 w-4" />
+              Cancel assessment
+            </button>
           </div>
         )}
 

@@ -142,6 +142,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  cancelAssessment: (id: string) =>
+    request<AssessmentJob>(`/api/account/assessments/${encodeURIComponent(id)}/cancel`, {
+      method: 'POST',
+      body: '{}',
+    }),
   assessmentJob: (id: string) =>
     request<AssessmentJob>(`/api/account/assessments/${encodeURIComponent(id)}`),
   updateProfile: (payload: { name: string; company: string; marketing_opt_in?: boolean }) =>

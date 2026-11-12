@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.http import HttpRequest, JsonResponse
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_safe
 
 from scanner.entitlements import user_entitlements
@@ -110,4 +112,25 @@ def assessment_job(request: HttpRequest, job_id) -> JsonResponse:
     job = AssessmentJob.objects.filter(pk=job_id, owner=user).first()
     if job is None:
         return error("assessment job not found", 404)
+    return JsonResponse(job.to_public())
+
+
+@csrf_exempt
+@require_POST
+@require_same_origin
+def cancel_assessment(request: HttpRequest, job_id) -> JsonResponse:
+    """Cancel a running or queued assessment job."""
+    user = _current_user(request)
+    if user is None:
+        return error("sign in required", 401)
+    job = AssessmentJob.objects.filter(pk=job_id, owner=user).first()
+    if job is None:
+        return error("assessment job not found", 404)
+    if job.status not in (AssessmentJob.Status.QUEUED, AssessmentJob.Status.RUNNING):
+        return error(f"cannot cancel assessment with status '{job.status}'", 409)
+    job.status = AssessmentJob.Status.FAILED
+    job.stage = "Cancelled"
+    job.error = "Cancelled by user"
+    job.finished_at = timezone.now()
+    job.save(update_fields=["status", "stage", "error", "finished_at"])
     return JsonResponse(job.to_public())

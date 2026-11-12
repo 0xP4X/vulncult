@@ -200,27 +200,28 @@ button.theme-toggle {
     justify-content: center;
     width: auto;
     height: auto;
-    min-width: 32px;
-    min-height: 32px;
+    min-width: 36px;
+    min-height: 36px;
     margin: 0;
-    padding: 0;
-    border: 0;
+    padding: 0 8px;
+    border: 1px solid color-mix(in srgb, var(--header-color) 25%, transparent);
     border-radius: 6px;
     box-shadow: none;
-    background: transparent;
+    background: color-mix(in srgb, var(--header-color) 8%, transparent);
     color: var(--header-color);
     cursor: pointer;
     line-height: 0;
     vertical-align: middle;
     overflow: visible;
-    transition: background-color 120ms ease;
+    transition: background-color 120ms ease, border-color 120ms ease;
 }
 
 #header .theme-toggle:hover,
 #header .theme-toggle:focus-visible,
 button.theme-toggle:hover,
 button.theme-toggle:focus-visible {
-    background: rgba(255, 255, 255, 0.10);
+    background: color-mix(in srgb, var(--header-color) 15%, transparent);
+    border-color: var(--accent);
     color: var(--accent);
     outline: none;
 }
@@ -233,10 +234,40 @@ button.theme-toggle svg {
     display: none;
 }
 
+/* Default to auto theme icon - override if no data-theme */
+.theme-toggle svg.theme-icon-when-auto {
+    display: block !important;
+}
+
+/* When data-theme is set, hide auto icon and show correct one */
+html[data-theme="dark"] .theme-toggle svg.theme-icon-when-auto,
+html[data-theme="light"] .theme-toggle svg.theme-icon-when-auto {
+    display: none !important;
+}
+
 html[data-theme="dark"] .theme-toggle svg.theme-icon-when-dark,
-html[data-theme="light"] .theme-toggle svg.theme-icon-when-light,
-html[data-theme="auto"] .theme-toggle svg.theme-icon-when-auto {
+html[data-theme="light"] .theme-toggle svg.theme-icon-when-light {
+    display: block !important;
+}
+
+/* Default to auto theme icons if no data-theme attribute */
+.theme-toggle svg.theme-icon-when-auto {
     display: block;
+}
+
+html[data-theme="dark"] .theme-toggle svg.theme-icon-when-dark,
+html[data-theme="light"] .theme-toggle svg.theme-icon-when-light {
+    display: block;
+}
+
+html[data-theme="dark"] .theme-toggle svg.theme-icon-when-auto,
+html[data-theme="light"] .theme-toggle svg.theme-icon-when-auto {
+    display: none;
+}
+
+html[data-theme="dark"] .theme-toggle svg.theme-icon-when-light,
+html[data-theme="light"] .theme-toggle svg.theme-icon-when-dark {
+    display: none;
 }
 
 #header #branding {

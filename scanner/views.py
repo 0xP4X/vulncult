@@ -276,6 +276,8 @@ def robots_txt(request: HttpRequest) -> HttpResponse:
     body = "\n".join(
         [
             "User-agent: *",
+            "Disallow: /admin/",
+            "Disallow: /api/",
             "Disallow: /runs/",
             "",
         ]

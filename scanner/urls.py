@@ -20,6 +20,7 @@ urlpatterns = [
     path("account/analytics", accounts.account_analytics, name="account-analytics"),
     path("account/assessments", assessments.create_assessment, name="account-assessments"),
     path("account/assessments/<uuid:job_id>", assessments.assessment_job, name="account-assessment-job"),
+    path("account/assessments/<uuid:job_id>/cancel", assessments.cancel_assessment, name="account-assessment-cancel"),
     path("account/profile", accounts.update_profile, name="account-profile"),
     path("account/password", accounts.change_password, name="account-password"),
     path("account/delete", accounts.delete_account, name="account-delete"),

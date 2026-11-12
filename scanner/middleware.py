@@ -140,8 +140,12 @@ class SurfaceGuardMiddleware:
     def __call__(self, request: HttpRequest) -> HttpResponse:
         surface = getattr(settings, "SURFACE", "combined")
         admin_path = _is_admin_path(request.path)
-        # Allow health checks on both surfaces
+        # Allow health checks on site surface, but block on admin surface
         if request.path == "/api/health" or request.path == "/api/health/":
+            if surface == "admin":
+                return _harden_surface_response(
+                    HttpResponseNotFound("Not found", content_type="text/plain; charset=utf-8")
+                )
             return self.get_response(request)
         if surface == "site" and admin_path:
             return _harden_surface_response(
@@ -261,12 +265,13 @@ class SecurityHeadersMiddleware:
         response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
         response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
 
-        # Content-Security-Policy with report-uri if configured
-        # Use nonce for inline scripts (set by spa_index view)
+        # Content-Security-Policy with report-uri if configured.
+        # Nonce covers inline scripts. 'unsafe-hashes' in style-src allows
+        # element.style (progress widths, SVG offsets) when the hash is present.
         nonce = getattr(request, "csp_nonce", None)
         csp = (
             "default-src 'self'; "
-            "style-src 'self'; "
+            "style-src 'self' 'unsafe-hashes'; "
             "font-src 'self' data:; "
         )
         if nonce:

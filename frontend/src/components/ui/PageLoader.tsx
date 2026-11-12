@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import './PageLoader.css';
 
 /**
  * Full-screen splash loader using the VulnCult scanline animation.
@@ -8,16 +9,15 @@ import { createPortal } from 'react-dom';
 function PageLoaderInner() {
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-canvas"
+      className="page-loader"
       role="status"
       aria-label="Loading page"
     >
       <svg
         viewBox="0 0 500 500"
-        className="w-full max-w-[160px] mx-auto"
+        className="page-loader-svg"
         aria-hidden="true"
         role="img"
-        style={{ color: 'var(--brand-500)' }}
       >
         <defs>
           <clipPath id="page-loader-scanline-clip">

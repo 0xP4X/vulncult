@@ -1,0 +1,84 @@
+/* ScanProgressScreen styles to avoid CSP inline style violations */
+
+.scan-progress-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--canvas);
+  opacity: 0.95;
+  backdrop-filter: blur(4px);
+}
+
+.scan-progress-svg {
+  color: var(--brand-500);
+  width: 100%;
+  height: auto;
+  max-width: 320px;
+}
+
+.scan-progress-brackets-outer {
+  opacity: 0.4;
+  transition: opacity 300ms ease-out;
+}
+
+.scan-progress-brackets-inner {
+  opacity: 0.7;
+  transition: opacity 300ms ease-out, stroke-width 300ms ease-out;
+}
+
+.scan-progress-center-dot {
+  transition: r 300ms ease-out;
+  filter: drop-shadow(0 0 12px currentColor);
+}
+
+.scan-progress-center-glow {
+  transition: r 300ms ease-out, opacity 300ms ease-out;
+  filter: blur(8px);
+}
+
+.scan-progress-bar {
+  height: 100%;
+  border-radius: 9999px;
+  background-color: var(--brand-600);
+  transition: width 500ms ease-out;
+  box-shadow: 0 0 12px var(--brand-500);
+}
+
+.scan-progress-percentage {
+  transition: opacity 200ms;
+}
+
+.scan-progress-sweep-primary {
+  filter: drop-shadow(0 0 8px currentColor);
+}
+
+.scan-progress-sweep-glow {
+  filter: blur(4px);
+}
+
+.scan-progress-sweep-secondary {
+  filter: drop-shadow(0 0 6px currentColor);
+}
+
+.scan-progress-cancel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted);
+  transition: color 200ms;
+}
+
+.scan-progress-cancel-btn:hover {
+  color: #dc2626;
+}
+
+.dark .scan-progress-cancel-btn:hover {
+  color: #f87171;
+}
