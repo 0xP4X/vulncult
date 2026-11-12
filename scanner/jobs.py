@@ -36,7 +36,8 @@ def _update(job_id: str, **fields: Any) -> None:
 
 
 def _fail(job_id: str, message: str) -> None:
-    AssessmentJob.objects.filter(pk=job_id).update(
+    # Only update if still RUNNING; if already FAILED (cancelled), don't overwrite
+    AssessmentJob.objects.filter(pk=job_id, status=AssessmentJob.Status.RUNNING).update(
         status=AssessmentJob.Status.FAILED,
         stage="Failed",
         error=message,
@@ -97,8 +98,12 @@ def run_assessment_job(job_id: str) -> None:
         }
         result["orchestration"] = build_orchestration(result)
         _update(job_id, stage="Saving report", progress=85)
+        # Check if job was cancelled before saving
+        job = AssessmentJob.objects.filter(pk=job_id).first()
+        if job is None or job.status != AssessmentJob.Status.RUNNING:
+            return  # Job was cancelled or deleted
         saved = save_run(result, owner=job.owner)
-        AssessmentJob.objects.filter(pk=job_id).update(
+        AssessmentJob.objects.filter(pk=job_id, status=AssessmentJob.Status.RUNNING).update(
             status=AssessmentJob.Status.SUCCEEDED,
             stage="Complete",
             progress=100,
