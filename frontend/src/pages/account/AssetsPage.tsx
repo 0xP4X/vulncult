@@ -28,7 +28,7 @@ const inputClass =
 const chipClass = (active: boolean) =>
   cn(
     'rounded px-2.5 py-1.5 text-[0.8125rem] font-medium capitalize transition',
-    active ? 'bg-ink text-white' : 'bg-surface-soft text-muted hover:text-ink',
+    active ? 'bg-brand-500 text-white' : 'bg-surface-soft text-muted hover:text-ink dark:bg-white/5 dark:hover:text-ink',
   );
 
 export function AssetsPage() {

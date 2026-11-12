@@ -193,7 +193,9 @@ export function AccountOverviewPage() {
                   onClick={() => setDays(value)}
                   className={cn(
                     'h-8 rounded px-2.5 text-[0.8125rem] font-medium transition',
-                    days === value ? 'bg-ink text-white' : 'text-muted hover:text-ink',
+                    days === value
+                      ? 'bg-brand-500 text-white'
+                      : 'text-muted hover:text-ink dark:hover:text-ink',
                   )}
                 >
                   {value}d
