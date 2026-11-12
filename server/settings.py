@@ -55,6 +55,8 @@ SURFACE = os.environ.get("VV_SURFACE", "combined").strip().lower() or "combined"
 if SURFACE not in {"site", "admin", "combined"}:
     raise ImproperlyConfigured("VV_SURFACE must be site, admin, or combined")
 ALLOWED_HOSTS = env_list("VV_ALLOWED_HOSTS", ("127.0.0.1", "localhost", "[::1]"))
+if ENVIRONMENT == "test" or os.environ.get("PYTEST_CURRENT_TEST"):
+    ALLOWED_HOSTS = list(ALLOWED_HOSTS) + ["testserver"]
 
 INSTALLED_APPS = [
     "django.contrib.admin",

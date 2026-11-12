@@ -4609,6 +4609,13 @@ def check_ssrf_basic(target: Target, path: str) -> Check:
     url = target.base_url + path
     evidence = {"url": url}
 
+    # First, fetch the baseline response to detect SPA fallback behavior
+    baseline_resp = None
+    try:
+        baseline_resp = requests.get(url, timeout=5.0, verify=target.verify_tls)
+    except Exception:
+        pass
+
     # Test for SSRF via common parameters
     payloads = [
         "http://127.0.0.1:22",  # Internal SSH
@@ -4624,9 +4631,21 @@ def check_ssrf_basic(target: Target, path: str) -> Check:
         try:
             resp = requests.get(test_url, timeout=5.0, verify=target.verify_tls)
             if resp.status_code == 200 and len(resp.text) > 100:
-                vulnerable = True
-                details.append({"payload": payload, "status": resp.status_code, "response_len": len(resp.text)})
-                break
+                # Check if this is just the SPA fallback (same as baseline)
+                is_spa_fallback = False
+                if baseline_resp and baseline_resp.status_code == 200:
+                    # Compare response lengths and content similarity
+                    if abs(len(resp.text) - len(baseline_resp.text)) < 200:
+                        # Likely same SPA fallback page
+                        is_spa_fallback = True
+                    # Also check for common SPA markers
+                    if "<div id=\"root\"></div>" in resp.text and "<div id=\"root\"></div>" in baseline_resp.text:
+                        is_spa_fallback = True
+
+                if not is_spa_fallback:
+                    vulnerable = True
+                    details.append({"payload": payload, "status": resp.status_code, "response_len": len(resp.text)})
+                    break
         except Exception:
             continue
 
@@ -4995,11 +5014,19 @@ def check_insecure_auth_patterns(target: Target, meta: dict[str, Any]) -> Check:
         if "minlength" not in body.lower() and "min-length" not in body.lower():
             evidence["issues"].append("No visible minimum password length enforcement.")
     # Check for missing rate limiting on auth endpoints
-    auth_paths = ["/login", "/signin", "/auth", "/api/login", "/api/auth", "/oauth/token"]
+    auth_paths = [
+        "/login", "/signin", "/auth",
+        "/api/login", "/api/auth", "/api/auth/login", "/api/auth/register",
+        "/api/auth/password-reset", "/oauth/token"
+    ]
     rate_limit_hints = False
     for p in auth_paths:
         resp = request_once("POST", target.base_url + p, timeout=2.0, verify_tls=target.verify_tls)
         if resp["status"] == 429 or "rate" in str(resp.get("headers", {})).lower():
+            rate_limit_hints = True
+            break
+        # Also check if endpoint exists (not 404) and has rate limit headers
+        if resp["status"] not in (404, 405) and "rate" in str(resp.get("headers", {})).lower():
             rate_limit_hints = True
             break
     if not rate_limit_hints:
@@ -5269,6 +5296,21 @@ def check_ai_feature_risks(target: Target, meta: dict[str, Any]) -> Check:
     started = time.monotonic()
     evidence = {"endpoints": [], "issues": []}
     body = meta.get("body_head") or ""
+
+    # First, fetch baseline to detect SPA fallback
+    baseline_resp = None
+    try:
+        baseline_resp = request_once("GET", target.base_url + "/", timeout=2.0, verify_tls=target.verify_tls)
+    except Exception:
+        pass
+
+    baseline_is_spa = (
+        baseline_resp and baseline_resp["ok"]
+        and baseline_resp["status"] == 200
+        and "<div id=\"root\"></div>" in (baseline_resp.get("body") or "")
+    )
+    baseline_len = len(baseline_resp.get("body") or "") if baseline_resp else 0
+
     # Check for common AI feature endpoints
     ai_paths = [
         "/api/chat",
@@ -5295,7 +5337,16 @@ def check_ai_feature_risks(target: Target, meta: dict[str, Any]) -> Check:
     for path in ai_paths:
         resp = request_once("GET", target.base_url + path, timeout=2.0, verify_tls=target.verify_tls)
         if resp["ok"] and resp["status"] < 500:
-            evidence["endpoints"].append({"path": path, "status": resp["status"]})
+            # Check if this is just SPA fallback
+            resp_body = resp.get("body") or ""
+            is_spa_fallback = (
+                baseline_is_spa
+                and resp["status"] == 200
+                and abs(len(resp_body) - baseline_len) < 200
+                and "<div id=\"root\"></div>" in resp_body
+            )
+            if not is_spa_fallback:
+                evidence["endpoints"].append({"path": path, "status": resp["status"]})
     # Check for prompt injection indicators in client code
     injection_patterns = [
         "system_prompt",
@@ -5525,21 +5576,22 @@ def check_crypto_weaknesses(target: Target, meta: dict[str, Any]) -> Check:
     headers = meta.get("headers") or {}
     # Check for weak TLS config (already covered by tls module, but check for hints)
     # Check for crypto in client code
-    weak_crypto = [
-        ("md5", "MD5 (cryptographically broken)"),
-        ("sha1", "SHA-1 (cryptographically weak)"),
-        ("rc4", "RC4 (broken stream cipher)"),
-        ("des", "DES (obsolete block cipher)"),
-        ("3des", "3DES (deprecated)"),
-        ("ecb", "ECB mode (no IV, pattern leakage)"),
-        ("pkcs1v15", "PKCS#1 v1.5 padding (Bleichenbacher)"),
-        ("math.random", "Math.random() for crypto (not CSPRNG)"),
-        ("crypto.randombytes", "crypto.randomBytes (Node, check usage)"),
-        ("secrets.token", "secrets.token_* (Python, good if used correctly)"),
-        ("getrandombytes", "getRandomValues (Web Crypto API, good)"),
+    # Use word boundaries to avoid false positives like "description" containing "des"
+    weak_crypto_patterns = [
+        (r"\bmd5\b", "MD5 (cryptographically broken)"),
+        (r"\bsha1\b", "SHA-1 (cryptographically weak)"),
+        (r"\brc4\b", "RC4 (broken stream cipher)"),
+        (r"\bdes\b", "DES (obsolete block cipher)"),
+        (r"\b3des\b", "3DES (deprecated)"),
+        (r"\becb\b", "ECB mode (no IV, pattern leakage)"),
+        (r"\bpkcs1v15\b", "PKCS#1 v1.5 padding (Bleichenbacher)"),
+        (r"math\.random", "Math.random() for crypto (not CSPRNG)"),
+        (r"crypto\.randombytes", "crypto.randomBytes (Node, check usage)"),
+        (r"secrets\.token", "secrets.token_* (Python, good if used correctly)"),
+        (r"getrandombytes", "getRandomValues (Web Crypto API, good)"),
     ]
-    for pattern, label in weak_crypto:
-        if pattern in body.lower():
+    for pattern, label in weak_crypto_patterns:
+        if re.search(pattern, body, re.IGNORECASE):
             evidence["issues"].append(f"Weak crypto primitive: {label}")
     # Check for hardcoded keys/IVs
     key_patterns = [

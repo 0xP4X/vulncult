@@ -66,7 +66,13 @@ def error(message: str, status: int, *, code: str = "", **extra: Any) -> JsonRes
     if code:
         payload["code"] = code
     payload.update(extra)
-    return JsonResponse(payload, status=status)
+    response = JsonResponse(payload, status=status)
+    # Add rate limit headers for 429 responses
+    if status == 429:
+        response.headers["Retry-After"] = "60"
+        response.headers["X-RateLimit-Limit"] = "10"
+        response.headers["X-RateLimit-Remaining"] = "0"
+    return response
 
 
 def _attestation_reference(user, target: str) -> str:

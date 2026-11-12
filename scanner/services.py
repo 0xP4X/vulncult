@@ -65,6 +65,27 @@ class RateLimiter:
             bucket.append(now)
             return True
 
+    def get_remaining(self, key: str) -> int:
+        """Get remaining requests for a key."""
+        if self.use_cache:
+            try:
+                cache_key = self._cache_key(key)
+                count = cache.get(cache_key)
+                if count is None:
+                    return self.limit
+                return max(0, self.limit - int(count))
+            except Exception:
+                pass
+        now = time.monotonic()
+        with self.lock:
+            bucket = self.hits.get(key, deque())
+            while bucket and now - bucket[0] > self.window:
+                bucket.popleft()
+            return max(0, self.limit - len(bucket))
+
+    def get_limit(self) -> int:
+        return self.limit
+
     def reset(self, key: str) -> None:
         if self.use_cache:
             try:

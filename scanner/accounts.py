@@ -180,8 +180,13 @@ def _account_payload(user) -> dict:
     }
 
 
-def _too_many() -> JsonResponse:
-    return error("too many attempts; wait before trying again", 429)
+def _too_many(limiter: RateLimiter | None = None) -> JsonResponse:
+    response = error("too many attempts; wait before trying again", 429)
+    if limiter:
+        response.headers["X-RateLimit-Limit"] = str(limiter.get_limit())
+        response.headers["X-RateLimit-Remaining"] = "0"
+        response.headers["Retry-After"] = str(limiter.window)
+    return response
 
 
 @require_safe
@@ -202,7 +207,7 @@ def session(request: HttpRequest) -> JsonResponse:
 @require_same_origin
 def register(request: HttpRequest) -> JsonResponse:
     if not auth_limiter.allow(client_address(request)):
-        return _too_many()
+        return _too_many(auth_limiter)
     try:
         payload = _payload(request)
     except ValueError as exc:
@@ -280,7 +285,7 @@ def register(request: HttpRequest) -> JsonResponse:
 @require_same_origin
 def sign_in(request: HttpRequest) -> JsonResponse:
     if not auth_limiter.allow(client_address(request)):
-        return _too_many()
+        return _too_many(auth_limiter)
     try:
         payload = _payload(request)
     except ValueError as exc:
@@ -291,7 +296,7 @@ def sign_in(request: HttpRequest) -> JsonResponse:
         return error("email and password are required", 400)
     login_key = f"login:{email}"
     if not login_limiter.allow(login_key):
-        return _too_many()
+        return _too_many(login_limiter)
     candidate = (
         User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email))
         .order_by("id")
@@ -329,7 +334,7 @@ def sign_in(request: HttpRequest) -> JsonResponse:
 @require_same_origin
 def password_reset_request(request: HttpRequest) -> JsonResponse:
     if not auth_limiter.allow(client_address(request)):
-        return _too_many()
+        return _too_many(auth_limiter)
     try:
         payload = _payload(request)
     except ValueError as exc:
@@ -372,7 +377,7 @@ def password_reset_request(request: HttpRequest) -> JsonResponse:
 @require_same_origin
 def password_reset_confirm(request: HttpRequest) -> JsonResponse:
     if not auth_limiter.allow(client_address(request)):
-        return _too_many()
+        return _too_many(auth_limiter)
     try:
         payload = _payload(request)
     except ValueError as exc:
@@ -408,7 +413,7 @@ def resend_email_verification(request: HttpRequest) -> JsonResponse:
     if profile is not None and profile.email_verified_at is not None:
         return JsonResponse({"ok": True, "email_verified": True})
     if not key_limiter.allow(f"email-verification:{user.pk}"):
-        return _too_many()
+        return _too_many(key_limiter)
     send_verification_email(user)
     return JsonResponse({"ok": True, "email_verified": False}, status=202)
 
@@ -417,7 +422,7 @@ def resend_email_verification(request: HttpRequest) -> JsonResponse:
 @require_same_origin
 def verify_email(request: HttpRequest) -> JsonResponse:
     if not auth_limiter.allow(f"email-verification:{client_address(request)}"):
-        return _too_many()
+        return _too_many(auth_limiter)
     try:
         payload = _payload(request)
     except ValueError as exc:
