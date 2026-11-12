@@ -266,12 +266,14 @@ class SecurityHeadersMiddleware:
         response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
 
         # Content-Security-Policy with report-uri if configured.
-        # Nonce covers inline scripts. 'unsafe-hashes' in style-src allows
-        # element.style (progress widths, SVG offsets) when the hash is present.
+        # Scripts are the high-risk vector: nonce-protected, no unsafe-inline.
+        # Styles are low-risk: inline style attributes are permitted so that
+        # dynamic React styles (progress widths, SVG attributes) do not trip
+        # CSP. External stylesheets remain same-origin only.
         nonce = getattr(request, "csp_nonce", None)
         csp = (
             "default-src 'self'; "
-            "style-src 'self' 'unsafe-hashes'; "
+            "style-src 'self' 'unsafe-inline'; "
             "font-src 'self' data:; "
         )
         if nonce:
