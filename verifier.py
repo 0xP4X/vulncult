@@ -340,6 +340,69 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "severity": "critical",
         "description": "Active checks for SQL injection, XSS, path traversal, SSRF, and RCE against authorized targets.",
     },
+    {
+        "id": "secrets_exposure",
+        "name": "Exposed credentials",
+        "category": "AI code",
+        "severity": "critical",
+        "description": "Finds API keys, tokens, and private keys committed into files the browser can fetch.",
+    },
+    {
+        "id": "insecure_auth_patterns",
+        "name": "Weak authentication patterns",
+        "category": "AI code",
+        "severity": "high",
+        "description": "Flags tokens kept in browser storage, unprotected auth cookies, and missing rate limiting.",
+    },
+    {
+        "id": "prototype_pollution",
+        "name": "Prototype pollution",
+        "category": "AI code",
+        "severity": "high",
+        "description": "Finds prototype-pollution sinks in the JavaScript bundles the site ships.",
+    },
+    {
+        "id": "dom_clobbering",
+        "name": "DOM clobbering",
+        "category": "AI code",
+        "severity": "medium",
+        "description": "Flags element names that shadow built-in browser globals.",
+    },
+    {
+        "id": "jwt_issues",
+        "name": "JWT weaknesses",
+        "category": "AI code",
+        "severity": "high",
+        "description": "Inspects exposed JSON Web Tokens for the 'none' algorithm and missing expiration.",
+    },
+    {
+        "id": "ai_feature_risks",
+        "name": "AI feature surface",
+        "category": "AI code",
+        "severity": "high",
+        "description": "Finds exposed model endpoints and system prompts leaked to the client.",
+    },
+    {
+        "id": "supply_chain_risks",
+        "name": "Dependency manifests",
+        "category": "AI code",
+        "severity": "medium",
+        "description": "Detects publicly downloadable dependency manifests and risky patterns in them.",
+    },
+    {
+        "id": "client_side_validation",
+        "name": "Browser-only validation",
+        "category": "AI code",
+        "severity": "medium",
+        "description": "Flags forms whose only visible validation runs in the browser.",
+    },
+    {
+        "id": "crypto_weaknesses",
+        "name": "Weak cryptography",
+        "category": "AI code",
+        "severity": "high",
+        "description": "Spots broken primitives such as MD5, SHA-1, RC4, and DES in shipped code.",
+    },
 ]
 
 PROFILES: dict[str, list[str]] = {
@@ -353,6 +416,11 @@ PROFILES: dict[str, list[str]] = {
     "infrastructure": ["tls", "methods", "disclosure", "exposure", "cdn_waf"],
     "php": ["php2shell"],
     "network": ["port_scan", "service_detection", "os_fingerprint", "dns_enumeration"],
+    "ai_code": [
+        "secrets_exposure", "insecure_auth_patterns", "prototype_pollution", "dom_clobbering",
+        "jwt_issues", "ai_feature_risks", "supply_chain_risks", "client_side_validation",
+        "crypto_weaknesses",
+    ],
     "active": ["active_exploits", "web_vulns", "port_scan", "service_detection"],
     "comprehensive": [
         "headers", "cookies", "cookies_deep", "cors", "cors_deep", "methods", "methods_deep",
@@ -360,7 +428,10 @@ PROFILES: dict[str, list[str]] = {
         "infoleak", "mixed_content", "csp_deep", "clickjacking", "subresource", "js_deps",
         "cache_headers", "tls", "hsts_preload", "redirects", "exposure", "email_auth", "cdn_waf",
         "port_scan", "service_detection", "os_fingerprint", "dns_enumeration",
-        "active_exploits", "web_vulns"
+        "active_exploits", "web_vulns", "php2shell",
+        "secrets_exposure", "insecure_auth_patterns", "prototype_pollution", "dom_clobbering",
+        "jwt_issues", "ai_feature_risks", "supply_chain_risks", "client_side_validation",
+        "crypto_weaknesses",
     ],
 }
 
@@ -406,6 +477,15 @@ MODULE_CHECK_IDS: dict[str, list[str]] = {
     "dns_enumeration": ["dns_records", "dns_zone_transfer", "dns_subdomains"],
     "active_exploits": ["exploit_template_run"],
     "web_vulns": ["sqli_basic", "xss_reflected", "path_traversal", "ssrf_basic", "rce_basic"],
+    "secrets_exposure": ["secrets_exposure"],
+    "insecure_auth_patterns": ["insecure_auth_patterns"],
+    "prototype_pollution": ["prototype_pollution"],
+    "dom_clobbering": ["dom_clobbering"],
+    "jwt_issues": ["jwt_issues"],
+    "ai_feature_risks": ["ai_feature_risks"],
+    "supply_chain_risks": ["supply_chain_risks"],
+    "client_side_validation": ["client_side_validation"],
+    "crypto_weaknesses": ["crypto_weaknesses"],
 }
 
 for _module in MODULE_CATALOG:
@@ -4799,6 +4879,713 @@ def sanitize_report(report: dict[str, Any]) -> dict[str, Any]:
     return _sanitize_node(copy.deepcopy(report))
 
 
+# --------------------------------------------------------------------------
+# AI-generated / vibe-coded application vulnerability checks
+# --------------------------------------------------------------------------
+# These modules target patterns that LLMs consistently miss or get wrong,
+# new AI feature attack surfaces, and supply chain risks from AI-suggested
+# packages. They complement the existing web/app/infrastructure checks.
+# --------------------------------------------------------------------------
+
+
+def check_secrets_exposure(target: Target) -> Check:
+    """Detect hardcoded secrets, API keys, and credentials in client-accessible files."""
+    started = time.monotonic()
+    secret_patterns = [
+        (r"(?i)(api[_-]?key|apikey)\s*[:=]\s*['\"][a-zA-Z0-9_\-]{20,}['\"]", "API Key"),
+        (r"(?i)(secret[_-]?key|secretkey)\s*[:=]\s*['\"][a-zA-Z0-9_\-]{20,}['\"]", "Secret Key"),
+        (r"(?i)(access[_-]?token|accesstoken)\s*[:=]\s*['\"][a-zA-Z0-9_\-]{20,}['\"]", "Access Token"),
+        (r"(?i)(aws[_-]?access[_-]?key|aws_access_key)\s*[:=]\s*['\"][A-Z0-9]{20}['\"]", "AWS Access Key"),
+        (r"(?i)(aws[_-]?secret[_-]?key|aws_secret_key)\s*[:=]\s*['\"][A-Za-z0-9/+=]{40}['\"]", "AWS Secret Key"),
+        (r"(?i)(github[_-]?token|gh[_-]?token)\s*[:=]\s*['\"]gh[ps]_[a-zA-Z0-9]{36}['\"]", "GitHub Token"),
+        (r"(?i)(slack[_-]?token|slack[_-]?bot[_-]?token)\s*[:=]\s*['\"]xox[baprs]-[a-zA-Z0-9-]{10,}['\"]", "Slack Token"),
+        (r"(?i)(stripe[_-]?key|stripe[_-]?secret)\s*[:=]\s*['\"]sk_(test|live)_[a-zA-Z0-9]{24,}['\"]", "Stripe Key"),
+        (r"(?i)(jwt[_-]?secret|jwt_secret)\s*[:=]\s*['\"][a-zA-Z0-9_\-]{16,}['\"]", "JWT Secret"),
+        (r"(?i)(database[_-]?url|db[_-]?url)\s*[:=]\s*['\"][a-zA-Z0-9]+://[^'\"]+['\"]", "Database URL"),
+        (r"(?i)(private[_-]?key|privatekey)\s*[:=]\s*['\"]-----BEGIN (RSA |EC )?PRIVATE KEY-----", "Private Key"),
+        (r"(?i)(connection[_-]?string|conn[_-]?str)\s*[:=]\s*['\"][^'\"]*password[^'\"]*['\"]", "Connection String"),
+    ]
+    urls_to_check = [
+        target.base_url + "/",
+        target.base_url + "/main.js",
+        target.base_url + "/bundle.js",
+        target.base_url + "/app.js",
+        target.base_url + "/vendor.js",
+        target.base_url + "/webpack.config.js",
+        target.base_url + "/.env",
+        target.base_url + "/.env.local",
+        target.base_url + "/.env.production",
+        target.base_url + "/config.js",
+        target.base_url + "/settings.js",
+        target.base_url + "/manifest.json",
+    ]
+    hits: list[dict[str, Any]] = []
+    for url in urls_to_check:
+        timeout = _budget_timeout(5.0)
+        if timeout is None:
+            break
+        response = request_once("GET", url, timeout=timeout, verify_tls=target.verify_tls)
+        body = response["body"] or ""
+        if not body or len(body) > 2_000_000:
+            continue
+        for pattern, label in secret_patterns:
+            matches = re.finditer(pattern, body)
+            for m in matches:
+                snippet = body[max(0, m.start() - 40) : m.end() + 40].replace("\n", " ")
+                hits.append({"url": url, "type": label, "snippet": snippet})
+    duration = int((time.monotonic() - started) * 1000)
+    if hits:
+        return Check(
+            id="secrets_exposure",
+            title="Secrets exposure in client-accessible files",
+            status="fail",
+            severity="critical",
+            summary=f"Found {len(hits)} potential secret(s) in accessible resources.",
+            evidence={"hits": hits[:10]},
+            recommendation=(
+                "Never commit secrets to repositories. Use environment variables, "
+                "secret managers, or build-time injection. Rotate all exposed keys immediately."
+            ),
+            duration_ms=duration,
+            module="secrets_exposure",
+        )
+    return Check(
+        id="secrets_exposure",
+        title="Secrets exposure in client-accessible files",
+        status="pass",
+        severity="info",
+        summary="No obvious secrets detected in common client-accessible files.",
+        evidence={"checked": len(urls_to_check)},
+        recommendation="Continue using secret scanning in CI/CD pipelines.",
+        duration_ms=duration,
+        module="secrets_exposure",
+    )
+
+
+def check_insecure_auth_patterns(target: Target, meta: dict[str, Any]) -> Check:
+    """Detect weak authentication patterns common in AI-generated code."""
+    started = time.monotonic()
+    evidence = {"issues": []}
+    body = meta.get("body_head") or ""
+    headers = meta.get("headers") or {}
+    cookies = meta.get("set_cookie") or []
+    # Check for basic auth over HTTP
+    if target.scheme == "http":
+        auth_header = _get_header(headers, "WWW-Authenticate") or ""
+        if "basic" in auth_header.lower():
+            evidence["issues"].append(
+                "Basic authentication over plain HTTP exposes credentials in transit."
+            )
+    # Check for missing Secure/HttpOnly on auth cookies
+    for cookie in cookies:
+        if any(k in cookie.lower() for k in ("session", "auth", "token", "jwt")):
+            if "secure" not in cookie.lower():
+                evidence["issues"].append("Auth cookie missing Secure flag.")
+            if "httponly" not in cookie.lower():
+                evidence["issues"].append("Auth cookie missing HttpOnly flag.")
+            if "samesite" not in cookie.lower():
+                evidence["issues"].append("Auth cookie missing SameSite attribute.")
+    # Check for JWT in URL or localStorage patterns in body
+    if "localStorage" in body and ("jwt" in body.lower() or "token" in body.lower()):
+        evidence["issues"].append("JWT stored in localStorage (accessible to XSS).")
+    if "sessionStorage" in body and ("jwt" in body.lower() or "token" in body.lower()):
+        evidence["issues"].append("JWT stored in sessionStorage (accessible to XSS).")
+    # Check for weak password requirements hints
+    if any(kw in body.lower() for kw in ("password", "passwd")):
+        if "minlength" not in body.lower() and "min-length" not in body.lower():
+            evidence["issues"].append("No visible minimum password length enforcement.")
+    # Check for missing rate limiting on auth endpoints
+    auth_paths = ["/login", "/signin", "/auth", "/api/login", "/api/auth", "/oauth/token"]
+    rate_limit_hints = False
+    for p in auth_paths:
+        resp = request_once("POST", target.base_url + p, timeout=2.0, verify_tls=target.verify_tls)
+        if resp["status"] == 429 or "rate" in str(resp.get("headers", {})).lower():
+            rate_limit_hints = True
+            break
+    if not rate_limit_hints:
+        evidence["issues"].append("No visible rate limiting on authentication endpoints.")
+    duration = int((time.monotonic() - started) * 1000)
+    if evidence["issues"]:
+        return Check(
+            id="insecure_auth_patterns",
+            title="Insecure authentication patterns",
+            status="warn",
+            severity="high",
+            summary=f"Found {len(evidence['issues'])} weak auth pattern(s).",
+            evidence=evidence,
+            recommendation=(
+                "Enforce HTTPS for all auth flows. Set Secure, HttpOnly, SameSite=Lax/Strict on auth cookies. "
+                "Store JWTs in HttpOnly cookies, not localStorage. Implement rate limiting on auth endpoints. "
+                "Enforce strong password policies server-side."
+            ),
+            duration_ms=duration,
+            module="insecure_auth_patterns",
+        )
+    return Check(
+        id="insecure_auth_patterns",
+        title="Insecure authentication patterns",
+        status="pass",
+        severity="info",
+        summary="No obvious weak authentication patterns detected.",
+        evidence=evidence,
+        recommendation="Continue testing authenticated flows with dedicated auth reviews.",
+        duration_ms=duration,
+        module="insecure_auth_patterns",
+    )
+
+
+def check_prototype_pollution(target: Target) -> Check:
+    """Detect prototype pollution sinks in JavaScript dependencies."""
+    started = time.monotonic()
+    sinks = [
+        "__proto__",
+        "constructor.prototype",
+        "Object.prototype",
+        "Object.assign",
+        "_.merge",
+        "_.defaultsDeep",
+        "$.extend",
+        "jQuery.extend",
+        "lodash.merge",
+        "mergeDeep",
+        "deepmerge",
+    ]
+    evidence = {"sinks_found": [], "files_checked": 0}
+    js_urls = [
+        target.base_url + "/main.js",
+        target.base_url + "/bundle.js",
+        target.base_url + "/vendor.js",
+        target.base_url + "/app.js",
+        target.base_url + "/chunk-vendors.js",
+    ]
+    for url in js_urls:
+        timeout = _budget_timeout(5.0)
+        if timeout is None:
+            break
+        response = request_once("GET", url, timeout=timeout, verify_tls=target.verify_tls)
+        body = response["body"] or ""
+        if not body or len(body) > 3_000_000:
+            continue
+        evidence["files_checked"] += 1
+        for sink in sinks:
+            if sink in body:
+                evidence["sinks_found"].append({"url": url, "sink": sink})
+    duration = int((time.monotonic() - started) * 1000)
+    if evidence["sinks_found"]:
+        return Check(
+            id="prototype_pollution",
+            title="Prototype pollution sinks",
+            status="warn",
+            severity="high",
+            summary=f"Found {len(evidence['sinks_found'])} potential prototype pollution sink(s).",
+            evidence=evidence,
+            recommendation=(
+                "Audit third-party libraries for known prototype pollution CVEs. "
+                "Use Object.freeze(Object.prototype) in critical code. "
+                "Prefer Map/Set over plain objects for untrusted input. "
+                "Run npm audit and update dependencies regularly."
+            ),
+            duration_ms=duration,
+            module="prototype_pollution",
+        )
+    return Check(
+        id="prototype_pollution",
+        title="Prototype pollution sinks",
+        status="pass",
+        severity="info",
+        summary="No obvious prototype pollution sinks detected in main bundles.",
+        evidence=evidence,
+        recommendation="Monitor dependency updates for prototype pollution fixes.",
+        duration_ms=duration,
+        module="prototype_pollution",
+    )
+
+
+def check_dom_clobbering(target: Target, meta: dict[str, Any]) -> Check:
+    """Detect DOM clobbering vulnerabilities in page markup."""
+    started = time.monotonic()
+    body = meta.get("body_head") or ""
+    evidence = {"issues": []}
+    # Check for named forms/elements that could clobber globals
+    named_forms = re.findall(r'<form\s+[^>]*name=["\']([^"\']+)["\']', body, re.IGNORECASE)
+    named_inputs = re.findall(r'<input\s+[^>]*name=["\']([^"\']+)["\']', body, re.IGNORECASE)
+    named_elements = re.findall(r'(?:id|name)=["\']([^"\']+)["\']', body, re.IGNORECASE)
+    dangerous_names = [
+        "config",
+        "settings",
+        "options",
+        "data",
+        "params",
+        "query",
+        "url",
+        "path",
+        "location",
+        "origin",
+        "document",
+        "window",
+        "navigator",
+        "screen",
+        "history",
+        "crypto",
+        "console",
+        "performance",
+        "localStorage",
+        "sessionStorage",
+        "indexedDB",
+        "fetch",
+        "EventTarget",
+        "Node",
+        "Element",
+        "HTMLElement",
+    ]
+    for name in named_forms + named_inputs + named_elements:
+        if name.lower() in [d.lower() for d in dangerous_names]:
+            evidence["issues"].append(f"Named element '{name}' could clobber global property.")
+    # Check for form names matching critical properties
+    for name in named_forms:
+        if name.lower() in ["action", "method", "target", "encoding", "enctype"]:
+            evidence["issues"].append(f"Form name '{name}' shadows HTMLFormElement property.")
+    duration = int((time.monotonic() - started) * 1000)
+    if evidence["issues"]:
+        return Check(
+            id="dom_clobbering",
+            title="DOM clobbering risks",
+            status="warn",
+            severity="medium",
+            summary=f"Found {len(evidence['issues'])} potential DOM clobbering vector(s).",
+            evidence=evidence,
+            recommendation=(
+                "Avoid using id/name attributes that shadow built-in globals. "
+                "Use data-* attributes for custom data. "
+                "Review forms and inputs for names matching native properties. "
+                "Consider CSP 'trusted-types' directive."
+            ),
+            duration_ms=duration,
+            module="dom_clobbering",
+        )
+    return Check(
+        id="dom_clobbering",
+        title="DOM clobbering risks",
+        status="pass",
+        severity="info",
+        summary="No obvious DOM clobbering vectors detected.",
+        evidence=evidence,
+        recommendation="Use data-* attributes instead of id/name for application state.",
+        duration_ms=duration,
+        module="dom_clobbering",
+    )
+
+
+def check_jwt_issues(target: Target, meta: dict[str, Any]) -> Check:
+    """Detect common JWT misconfigurations."""
+    started = time.monotonic()
+    evidence = {"issues": []}
+    cookies = meta.get("set_cookie") or []
+    auth_header = _get_header(meta.get("headers") or {}, "Authorization") or ""
+    # Check JWT in Authorization header
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header[7:].strip()
+        parts = token.split(".")
+        if len(parts) == 3:
+            try:
+                import base64
+                import json
+                header_json = base64.urlsafe_b64decode(parts[0] + "==").decode("utf-8")
+                header = json.loads(header_json)
+                if header.get("alg") == "none":
+                    evidence["issues"].append("JWT uses 'none' algorithm (critical).")
+                if header.get("alg", "").startswith("HS"):
+                    evidence["issues"].append("JWT uses symmetric algorithm (HS*) — ensure strong secret.")
+                if "kid" not in header:
+                    evidence["issues"].append("JWT missing 'kid' header (key rotation harder).")
+            except Exception:
+                evidence["issues"].append("JWT header could not be decoded.")
+    # Check JWT in cookies
+    for cookie in cookies:
+        if "eyJ" in cookie and len(cookie) > 50:
+            try:
+                token_match = re.search(r"([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)", cookie)
+                if token_match:
+                    token = token_match.group(1)
+                    parts = token.split(".")
+                    if len(parts) == 3:
+                        import base64
+                        import json
+                        header_json = base64.urlsafe_b64decode(parts[0] + "==").decode("utf-8")
+                        header = json.loads(header_json)
+                        if header.get("alg") == "none":
+                            evidence["issues"].append("JWT in cookie uses 'none' algorithm (critical).")
+            except Exception:
+                pass
+    # Check for missing expiration claim in any visible JWT
+    body = meta.get("body_head") or ""
+    jwt_matches = re.findall(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", body)
+    for token in jwt_matches[:5]:
+        parts = token.split(".")
+        if len(parts) == 3:
+            try:
+                import base64
+                import json
+                payload_json = base64.urlsafe_b64decode(parts[1] + "==").decode("utf-8")
+                payload = json.loads(payload_json)
+                if "exp" not in payload:
+                    evidence["issues"].append("JWT missing expiration claim (exp).")
+                if "nbf" not in payload:
+                    evidence["issues"].append("JWT missing not-before claim (nbf).")
+            except Exception:
+                pass
+    duration = int((time.monotonic() - started) * 1000)
+    if evidence["issues"]:
+        return Check(
+            id="jwt_issues",
+            title="JWT misconfigurations",
+            status="warn",
+            severity="high",
+            summary=f"Found {len(evidence['issues'])} JWT issue(s).",
+            evidence=evidence,
+            recommendation=(
+                "Never use 'none' algorithm. Use RS256/ES256 with key rotation (kid). "
+                "Always include exp and nbf claims. Store JWTs in HttpOnly Secure cookies. "
+                "Validate audience (aud) and issuer (iss) claims server-side."
+            ),
+            duration_ms=duration,
+            module="jwt_issues",
+        )
+    return Check(
+        id="jwt_issues",
+        title="JWT misconfigurations",
+        status="pass",
+        severity="info",
+        summary="No obvious JWT misconfigurations detected in visible tokens.",
+        evidence=evidence,
+        recommendation="Enforce algorithm allowlist, expiration, and audience validation server-side.",
+        duration_ms=duration,
+        module="jwt_issues",
+    )
+
+
+def check_ai_feature_risks(target: Target, meta: dict[str, Any]) -> Check:
+    """Detect AI/LLM feature attack surfaces (prompt injection, RAG, model endpoints)."""
+    started = time.monotonic()
+    evidence = {"endpoints": [], "issues": []}
+    body = meta.get("body_head") or ""
+    # Check for common AI feature endpoints
+    ai_paths = [
+        "/api/chat",
+        "/api/complete",
+        "/api/generate",
+        "/api/embedding",
+        "/api/embeddings",
+        "/api/rag",
+        "/api/retrieve",
+        "/api/vector",
+        "/api/search",
+        "/api/llm",
+        "/api/ai",
+        "/api/prompt",
+        "/api/anthropic",
+        "/api/openai",
+        "/v1/chat",
+        "/v1/completions",
+        "/v1/embeddings",
+        "/chat",
+        "/complete",
+        "/generate",
+    ]
+    for path in ai_paths:
+        resp = request_once("GET", target.base_url + path, timeout=2.0, verify_tls=target.verify_tls)
+        if resp["ok"] and resp["status"] < 500:
+            evidence["endpoints"].append({"path": path, "status": resp["status"]})
+    # Check for prompt injection indicators in client code
+    injection_patterns = [
+        "system_prompt",
+        "system message",
+        "you are a",
+        "ignore previous",
+        "forget instructions",
+        "prompt template",
+        "prompt_template",
+        "user_prompt",
+        "assistant_prompt",
+    ]
+    for pattern in injection_patterns:
+        if pattern in body.lower():
+            evidence["issues"].append(f"Client-side prompt template exposure: '{pattern}'")
+    # Check for RAG data exposure
+    rag_indicators = ["vector store", "embedding", "pinecone", "weaviate", "chroma", "faiss", "qdrant"]
+    for indicator in rag_indicators:
+        if indicator in body.lower():
+            evidence["issues"].append(f"Potential RAG architecture exposure: '{indicator}'")
+    # Check for model info leakage
+    model_indicators = ["gpt-", "claude-", "llama", "mistral", "gemini", "model:", "temperature", "max_tokens"]
+    for indicator in model_indicators:
+        if indicator in body.lower():
+            evidence["issues"].append(f"Model configuration leakage: '{indicator}'")
+    duration = int((time.monotonic() - started) * 1000)
+    if evidence["endpoints"] or evidence["issues"]:
+        severity = "high" if evidence["endpoints"] else "medium"
+        return Check(
+            id="ai_feature_risks",
+            title="AI/LLM feature attack surface",
+            status="warn" if evidence["endpoints"] else "info",
+            severity=severity,
+            summary=(
+                f"Found {len(evidence['endpoints'])} AI endpoint(s) and "
+                f"{len(evidence['issues'])} potential leakage indicator(s)."
+            ),
+            evidence=evidence,
+            recommendation=(
+                "Authenticate and rate-limit all AI endpoints. "
+                "Never expose system prompts or prompt templates client-side. "
+                "Implement input validation and output sanitization for LLM interactions. "
+                "Use structured outputs and guardrails. Monitor for prompt injection attempts."
+            ),
+            duration_ms=duration,
+            module="ai_feature_risks",
+        )
+    return Check(
+        id="ai_feature_risks",
+        title="AI/LLM feature attack surface",
+        status="pass",
+        severity="info",
+        summary="No obvious AI/LLM feature endpoints or leakage detected.",
+        evidence=evidence,
+        recommendation="If adding AI features, secure endpoints from day one.",
+        duration_ms=duration,
+        module="ai_feature_risks",
+    )
+
+
+def check_supply_chain_risks(target: Target) -> Check:
+    """Detect supply chain risks from AI-suggested packages and dependencies."""
+    started = time.monotonic()
+    evidence = {"issues": [], "files_checked": 0}
+    # Check package.json and lockfiles for suspicious patterns
+    dep_urls = [
+        target.base_url + "/package.json",
+        target.base_url + "/package-lock.json",
+        target.base_url + "/yarn.lock",
+        target.base_url + "/pnpm-lock.yaml",
+        target.base_url + "/requirements.txt",
+        target.base_url + "/requirements.lock",
+        target.base_url + "/Pipfile.lock",
+        target.base_url + "/poetry.lock",
+        target.base_url + "/composer.json",
+        target.base_url + "/composer.lock",
+        target.base_url + "/go.mod",
+        target.base_url + "/go.sum",
+        target.base_url + "/Cargo.toml",
+        target.base_url + "/Cargo.lock",
+        target.base_url + "/pom.xml",
+        target.base_url + "/build.gradle",
+    ]
+    suspicious_patterns = [
+        (r"(?i)ai|gpt|llm|openai|anthropic|langchain|llamaindex|transformers", "AI/ML dependency"),
+        (r"(?i)eval|exec|Function\(|new Function", "Dynamic code execution"),
+        (r"(?i)child_process|subprocess|shell", "Shell execution"),
+        (r"(?i)webpack|vite|rollup|esbuild", "Bundler (check for malicious plugins)"),
+    ]
+    for url in dep_urls:
+        timeout = _budget_timeout(3.0)
+        if timeout is None:
+            break
+        response = request_once("GET", url, timeout=timeout, verify_tls=target.verify_tls)
+        body = response["body"] or ""
+        if not body or len(body) > 1_000_000:
+            continue
+        evidence["files_checked"] += 1
+        for pattern, label in suspicious_patterns:
+            if re.search(pattern, body):
+                evidence["issues"].append(f"File {url}: {label} pattern detected")
+    # Check for known vulnerable package patterns (typosquatting targets)
+    typosquat_targets = [
+        "request", "requests", "urllib", "urllib3", "axios", "fetch",
+        "lodash", "underscore", "jquery", "react", "vue", "angular",
+        "express", "fastapi", "django", "flask", "spring",
+        "crypto", "bcrypt", "passport", "jsonwebtoken", "jwt",
+    ]
+    for url in dep_urls:
+        timeout = _budget_timeout(3.0)
+        if timeout is None:
+            break
+        response = request_once("GET", url, timeout=timeout, verify_tls=target.verify_tls)
+        body = response["body"] or ""
+        if not body:
+            continue
+        for pkg in typosquat_targets:
+            # Look for slight variations (common typosquatting)
+            if re.search(rf"['\"]?{pkg}[a-z]{{1,3}}['\"]?", body, re.IGNORECASE):
+                evidence["issues"].append(f"File {url}: possible typosquat of '{pkg}'")
+    duration = int((time.monotonic() - started) * 1000)
+    if evidence["issues"]:
+        return Check(
+            id="supply_chain_risks",
+            title="Supply chain risk indicators",
+            status="warn",
+            severity="medium",
+            summary=f"Found {len(evidence['issues'])} supply chain risk indicator(s) in {evidence['files_checked']} file(s).",
+            evidence=evidence,
+            recommendation=(
+                "Pin all dependencies to exact versions. Use lockfiles and verify integrity hashes. "
+                "Run 'npm audit' / 'pip-audit' / 'cargo audit' in CI. "
+                "Enable Dependabot/Renovate for automated updates. "
+                "Review AI-suggested packages before adding — check download counts, maintenance, and provenance. "
+                "Use SBOM (Software Bill of Materials) tooling."
+            ),
+            duration_ms=duration,
+            module="supply_chain_risks",
+        )
+    return Check(
+        id="supply_chain_risks",
+        title="Supply chain risk indicators",
+        status="pass",
+        severity="info",
+        summary="No obvious supply chain risk patterns in accessible dependency files.",
+        evidence=evidence,
+        recommendation="Continue using dependency scanning in CI/CD pipelines.",
+        duration_ms=duration,
+        module="supply_chain_risks",
+    )
+
+
+def check_client_side_validation(target: Target, meta: dict[str, Any]) -> Check:
+    """Detect over-reliance on client-side validation (common in AI-generated code)."""
+    started = time.monotonic()
+    evidence = {"issues": [], "forms_found": 0}
+    body = meta.get("body_head") or ""
+    # Count forms
+    forms = re.findall(r"<form[^>]*>", body, re.IGNORECASE)
+    evidence["forms_found"] = len(forms)
+    # Check for client-only validation patterns
+    client_validation = [
+        ("required", "HTML5 required attribute only"),
+        ("pattern=", "HTML5 pattern attribute only"),
+        ("minlength", "HTML5 minlength only"),
+        ("maxlength", "HTML5 maxlength only"),
+        ("type=\"email\"", "HTML5 email type only"),
+        ("type=\"number\"", "HTML5 number type only"),
+        ("type=\"url\"", "HTML5 url type only"),
+        ("oninput", "Inline oninput validation"),
+        ("onchange", "Inline onchange validation"),
+        ("onsubmit", "Inline onsubmit validation"),
+        ("validate", "Client-side validate() function"),
+        ("validator", "Client-side validator library"),
+        ("joi(", "Joi validation (client)"),
+        ("yup.", "Yup validation (client)"),
+        ("zod.", "Zod validation (client)"),
+    ]
+    has_server_hints = False
+    server_indicators = ["/api/", "fetch(", "axios", "XMLHttpRequest", "POST", "PUT", "PATCH", "DELETE"]
+    for ind in server_indicators:
+        if ind.lower() in body.lower():
+            has_server_hints = True
+            break
+    for pattern, label in client_validation:
+        if pattern in body:
+            evidence["issues"].append(f"Client-side only: {label}")
+    if evidence["forms_found"] > 0 and not has_server_hints:
+        evidence["issues"].append("Forms present but no visible server-side submission endpoints")
+    duration = int((time.monotonic() - started) * 1000)
+    if evidence["issues"]:
+        return Check(
+            id="client_side_validation",
+            title="Over-reliance on client-side validation",
+            status="warn",
+            severity="medium",
+            summary=f"Found {len(evidence['issues'])} client-side-only validation indicator(s) across {evidence['forms_found']} form(s).",
+            evidence=evidence,
+            recommendation=(
+                "Client-side validation is for UX only — never for security. "
+                "Always validate and sanitize on the server. "
+                "Use the same validation schema on client and server (shared types). "
+                "Implement rate limiting and input sanitization server-side. "
+                "Never trust client-provided data including Content-Type, headers, or origin."
+            ),
+            duration_ms=duration,
+            module="client_side_validation",
+        )
+    return Check(
+        id="client_side_validation",
+        title="Over-reliance on client-side validation",
+        status="pass",
+        severity="info",
+        summary=f"No obvious client-side-only validation patterns across {evidence['forms_found']} form(s).",
+        evidence=evidence,
+        recommendation="Maintain server-side validation as the source of truth.",
+        duration_ms=duration,
+        module="client_side_validation",
+    )
+
+
+def check_crypto_weaknesses(target: Target, meta: dict[str, Any]) -> Check:
+    """Detect weak cryptographic practices common in AI-generated code."""
+    started = time.monotonic()
+    evidence = {"issues": []}
+    body = meta.get("body_head") or ""
+    headers = meta.get("headers") or {}
+    # Check for weak TLS config (already covered by tls module, but check for hints)
+    # Check for crypto in client code
+    weak_crypto = [
+        ("md5", "MD5 (cryptographically broken)"),
+        ("sha1", "SHA-1 (cryptographically weak)"),
+        ("rc4", "RC4 (broken stream cipher)"),
+        ("des", "DES (obsolete block cipher)"),
+        ("3des", "3DES (deprecated)"),
+        ("ecb", "ECB mode (no IV, pattern leakage)"),
+        ("pkcs1v15", "PKCS#1 v1.5 padding (Bleichenbacher)"),
+        ("math.random", "Math.random() for crypto (not CSPRNG)"),
+        ("crypto.randombytes", "crypto.randomBytes (Node, check usage)"),
+        ("secrets.token", "secrets.token_* (Python, good if used correctly)"),
+        ("getrandombytes", "getRandomValues (Web Crypto API, good)"),
+    ]
+    for pattern, label in weak_crypto:
+        if pattern in body.lower():
+            evidence["issues"].append(f"Weak crypto primitive: {label}")
+    # Check for hardcoded keys/IVs
+    key_patterns = [
+        r"(?i)(key|iv|secret|salt)\s*[:=]\s*['\"][a-fA-F0-9]{32,}['\"]",
+        r"(?i)(aes|des|rsa)\s*[:=]\s*['\"][a-fA-F0-9]{16,}['\"]",
+    ]
+    for pattern in key_patterns:
+        if re.search(pattern, body):
+            evidence["issues"].append("Potential hardcoded cryptographic key/IV")
+            break
+    # Check for missing HSTS (covered elsewhere but good to correlate)
+    hsts = _get_header(headers, "Strict-Transport-Security")
+    if not hsts and target.scheme == "https":
+        evidence["issues"].append("Missing HSTS header (transport crypto not enforced)")
+    duration = int((time.monotonic() - started) * 1000)
+    if evidence["issues"]:
+        return Check(
+            id="crypto_weaknesses",
+            title="Weak cryptographic practices",
+            status="warn",
+            severity="high",
+            summary=f"Found {len(evidence['issues'])} crypto weakness indicator(s).",
+            evidence=evidence,
+            recommendation=(
+                "Use TLS 1.2+ with modern cipher suites (enforced by HSTS). "
+                "For application crypto: AES-GCM, ChaCha20-Poly1305, or RSA-OAEP/ECDSA. "
+                "Never use MD5, SHA-1, RC4, DES, or ECB mode. "
+                "Use CSPRNG (Web Crypto API, secrets module, /dev/urandom) for keys/IVs/nonces. "
+                "Rotate keys regularly. Use established libraries (libsodium, Web Crypto API), not custom crypto."
+            ),
+            duration_ms=duration,
+            module="crypto_weaknesses",
+        )
+    return Check(
+        id="crypto_weaknesses",
+        title="Weak cryptographic practices",
+        status="pass",
+        severity="info",
+        summary="No obvious weak cryptographic patterns detected in client code.",
+        evidence=evidence,
+        recommendation="Audit server-side crypto implementation separately.",
+        duration_ms=duration,
+        module="crypto_weaknesses",
+    )
+
+
 def run_verification(
     target_url: str,
     *,
@@ -4986,6 +5773,24 @@ def _run_scan(
             checks.append(check_path_traversal(target, path))
             checks.append(check_ssrf_basic(target, path))
             checks.append(check_rce_basic(target, path))
+        if not restricted and "secrets_exposure" in requested:
+            checks.append(check_secrets_exposure(target))
+        if not restricted and "insecure_auth_patterns" in requested:
+            checks.append(check_insecure_auth_patterns(target, meta))
+        if not restricted and "prototype_pollution" in requested:
+            checks.append(check_prototype_pollution(target))
+        if not restricted and "dom_clobbering" in requested:
+            checks.append(check_dom_clobbering(target, meta))
+        if not restricted and "jwt_issues" in requested:
+            checks.append(check_jwt_issues(target, meta))
+        if not restricted and "ai_feature_risks" in requested:
+            checks.append(check_ai_feature_risks(target, meta))
+        if not restricted and "supply_chain_risks" in requested:
+            checks.append(check_supply_chain_risks(target))
+        if not restricted and "client_side_validation" in requested:
+            checks.append(check_client_side_validation(target, meta))
+        if not restricted and "crypto_weaknesses" in requested:
+            checks.append(check_crypto_weaknesses(target, meta))
         if not restricted and "php2shell" in requested:
             checks.append(check_version(target, meta))
             checks.append(check_deployment(target, meta))
