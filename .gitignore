@@ -9,3 +9,6 @@ __pycache__/
 # Local environment configuration
 .env
 .env.local
+
+# Rust / Cargo
+/target/

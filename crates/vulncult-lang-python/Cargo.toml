@@ -1,0 +1,8 @@
+[package]
+name = "vulncult-lang-python"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+vulncult-core = { path = "../vulncult-core" }
+vulncult-rules = { path = "../vulncult-rules" }

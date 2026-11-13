@@ -396,14 +396,14 @@ export function HomePage() {
               />
             ) : null}
 
-            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[0.74rem] font-medium text-muted">
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.7rem] font-medium text-muted">
               {[
                 { icon: CheckCircle, label: 'Authorization required' },
                 { icon: Clock, label: 'Bounded execution' },
                 { icon: ShieldCheck, label: 'Evidence first' },
               ].map((item) => (
-                <span key={item.label} className="inline-flex items-center gap-1.5">
-                  <item.icon className="h-4 w-4 text-muted" />
+                <span key={item.label} className="inline-flex items-center gap-1">
+                  <item.icon className="h-3.5 w-3.5 text-muted/70" />
                   {item.label}
                 </span>
               ))}

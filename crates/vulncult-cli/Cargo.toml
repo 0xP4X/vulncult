@@ -1,0 +1,19 @@
+[package]
+name = "vulncult-cli"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "vulncult"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.5", features = ["derive", "env"] }
+anyhow = "1.0"
+vulncult-config = { path = "../vulncult-config" }
+vulncult-core = { path = "../vulncult-core" }
+vulncult-api = { path = "../vulncult-api" }
+
+[dev-dependencies]
+assert_cmd = "2.0"
+predicates = "3.1"

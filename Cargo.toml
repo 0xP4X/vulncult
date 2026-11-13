@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/vulncult-cli",
+    "crates/vulncult-core",
+    "crates/vulncult-rules",
+    "crates/vulncult-lang-rust",
+    "crates/vulncult-lang-js",
+    "crates/vulncult-lang-python",
+    "crates/vulncult-api",
+    "crates/vulncult-config",
+]
