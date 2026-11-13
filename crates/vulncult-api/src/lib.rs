@@ -1,6 +1,9 @@
 //! VulnCult API client crate.
 //!
-//! This crate provides the HTTP client for communicating with the VulnCult backend.
-//! It is a placeholder for now and will be implemented in a later task.
+//! Authentication (`auth`) and HTTP client (`client`) modules for talking to
+//! the VulnCult backend.
 
-pub fn placeholder() {}
+pub mod auth;
+pub mod client;
+
+pub use auth::AccountInfo;
