@@ -11,8 +11,8 @@
 //! plain byte count or a suffix (`1MB`, `512kb`, `1 MiB`).
 
 use anyhow::{Context, Result};
-use config::{Config as ConfigBuilder, Environment, File, FileFormat};
 use serde::{Deserialize, Serialize};
+use serde_plain;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -274,81 +274,118 @@ impl Config {
     /// current directory), then `VULNCULT_*` environment variables, then
     /// `overrides`.
     pub fn load(overrides: CliOverrides) -> Result<Self> {
-        let mut builder = ConfigBuilder::builder().add_source(config::Config::try_from(&Config::default())?);
+        // Start with defaults
+        let mut config = Config::default();
 
-        match &overrides.config_file {
+        // Layer 2: file (.vulncult.toml)
+        let config_path = match &overrides.config_file {
             Some(path) => {
-                builder = builder.add_source(
-                    File::from(path.as_path())
-                        .format(FileFormat::Toml)
-                        .required(true),
-                );
+                if !path.exists() {
+                    anyhow::bail!("config file not found: {}", path.display());
+                }
+                Some(path.clone())
             }
-            None => {
-                if let Some(path) = find_config_file() {
-                    builder = builder.add_source(
-                        File::from(path)
-                            .format(FileFormat::Toml)
-                            .required(false),
-                    );
+            None => find_config_file(),
+        };
+
+        if let Some(path) = config_path {
+            let content = std::fs::read_to_string(&path)
+                .with_context(|| format!("read config file: {}", path.display()))?;
+            let file_config: toml::Value = content.parse()
+                .with_context(|| format!("parse config file: {}", path.display()))?;
+
+            // Merge file config into defaults
+            if let Some(scan) = file_config.get("scan").and_then(|v| v.as_table()) {
+                if let Some(v) = scan.get("profile").and_then(|v| v.as_str()) {
+                    config.scan.profile = serde_plain::from_str(v)
+                        .with_context(|| format!("invalid profile: {v}"))?;
+                }
+                if let Some(v) = scan.get("follow_symlinks").and_then(|v| v.as_bool()) {
+                    config.scan.follow_symlinks = v;
+                }
+                if let Some(v) = scan.get("max_file_size") {
+                    if let Some(n) = v.as_integer() {
+                        config.scan.max_file_size = ByteSize::bytes(n as u64);
+                    } else if let Some(s) = v.as_str() {
+                        config.scan.max_file_size = ByteSize::parse(s)?;
+                    }
+                }
+                if let Some(v) = scan.get("include").and_then(|v| v.as_array()) {
+                    config.scan.include = v.iter().filter_map(|e| e.as_str().map(String::from)).collect();
+                }
+                if let Some(v) = scan.get("exclude").and_then(|v| v.as_array()) {
+                    config.scan.exclude = v.iter().filter_map(|e| e.as_str().map(String::from)).collect();
+                }
+            }
+            if let Some(rules) = file_config.get("rules").and_then(|v| v.as_table()) {
+                if let Some(v) = rules.get("disable").and_then(|v| v.as_array()) {
+                    config.rules.disable = v.iter().filter_map(|e| e.as_str().map(String::from)).collect();
+                }
+            }
+            if let Some(output) = file_config.get("output").and_then(|v| v.as_table()) {
+                if let Some(v) = output.get("format").and_then(|v| v.as_str()) {
+                    config.output.format = serde_plain::from_str(v)
+                        .with_context(|| format!("invalid output format: {v}"))?;
+                }
+                if let Some(v) = output.get("color").and_then(|v| v.as_str()) {
+                    config.output.color = serde_plain::from_str(v)
+                        .with_context(|| format!("invalid color choice: {v}"))?;
+                }
+                if let Some(v) = output.get("group_by").and_then(|v| v.as_str()) {
+                    config.output.group_by = serde_plain::from_str(v)
+                        .with_context(|| format!("invalid group_by: {v}"))?;
+                }
+            }
+            if let Some(api) = file_config.get("api").and_then(|v| v.as_table()) {
+                if let Some(v) = api.get("endpoint").and_then(|v| v.as_str()) {
+                    config.api.endpoint = v.to_string();
+                }
+                if let Some(v) = api.get("push_on_scan").and_then(|v| v.as_bool()) {
+                    config.api.push_on_scan = v;
                 }
             }
         }
 
-        // VULNCULT_SCAN__PROFILE, VULNCULT_API__ENDPOINT, ...
-        // `__` separates nested keys so single-underscore names stay intact.
-        builder = builder.add_source(
-            Environment::with_prefix("VULNCULT")
-                .prefix_separator("_")
-                .separator("__")
-                .try_parsing(true),
-        );
+        // Layer 3: environment variables (VULNCULT_SCAN__PROFILE, etc.)
+        if let Ok(v) = std::env::var("VULNCULT_SCAN__PROFILE") {
+            config.scan.profile = serde_plain::from_str(&v)
+                .with_context(|| format!("invalid VULNCULT_SCAN__PROFILE: {v}"))?;
+        }
+        if let Ok(v) = std::env::var("VULNCULT_OUTPUT__FORMAT") {
+            config.output.format = serde_plain::from_str(&v)
+                .with_context(|| format!("invalid VULNCULT_OUTPUT__FORMAT: {v}"))?;
+        }
+        if let Ok(v) = std::env::var("VULNCULT_API__ENDPOINT") {
+            config.api.endpoint = v;
+        }
+        if let Ok(v) = std::env::var("VULNCULT_SCAN__FOLLOW_SYMLINKS") {
+            config.scan.follow_symlinks = v.parse().unwrap_or(false);
+        }
+        if let Ok(v) = std::env::var("VULNCULT_SCAN__MAX_FILE_SIZE") {
+            config.scan.max_file_size = ByteSize::parse(&v)?;
+        }
 
+        // Layer 4: CLI overrides (highest precedence)
         if let Some(format) = overrides.format {
-            builder = builder
-                .set_override("output.format", serde_plain(format)?)
-                .context("apply CLI format override")?;
+            config.output.format = format;
         }
         if let Some(profile) = overrides.profile {
-            builder = builder
-                .set_override("scan.profile", serde_plain(profile)?)
-                .context("apply CLI profile override")?;
+            config.scan.profile = profile;
         }
-        if let Some(endpoint) = overrides.endpoint.clone() {
-            builder = builder
-                .set_override("api.endpoint", endpoint)
-                .context("apply CLI endpoint override")?;
+        if let Some(endpoint) = overrides.endpoint {
+            config.api.endpoint = endpoint;
         }
         if let Some(color) = overrides.color {
-            builder = builder
-                .set_override("output.color", serde_plain(color)?)
-                .context("apply CLI color override")?;
+            config.output.color = color;
         }
         if let Some(follow) = overrides.follow_symlinks {
-            builder = builder
-                .set_override("scan.follow_symlinks", follow)
-                .context("apply CLI follow_symlinks override")?;
+            config.scan.follow_symlinks = follow;
         }
         if let Some(size) = overrides.max_file_size {
-            builder = builder
-                .set_override("scan.max_file_size", size.as_u64().to_string())
-                .context("apply CLI max_file_size override")?;
+            config.scan.max_file_size = size;
         }
 
-        builder
-            .build()
-            .context("build config")?
-            .try_deserialize()
-            .context("deserialize config")
-    }
-}
-
-/// Serialize a serde value to the string config-rs stores for an override.
-fn serde_plain<T: Serialize>(value: T) -> Result<String> {
-    let json = serde_json::to_value(value).context("serialize override")?;
-    match json {
-        serde_json::Value::String(s) => Ok(s),
-        other => Ok(other.to_string()),
+        Ok(config)
     }
 }
 
