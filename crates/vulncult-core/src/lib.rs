@@ -1,22 +1,18 @@
-// Minimal core crate stub
+//! VulnCult core scanning engine.
+
+pub mod discovery;
+
+pub use discovery::{discover_files, FileEntry};
+pub use vulncult_config::Language;
+
 use std::path::PathBuf;
 
 #[derive(Debug, Clone)]
-pub struct FileEntry {
-    pub path: PathBuf,
-    pub language: Language,
-    pub size: u64,
-}
-
-#[derive(Debug, Clone)]
 pub struct ParsedFile {
-    pub tree: String, // placeholder
+    pub tree: String,
     pub language: Language,
     pub source: String,
 }
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Language { Rust, JavaScript, TypeScript, Python }
 
 #[derive(Debug, Clone)]
 pub struct ScanResult {
@@ -45,7 +41,13 @@ pub struct Range {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Severity { Critical, High, Medium, Low, Info }
+pub enum Severity {
+    Critical,
+    High,
+    Medium,
+    Low,
+    Info,
+}
 
 #[derive(Debug, Clone)]
 pub struct ScanStats {
