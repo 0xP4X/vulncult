@@ -28,7 +28,7 @@ impl AuthClient {
         Ok(self.entry.get_password().ok())
     }
     pub fn delete_key(&self) -> Result<(), keyring::Error> {
-        self.entry.delete_password()?;
+        self.entry.delete_password().ok();
         Ok(())
     }
 }
