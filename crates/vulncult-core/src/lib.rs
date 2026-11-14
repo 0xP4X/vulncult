@@ -1,6 +1,7 @@
 //! VulnCult core scanning engine.
 
 pub mod discovery;
+pub mod parser;
 
 pub use discovery::{discover_files, FileEntry};
 pub use vulncult_config::Language;
