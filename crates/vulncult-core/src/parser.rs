@@ -5,15 +5,6 @@ use std::sync::OnceLock;
 use tree_sitter::{Parser, Tree};
 use vulncult_config::Language;
 
-/// Parsed representation of a source file.
-#[derive(Debug, Clone)]
-pub struct ParsedFile {
-    pub tree: Tree,
-    pub language: Language,
-    pub source: String,
-    pub path: PathBuf,
-}
-
 // Per-language parser caches (thread-safe, initialized once)
 static RUST_PARSER: OnceLock<Parser> = OnceLock::new();
 static JS_PARSER: OnceLock<Parser> = OnceLock::new();
@@ -47,11 +38,11 @@ pub fn get_parser(lang: Language) -> &'static Parser {
 }
 
 /// Parse a file using the appropriate parser for its language.
-pub fn parse_file(entry: &crate::discovery::FileEntry) -> anyhow::Result<ParsedFile> {
+pub fn parse_file(entry: &crate::discovery::FileEntry) -> anyhow::Result<crate::ParsedFile> {
     let source = std::fs::read_to_string(&entry.path)?;
     let mut parser = create_parser(entry.language);
     let tree = parser.parse(&source, None).ok_or_else(|| anyhow::anyhow!("parse failed"))?;
-    Ok(ParsedFile {
+    Ok(crate::ParsedFile {
         tree,
         language: entry.language,
         source,

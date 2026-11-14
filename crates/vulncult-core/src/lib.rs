@@ -4,15 +4,18 @@ pub mod discovery;
 pub mod parser;
 
 pub use discovery::{discover_files, FileEntry};
+pub use parser::parse_file;
 pub use vulncult_config::Language;
 
 use std::path::PathBuf;
+use tree_sitter::Tree;
 
 #[derive(Debug, Clone)]
 pub struct ParsedFile {
-    pub tree: String,
+    pub tree: Tree,
     pub language: Language,
     pub source: String,
+    pub path: PathBuf,
 }
 
 #[derive(Debug, Clone)]
