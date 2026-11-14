@@ -27,7 +27,7 @@ pub struct Finding {
     pub rule_id: String,
     pub file: PathBuf,
     pub range: Range,
-    pub severity: Severity,
+    pub severity: vulncult_config::Severity,
     pub message: String,
     pub snippet: String,
     pub remediation: String,
@@ -41,14 +41,7 @@ pub struct Range {
     pub end_col: usize,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Severity {
-    Critical,
-    High,
-    Medium,
-    Low,
-    Info,
-}
+pub use vulncult_config::Severity;
 
 #[derive(Debug, Clone)]
 pub struct ScanStats {
