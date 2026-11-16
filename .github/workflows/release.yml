@@ -1,0 +1,81 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: linux
+            artifact_name: vulncult-linux-amd64
+          - target: aarch64-unknown-linux-gnu
+            os: linux
+            artifact_name: vulncult-linux-arm64
+          - target: x86_64-apple-darwin
+            os: macos
+            artifact_name: vulncult-macos-amd64
+          - target: aarch64-apple-darwin
+            os: macos
+            artifact_name: vulncult-macos-arm64
+          - target: x86_64-pc-windows-gnu
+            os: windows
+            artifact_name: vulncult-windows-amd64.exe
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          target: ${{ matrix.target }}
+      - name: Install cross
+        run: cargo install cross --locked
+      - name: Build
+        run: cross build --release --target ${{ matrix.target }} -p vulncult-cli
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: target/${{ matrix.target }}/release/vulncult${{ matrix.target.contains('windows') && '.exe' || '' }}
+          retention-days: 1
+
+  release:
+    name: Create Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Prepare release assets
+        run: |
+          mkdir -p release-assets
+          for f in artifacts/*/vulncult*; do
+            if [ -f "$f" ]; then
+              cp "$f" release-assets/
+            fi
+          done
+          ls -la release-assets/
+      - name: Generate checksums
+        run: |
+          cd release-assets
+          sha256sum * > checksums.txt
+          cat checksums.txt
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            release-assets/*
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
