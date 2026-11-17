@@ -9,4 +9,5 @@ members = [
     "crates/vulncult-lang-python",
     "crates/vulncult-api",
     "crates/vulncult-config",
+    "crates/vulncult-scanner",
 ]

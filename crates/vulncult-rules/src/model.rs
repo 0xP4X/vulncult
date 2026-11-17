@@ -5,6 +5,7 @@ use vulncult_core::{ParsedFile, Finding as CoreFinding, Range};
 use std::path::PathBuf;
 
 /// A rule that can be matched against parsed source files.
+#[derive(Clone)]
 pub struct Rule {
     pub id: &'static str,
     pub title: &'static str,
@@ -20,7 +21,7 @@ pub struct RuleContext {
 }
 
 /// A finding produced by a rule match.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct Finding {
     pub rule_id: String,
     pub file: PathBuf,

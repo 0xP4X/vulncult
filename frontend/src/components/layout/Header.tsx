@@ -12,6 +12,7 @@ import { ThemeToggle } from '../ThemeToggle';
 const primaryNavigation = [
   { label: 'Scanner', to: '/#scanner' },
   { label: 'Intelligence', to: '/intelligence' },
+  { label: 'CLI', to: '/cli' },
   { label: 'Pricing', to: '/pricing' },
   { label: 'Docs', to: '/docs' },
 ];
@@ -19,6 +20,7 @@ const primaryNavigation = [
 function isActivePath(to: string, pathname: string) {
   if (to === '/#scanner') return pathname === '/' || pathname === '';
   if (to === '/intelligence') return pathname.startsWith('/intelligence');
+  if (to === '/cli') return pathname.startsWith('/cli');
   if (to === '/docs') return pathname.startsWith('/docs') || pathname.startsWith('/mcp');
   if (to === '/pricing') return pathname.startsWith('/pricing') || pathname.startsWith('/checkout');
   return pathname === to;

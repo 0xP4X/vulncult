@@ -1,0 +1,356 @@
+{
+  "slug": "cli-reference",
+  "title": "CLI reference",
+  "category": "CLI",
+  "order": 90,
+  "summary": "The VulnCult CLI (vulncult) is a local SAST scanner that runs security analysis on your codebase with full source context. It integrates with your VulnCult account for finding management and evidence-backed reports.",
+  "sections": [
+    {
+      "heading": null,
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "The VulnCult CLI (<code>vulncult</code>) is a local SAST scanner that runs security analysis on your codebase with full source context. It integrates with your VulnCult account for finding management and evidence-backed reports."
+        }
+      ]
+    },
+    {
+      "heading": "Installation",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Choose your platform:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "# Cargo (from source)\ncargo install --git https://github.com/vulncult/vulncult --locked vulncult-cli\n\n# macOS (Homebrew)\nbrew install vulncult/tap/vulncult\n\n# Linux (Binary)\ncurl -L -o vulncult https://github.com/vulncult/vulncult/releases/latest/download/vulncult-linux-amd64 && chmod +x vulncult && sudo mv vulncult /usr/local/bin/\n\n# Windows (Scoop)\nscoop bucket add vulncult https://github.com/vulncult/scoop-bucket && scoop install vulncult\n\n# Docker\ndocker run --rm -v $(pwd):/workspace ghcr.io/vulncult/vulncult:latest scan /workspace"
+        }
+      ]
+    },
+    {
+      "heading": "Quick start",
+      "blocks": [
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "# 1. Install the CLI (see above)\n\n# 2. Authenticate with your API key\nvulncult auth login\n\n# 3. Run a scan\nvulncult scan ./your-project\n\n# 4. Review findings locally or push to account\nvulncult scan ./your-project --push"
+        }
+      ]
+    },
+    {
+      "heading": "Commands",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Run <code>vulncult --help</code> for the top-level help, or <code>vulncult <command> --help</code> for command-specific help."
+        }
+      ]
+    },
+    {
+      "heading": "vulncult auth — Authentication",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Manage your API credentials."
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "# Login with API key (prompts for key)\nvulncult auth login\n\n# Check authentication status\nvulncult auth status\n\n# Logout (removes stored credentials)\nvulncult auth logout"
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Options:</strong>"
+        },
+        {
+          "type": "table",
+          "head": ["Option", "Description"],
+          "rows": [
+            ["<code>-f, --format <FORMAT></code>", "Output format: <code>human</code>, <code>json</code> (default: <code>human</code>)"],
+            ["<code>--config <CONFIG></code>", "Config file path"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "vulncult scan — Run security scan",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Scan a local codebase for security issues."
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "# Quick scan (fast profile)\nvulncult scan ./my-project --profile quick\n\n# Full scan with push to account\nvulncult scan ./my-project --profile full --push\n\n# Scan with SARIF output for CI/CD\nvulncult scan . --format sarif --output results.sarif\n\n# JSON output for tooling\nvulncult scan . --format json\n\n# Scan specific path\nvulncult scan /path/to/project\n\n# Exclude patterns\nvulncult scan . --exclude \"tests/**\" --exclude \"vendor/**\""
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Arguments:</strong>"
+        },
+        {
+          "type": "table",
+          "head": ["Argument", "Description"],
+          "rows": [
+            ["<code>[PATH]</code>", "Path to scan (default: <code>.</code>)"]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Options:</strong>"
+        },
+        {
+          "type": "table",
+          "head": ["Option", "Description"],
+          "rows": [
+            ["<code>--profile <PROFILE></code>", "Scan profile: <code>quick</code>, <code>full</code>, <code>crypto</code>, <code>auth</code>, <code>secrets</code> (default: <code>full</code>)"],
+            ["<code>--push</code>", "Push findings to VulnCult account (requires authentication)"],
+            ["<code>--exclude <EXCLUDE></code>", "Exclude patterns (glob), can be repeated"],
+            ["<code>-f, --format <FORMAT></code>", "Output format: <code>human</code>, <code>json</code>, <code>sarif</code> (default: <code>human</code>)"],
+            ["<code>--config <CONFIG></code>", "Config file path"]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Scan profiles:</strong>"
+        },
+        {
+          "type": "table",
+          "head": ["Profile", "Description"],
+          "rows": [
+            ["<code>quick</code>", "Fast scan, core rules only"],
+            ["<code>full</code>", "All rules (default)"],
+            ["<code>crypto</code>", "Cryptographic weakness rules only"],
+            ["<code>auth</code>", "Authentication/authorization rules only"],
+            ["<code>secrets</code>", "Secret detection rules only"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "vulncult rules — Rule management",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "List and inspect available rules (coming soon)."
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "# List all rules\nvulncult rules list\n\n# Show rule details\nvulncult rules show RUST-CRYPTO-001"
+        }
+      ]
+    },
+    {
+      "heading": "vulncult init — Initialize configuration",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Create a default configuration file in the current directory."
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "vulncult init"
+        }
+      ]
+    },
+    {
+      "heading": "Global options",
+      "blocks": [
+        {
+          "type": "table",
+          "head": ["Option", "Description"],
+          "rows": [
+            ["<code>-f, --format <FORMAT></code>", "Output format: <code>human</code>, <code>json</code>, <code>sarif</code>"],
+            ["<code>--config <CONFIG></code>", "Path to config file"],
+            ["<code>-h, --help</code>", "Print help"],
+            ["<code>-V, --version</code>", "Print version"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Output formats",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "<strong>Human (default)</strong> — Colored, readable output for terminals."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>JSON</strong> — Machine-readable output for tooling:"
+        },
+        {
+          "type": "code",
+          "language": "json",
+          "code": "{\n  \"findings\": [\n    {\n      \"rule_id\": \"RUST-CRYPTO-001\",\n      \"file\": \"src/keys.rs\",\n      \"range\": { \"start_line\": 10, \"start_col\": 5, \"end_line\": 10, \"end_col\": 45 },\n      \"severity\": \"high\",\n      \"message\": \"Hardcoded cryptographic key detected\",\n      \"snippet\": \"const KEY: [u8; 32] = [0x1a, 0x2b, ...];\",\n      \"remediation\": \"Load keys from environment variables or a key management system.\"\n    }\n  ],\n  \"summary\": { \"high\": 1, \"medium\": 0, \"low\": 0, \"info\": 0 }\n}"
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>SARIF</strong> — Standard format for CI/CD integration (GitHub Code Scanning, GitLab SAST, etc.):"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "vulncult scan . --format sarif --output results.sarif"
+        }
+      ]
+    },
+    {
+      "heading": "CI/CD integration",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "<strong>GitHub Actions</strong>"
+        },
+        {
+          "type": "code",
+          "language": "yaml",
+          "code": "name: Security Scan\non: [push, pull_request]\njobs:\n  scan:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Run VulnCult scan\n        run: |\n          curl -L -o vulncult https://github.com/vulncult/vulncult/releases/latest/download/vulncult-linux-amd64\n          chmod +x vulncult\n          ./vulncult scan . --format sarif --output results.sarif\n        env:\n          VULNCULT_API_KEY: ${{ secrets.VULNCULT_API_KEY }}\n      - name: Upload SARIF\n        uses: github/codeql-action/upload-sarif@v3\n        with:\n          sarif_file: results.sarif"
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>GitLab CI</strong>"
+        },
+        {
+          "type": "code",
+          "language": "yaml",
+          "code": "security_scan:\n  stage: test\n  image: rust:latest\n  before_script:\n    - cargo install --git https://github.com/vulncult/vulncult --locked vulncult-cli\n  script:\n    - vulncult scan . --format sarif --output results.sarif\n  artifacts:\n    reports:\n      sast: results.sarif"
+        }
+      ]
+    },
+    {
+      "heading": "Configuration",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Create a <code>vulncult.toml</code> in your project root:"
+        },
+        {
+          "type": "code",
+          "language": "toml",
+          "code": "# vulncult.toml\n[scan]\nprofile = \"full\"\nexclude = [\"tests/**\", \"vendor/**\", \"target/**\"]\nformat = \"human\"\n\n[push]\nenabled = true"
+        },
+        {
+          "type": "paragraph",
+          "html": "Run with:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "vulncult scan --config vulncult.toml"
+        }
+      ]
+    },
+    {
+      "heading": "Environment variables",
+      "blocks": [
+        {
+          "type": "table",
+          "head": ["Variable", "Description"],
+          "rows": [
+            ["<code>VULNCULT_API_KEY</code>", "API key for authentication (alternative to <code>auth login</code>)"],
+            ["<code>VULNCULT_API_URL</code>", "Custom API endpoint (default: <code>https://vulncult.fly.dev</code>)"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Supported languages",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Currently supports:"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "<strong>Rust</strong> — Full SAST with tree-sitter parsing",
+            "More languages coming soon"
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Rule categories",
+      "blocks": [
+        {
+          "type": "table",
+          "head": ["Category", "Prefix", "Description"],
+          "rows": [
+            ["Cryptography", "<code>RUST-CRYPTO-*</code>", "Hardcoded keys, weak algorithms, ECB mode, static IVs, insecure RNG"],
+            ["Secrets", "<code>RUST-SECRETS-*</code>", "API keys, tokens, passwords in source code"],
+            ["Authentication", "<code>RUST-AUTH-*</code>", "Missing auth checks, weak session handling"],
+            ["More", "", "Additional categories in development"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Troubleshooting",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "<strong>Authentication fails:</strong>"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Verify API key is correct: <code>vulncult auth status</code>",
+            "Check API key has not expired",
+            "Ensure network access to <code>vulncult.fly.dev</code>"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Scan finds nothing:</strong>"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Try <code>--profile full</code> for comprehensive scan",
+            "Check language support for your codebase",
+            "Verify file extensions are recognized"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Push fails:</strong>"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Run <code>vulncult auth status</code> to verify authentication",
+            "Check API key permissions",
+            "Review network connectivity"
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Getting help",
+      "blocks": [
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "# General help\nvulncult --help\n\n# Command-specific help\nvulncult auth --help\nvulncult scan --help\nvulncult rules --help"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Documentation: <a href=\"/docs\">https://vulncult.fly.dev/docs</a>",
+            "GitHub: <a href=\"https://github.com/vulncult/vulncult\">https://github.com/vulncult/vulncult</a>",
+            "Issues: <a href=\"https://github.com/vulncult/vulncult/issues\">https://github.com/vulncult/vulncult/issues</a>"
+          ]
+        }
+      ]
+    }
+  ]
+}

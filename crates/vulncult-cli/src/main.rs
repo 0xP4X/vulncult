@@ -2,7 +2,7 @@ mod commands;
 mod output;
 
 use clap::Parser;
-use commands::{Cli, Commands};
+use commands::{Cli, Commands, handle_auth, handle_scan, handle_scan_url, handle_rules, handle_init};
 use vulncult_config::Config;
 
 pub fn run() -> anyhow::Result<()> {
@@ -18,10 +18,11 @@ pub fn run() -> anyhow::Result<()> {
     let config = Config::load(overrides)?;
 
     match cli.command {
-        Commands::Auth(cmd) => commands::handle_auth(cmd, &config.api)?,
-        Commands::Init => println!("Init command - not yet implemented"),
-        Commands::Scan(_) => println!("Scan command - not yet implemented"),
-        Commands::Rules(_) => println!("Rules command - not yet implemented"),
+        Commands::Auth(cmd) => handle_auth(cmd, &config.api)?,
+        Commands::Init => handle_init()?,
+        Commands::Scan(cmd) => handle_scan(cmd, &config.api, &config.rules, cli.format)?,
+        Commands::ScanUrl(cmd) => handle_scan_url(cmd, &config.api, cli.format)?,
+        Commands::Rules(cmd) => handle_rules(cmd)?,
     }
 
     Ok(())

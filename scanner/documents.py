@@ -57,16 +57,10 @@ DOCUMENTS: tuple[dict[str, object], ...] = (
         "order": 70,
     },
     {
-        "slug": "security-resources",
-        "title": "Security resources",
-        "category": "Resources",
+        "slug": "cli-reference",
+        "title": "CLI reference",
+        "category": "CLI",
         "order": 80,
-    },
-    {
-        "slug": "design-system",
-        "title": "Design system",
-        "category": "Resources",
-        "order": 90,
     },
 )
 
@@ -76,7 +70,7 @@ CATEGORIES: tuple[str, ...] = (
     "API",
     "AI and MCP",
     "Operations",
-    "Resources",
+    "CLI",
 )
 
 _BY_SLUG = {str(document["slug"]): document for document in DOCUMENTS}

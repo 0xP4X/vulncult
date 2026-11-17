@@ -7,7 +7,7 @@ pub use discovery::{discover_files, FileEntry};
 pub use parser::parse_file;
 pub use vulncult_config::Language;
 
-use std::path::PathBuf;
+pub use std::path::PathBuf;
 use tree_sitter::Tree;
 
 #[derive(Debug, Clone)]
@@ -25,7 +25,7 @@ pub struct ScanResult {
     pub errors: Vec<ScanError>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct Finding {
     pub rule_id: String,
     pub file: PathBuf,
@@ -36,7 +36,7 @@ pub struct Finding {
     pub remediation: String,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct Range {
     pub start_line: usize,
     pub start_col: usize,
@@ -46,7 +46,7 @@ pub struct Range {
 
 pub use vulncult_config::Severity;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default, serde::Serialize)]
 pub struct ScanStats {
     pub files_scanned: usize,
     pub files_skipped: usize,

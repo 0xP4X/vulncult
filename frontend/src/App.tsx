@@ -76,6 +76,9 @@ const DocsPage = lazy(() =>
 const McpPage = lazy(() =>
   import('./pages/McpPage').then((module) => ({ default: module.McpPage })),
 );
+const CLIPage = lazy(() =>
+  import('./pages/CLIPage').then((module) => ({ default: module.CLIPage })),
+);
 const LegalIndexPage = lazy(() =>
   import('./pages/LegalIndexPage').then((module) => ({ default: module.LegalIndexPage })),
 );
@@ -131,6 +134,7 @@ export default function App() {
         <Route path="docs" element={<Page><DocsIndexPage /></Page>} />
         <Route path="docs/:slug" element={<Page><DocsPage /></Page>} />
         <Route path="mcp" element={<Page><McpPage /></Page>} />
+        <Route path="cli" element={<Page><CLIPage /></Page>} />
         <Route path="legal" element={<Page><LegalIndexPage /></Page>} />
         <Route path="legal/:slug" element={<Page><LegalDocumentPage /></Page>} />
         <Route path="trust" element={<Page><TrustPage /></Page>} />
