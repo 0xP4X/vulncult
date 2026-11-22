@@ -1,10 +1,11 @@
 use clap::{Parser, Subcommand, Args, ValueEnum};
 use std::path::PathBuf;
 use vulncult_api::auth::AuthClient;
-use vulncult_config::{Config, Severity};
+use vulncult_config::{Config, Language, Severity};
 use vulncult_core::{discover_files, parse_file, ParsedFile, ScanStats};
 use vulncult_rules::{RuleRegistry, Rule, Finding};
 use vulncult_lang_rust::RUST_RULES;
+use vulncult_lang_javascript::{JS_RULES, TS_RULES};
 
 #[derive(Parser, Debug)]
 #[command(name = "vulncult", version, about = "Local SAST scanner for VulnCult")]
@@ -59,18 +60,32 @@ pub struct ScanUrlCmd {
     pub authorization_reference: Option<String>,
     #[arg(long, help = "Authorization contact")]
     pub authorization_contact: Option<String>,
+    #[arg(long, help = "Authentication cookies (JSON format: {\"name\":\"value\"})")]
+    pub auth_cookies: Option<String>,
+    #[arg(long, help = "Authentication headers (JSON format: {\"Header\":\"value\"})")]
+    pub auth_headers: Option<String>,
+    #[arg(long, help = "Basic auth credentials (format: username:password)")]
+    pub auth_basic: Option<String>,
+    #[arg(long, help = "Bearer token for authentication")]
+    pub auth_bearer: Option<String>,
 }
 
 #[derive(ValueEnum, Clone, Copy, Default, Debug)]
 pub enum WebProfile {
-    Quick,
     #[default]
     Full,
-    Headers,
-    Tls,
+    Free,
+    Web,
+    Transport,
     Exposure,
     Email,
     Edge,
+    Infrastructure,
+    Php,
+    Network,
+    AiCode,
+    Active,
+    Comprehensive,
 }
 
 #[derive(Subcommand, Debug)]
@@ -99,15 +114,36 @@ pub fn handle_scan(cmd: ScanCmd, api_cfg: &vulncult_config::ApiConfig, rules_cfg
         anyhow::bail!("Path does not exist: {}", path.display());
     }
 
-    // Build rule registry
-    let mut registry = RuleRegistry::new(rules_cfg);
-    registry.register_rules(RUST_RULES.to_vec());
-
-    // Discover files
+    // Discover files first to determine languages
     let mut config = Config::default();
     config.scan.exclude = cmd.exclude.clone();
     let files = discover_files(&config, &path)?;
-    println!("Discovering files... {} files", files.len());
+    eprintln!("Discovering files... {} files", files.len());
+
+    // Build rule registry based on detected languages
+    let mut registry = RuleRegistry::new(rules_cfg);
+
+    // Check which languages are present
+    let mut has_rust = false;
+    let mut has_js_ts = false;
+
+    for file_entry in &files {
+        match file_entry.language {
+            Language::Rust => has_rust = true,
+            Language::JavaScript | Language::TypeScript => has_js_ts = true,
+            _ => {}
+        }
+    }
+
+    if has_rust {
+        registry.register_rules(RUST_RULES.to_vec());
+        eprintln!("Registered Rust rules");
+    }
+    if has_js_ts {
+        registry.register_rules(JS_RULES.to_vec());
+        registry.register_rules(TS_RULES.to_vec());
+        eprintln!("Registered JavaScript/TypeScript rules");
+    }
 
     // Parse and scan each file
     let mut all_findings = Vec::new();
@@ -153,18 +189,18 @@ pub fn handle_scan(cmd: ScanCmd, api_cfg: &vulncult_config::ApiConfig, rules_cfg
 
 /// Output findings in human-readable format.
 fn output_human(findings: &[Finding], stats: &ScanStats) -> Result<(), anyhow::Error> {
-    println!("\n=== Scan Results ===");
-    println!("Files scanned: {}", stats.files_scanned);
-    println!("Parse errors: {}", stats.parse_errors);
-    println!("Duration: {}ms", stats.duration_ms);
-    println!("Findings: {}\n", findings.len());
+    eprintln!("\n=== Scan Results ===");
+    eprintln!("Files scanned: {}", stats.files_scanned);
+    eprintln!("Parse errors: {}", stats.parse_errors);
+    eprintln!("Duration: {}ms", stats.duration_ms);
+    eprintln!("Findings: {}\n", findings.len());
 
     for finding in findings {
-        println!("{:?} [{}] {}:{}", finding.severity, finding.rule_id, finding.file.display(), finding.range.start_line);
-        println!("  {}", finding.message);
-        println!("  {}", finding.snippet);
-        println!("  Fix: {}", finding.remediation);
-        println!();
+        eprintln!("{:?} [{}] {}:{}", finding.severity, finding.rule_id, finding.file.display(), finding.range.start_line);
+        eprintln!("  {}", finding.message);
+        eprintln!("  {}", finding.snippet);
+        eprintln!("  Fix: {}", finding.remediation);
+        eprintln!();
     }
     Ok(())
 }
@@ -288,14 +324,12 @@ pub fn handle_scan_url(cmd: ScanUrlCmd, api_cfg: &vulncult_config::ApiConfig, ou
         anyhow::bail!("Target must start with http:// or https://");
     }
 
-    // Check authentication for push
+    // Check authentication (required for all scan-url requests)
     let mut api_key = None;
-    if cmd.push {
-        if let Some(key) = vulncult_api::auth::AuthClient::new()?.load_key()? {
-            api_key = Some(key);
-        } else {
-            anyhow::bail!("Not authenticated. Run 'vulncult auth login' first.");
-        }
+    if let Some(key) = vulncult_api::auth::AuthClient::new()?.load_key()? {
+        api_key = Some(key);
+    } else {
+        anyhow::bail!("Not authenticated. Run 'vulncult auth login' first.");
     }
 
     // Build request
@@ -312,16 +346,45 @@ pub fn handle_scan_url(cmd: ScanUrlCmd, api_cfg: &vulncult_config::ApiConfig, ou
         payload["authorization_contact"] = serde_json::Value::String(auth_contact.clone());
     }
 
+    // Add authentication parameters
+    if let Some(ref auth_cookies) = cmd.auth_cookies {
+        if let Ok(cookies) = serde_json::from_str::<serde_json::Value>(auth_cookies) {
+            payload["auth_cookies"] = cookies;
+        } else {
+            anyhow::bail!("Invalid auth_cookies format. Expected JSON object.");
+        }
+    }
+    if let Some(ref auth_headers) = cmd.auth_headers {
+        if let Ok(headers) = serde_json::from_str::<serde_json::Value>(auth_headers) {
+            payload["auth_headers"] = headers;
+        } else {
+            anyhow::bail!("Invalid auth_headers format. Expected JSON object.");
+        }
+    }
+    if let Some(ref auth_basic) = cmd.auth_basic {
+        if auth_basic.contains(':') {
+            let parts: Vec<&str> = auth_basic.splitn(2, ':').collect();
+            payload["auth_basic"] = serde_json::json!([parts[0], parts[1]]);
+        } else {
+            anyhow::bail!("Invalid auth_basic format. Expected username:password");
+        }
+    }
+    if let Some(ref auth_bearer) = cmd.auth_bearer {
+        payload["auth_bearer"] = serde_json::Value::String(auth_bearer.clone());
+    }
+
     // Check if target is loopback (no auth reference needed)
     let is_loopback = target.contains("localhost") || target.contains("127.0.0.1") || target.contains("[::1]");
     if !is_loopback && cmd.authorization_reference.is_none() {
         anyhow::bail!("Authorization reference required for non-loopback targets. Use --authorization-reference");
     }
 
-    println!("Scanning {} with profile {:?}...", target, cmd.profile);
+    eprintln!("Scanning {} with profile {:?}...", target, cmd.profile);
 
     // Make API request
-    let client = reqwest::blocking::Client::new();
+    let client = reqwest::blocking::Client::builder()
+        .timeout(std::time::Duration::from_secs(180))
+        .build()?;
     let url = format!("{}/api/v1/verify", api_cfg.endpoint.trim_end_matches('/'));
 
     let mut request = client.post(&url)
@@ -357,25 +420,25 @@ pub fn handle_scan_url(cmd: ScanUrlCmd, api_cfg: &vulncult_config::ApiConfig, ou
 
     // Print summary
     if let Some(summary) = report.get("summary") {
-        println!("\n=== Scan Summary ===");
-        println!("Target: {}", target);
-        println!("Risk: {}", summary.get("risk").unwrap_or(&serde_json::Value::String("unknown".into())));
-        println!("Headline: {}", summary.get("headline").unwrap_or(&serde_json::Value::String("".into())));
+        eprintln!("\n=== Scan Summary ===");
+        eprintln!("Target: {}", target);
+        eprintln!("Risk: {}", summary.get("risk").unwrap_or(&serde_json::Value::String("unknown".into())));
+        eprintln!("Headline: {}", summary.get("headline").unwrap_or(&serde_json::Value::String("".into())));
         if let Some(counts) = summary.get("counts") {
-            println!("Total checks: {}", counts.get("total").unwrap_or(&serde_json::Value::Number(0.into())));
-            println!("Findings: {}", counts.get("findings").unwrap_or(&serde_json::Value::Number(0.into())));
-            println!("Affected: {}", counts.get("affected").unwrap_or(&serde_json::Value::Number(0.into())));
-            println!("Indicators: {}", counts.get("indicators").unwrap_or(&serde_json::Value::Number(0.into())));
-            println!("Passed: {}", counts.get("passed").unwrap_or(&serde_json::Value::Number(0.into())));
-            println!("Informational: {}", counts.get("informational").unwrap_or(&serde_json::Value::Number(0.into())));
+            eprintln!("Total checks: {}", counts.get("total").unwrap_or(&serde_json::Value::Number(0.into())));
+            eprintln!("Findings: {}", counts.get("findings").unwrap_or(&serde_json::Value::Number(0.into())));
+            eprintln!("Affected: {}", counts.get("affected").unwrap_or(&serde_json::Value::Number(0.into())));
+            eprintln!("Indicators: {}", counts.get("indicators").unwrap_or(&serde_json::Value::Number(0.into())));
+            eprintln!("Passed: {}", counts.get("passed").unwrap_or(&serde_json::Value::Number(0.into())));
+            eprintln!("Informational: {}", counts.get("informational").unwrap_or(&serde_json::Value::Number(0.into())));
         }
-        println!("Modules: {:?}", summary.get("modules").unwrap_or(&serde_json::Value::Array(vec![])));
+        eprintln!("Modules: {:?}", summary.get("modules").unwrap_or(&serde_json::Value::Array(vec![])));
     }
 
     // Print report URL if available
     if let Some(id) = report.get("id") {
-        println!("\nReport ID: {}", id);
-        println!("View at: https://vulncult.fly.dev/runs/{}", id);
+        eprintln!("\nReport ID: {}", id);
+        eprintln!("View at: https://vulncult.fly.dev/runs/{}", id);
     }
 
     Ok(())

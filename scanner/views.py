@@ -666,6 +666,11 @@ def _execute_verification(request: HttpRequest, *, api_key=None) -> JsonResponse
         metadata={"profile": profile, "scope": scope},
     )
     try:
+        auth_cookies = payload.get("auth_cookies")
+        auth_headers = payload.get("auth_headers")
+        auth_basic = payload.get("auth_basic")
+        auth_bearer = payload.get("auth_bearer")
+
         result = run_verification(
             target,
             path=path,
@@ -676,6 +681,10 @@ def _execute_verification(request: HttpRequest, *, api_key=None) -> JsonResponse
             scope=scope,
             profile=profile,
             modules=modules,
+            auth_cookies=auth_cookies,
+            auth_headers=auth_headers,
+            auth_basic=auth_basic,
+            auth_bearer=auth_bearer,
         )
         result["authorization"] = {
             "attested": True,
@@ -886,11 +895,23 @@ def _index_file() -> Path:
 
 
 def _inject_csp_nonce(content: str, nonce: str) -> str:
-    """Inject CSP nonce into inline script tags in HTML."""
-    return content.replace(
+    """Inject CSP nonce into all script tags in HTML that need it."""
+    # Inject nonce into theme-init.js script tag
+    content = content.replace(
         '<script src="/static/spa/theme-init.js"></script>',
         f'<script src="/static/spa/theme-init.js" nonce="{nonce}"></script>'
     )
+    # Inject nonce into module script tag (Vite entry point)
+    content = content.replace(
+        '<script type="module" src="/src/main.tsx"></script>',
+        f'<script type="module" src="/src/main.tsx" nonce="{nonce}"></script>'
+    )
+    # Inject nonce into any built module script tag (Vite production build)
+    content = content.replace(
+        '<script type="module" crossorigin src="/static/spa/assets/',
+        f'<script type="module" crossorigin nonce="{nonce}" src="/static/spa/assets/'
+    )
+    return content
 
 
 @require_safe

@@ -13,6 +13,7 @@ from scanner.models import (
     ApiKey,
     BillingRecord,
     Lead,
+    OrganizationMembership,
     Plan,
     Run,
     Subscription,
@@ -278,9 +279,12 @@ def build_account_analytics(user, days: int = 30) -> dict:
                 "href": f"/runs/{row['id']}",
             }
         )
+    org_ids = OrganizationMembership.objects.filter(
+        user=user, status=OrganizationMembership.Status.ACTIVE
+    ).values_list("organization_id", flat=True)
     for record in (
-        BillingRecord.objects.filter(subscription__user=user)
-        .select_related("subscription")
+        BillingRecord.objects.filter(subscription__organization_id__in=org_ids)
+        .select_related("subscription", "subscription__organization")
         .order_by("-created_at")[:5]
     ):
         activity.append(

@@ -12,6 +12,7 @@ import { api } from '../../lib/api';
 import { formatDay } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { Button, ButtonLink } from '../../components/ui/Button';
+import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import {
   Card,
   CardHeader,
@@ -105,6 +106,11 @@ export function SettingsPage() {
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_320px]">
       <div className="space-y-5">
+        <Breadcrumb
+          items={[
+            { label: 'Settings', current: true },
+          ]}
+        />
         <Card className="rounded-lg border border-line bg-surface p-5 shadow-soft sm:p-6">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded bg-surface-soft text-brand-600 dark:text-brand-300">

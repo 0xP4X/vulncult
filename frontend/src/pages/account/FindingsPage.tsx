@@ -17,7 +17,9 @@ import { cn, formatRelative } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { ButtonLink } from '../../components/ui/Button';
 import { SeverityBadge } from '../../components/ui/Badge';
+import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { Card, CardHeader, EmptyState, PageHeader } from '../../components/account/Cards';
+import { Container } from '../../components/ui/Container';
 
 const severityOrder: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
 const filterOptions: Array<'all' | Severity> = ['all', 'critical', 'high', 'medium', 'low', 'info'];
@@ -27,6 +29,20 @@ const selectClass =
 
 export function FindingsPage() {
   const { account } = useAccount();
+
+  // Guard: account data might not be ready yet
+  if (!account || !account.user) {
+    return (
+      <section className="py-6 sm:py-8">
+        <Container>
+          <div className="flex h-64 items-center justify-center rounded border border-line bg-surface">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+          </div>
+        </Container>
+      </section>
+    );
+  }
+
   const [query, setQuery] = useState('');
   const [severity, setSeverity] = useState<'all' | Severity>('all');
   const [module, setModule] = useState('all');
@@ -65,6 +81,11 @@ export function FindingsPage() {
 
   return (
     <div className="space-y-5">
+      <Breadcrumb
+        items={[
+          { label: 'Findings', current: true },
+        ]}
+      />
       <PageHeader
         title="Findings"
         description="Active findings from the latest scan of each target."

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { List, MagnifyingGlass, X } from '@phosphor-icons/react';
+import { List, MagnifyingGlass, Users, Building, X } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import { cn } from '../../lib/utils';
 import { ButtonLink } from '../ui/Button';
@@ -75,7 +75,7 @@ export function Header() {
           <Logo tone="light" />
         </a>
 
-        <nav className="hidden items-center justify-self-center gap-6 lg:flex xl:gap-8" aria-label="Primary">
+        <nav className="hidden items-center justify-self-center gap-6 lg:flex xl:gap-8 pl-4 sm:pl-8" aria-label="Primary">
           {primaryNavigation.map((item) => {
             const active = isActivePath(item.to, location.pathname);
             return (

@@ -12,7 +12,9 @@ import type { Severity } from '../../lib/types';
 import { useAccount } from './AccountLayout';
 import { ButtonLink } from '../../components/ui/Button';
 import { RiskBadge } from '../../components/ui/Badge';
+import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { Card, EmptyState, LockedNotice, PageHeader } from '../../components/account/Cards';
+import { Container } from '../../components/ui/Container';
 import { formatDate, targetHostname } from '../../lib/utils';
 
 const profileLabels: Record<string, string> = {
@@ -34,6 +36,20 @@ const selectClass =
 
 export function AccountReportsPage() {
   const { account } = useAccount();
+
+  // Guard: account data might not be ready yet
+  if (!account || !account.user) {
+    return (
+      <section className="py-6 sm:py-8">
+        <Container>
+          <div className="flex h-64 items-center justify-center rounded border border-line bg-surface">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+          </div>
+        </Container>
+      </section>
+    );
+  }
+
   const [query, setQuery] = useState('');
   const [risk, setRisk] = useState<'all' | Severity>('all');
   const [profile, setProfile] = useState('all');
@@ -81,6 +97,11 @@ export function AccountReportsPage() {
 
   return (
     <div className="space-y-5">
+      <Breadcrumb
+        items={[
+          { label: 'Reports', current: true },
+        ]}
+      />
       <PageHeader
         title="Reports"
         description={`${account.reports_total.toLocaleString()} saved assessment${

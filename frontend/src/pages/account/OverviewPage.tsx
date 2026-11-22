@@ -19,6 +19,8 @@ import { cn, formatRelative, getPlanName, targetHostname } from '../../lib/utils
 import { useAccount } from './AccountLayout';
 import { ButtonLink } from '../../components/ui/Button';
 import { RiskBadge, SeverityBadge } from '../../components/ui/Badge';
+import { Breadcrumb } from '../../components/ui/Breadcrumb';
+import { Container } from '../../components/ui/Container';
 import {
   Card,
   CardHeader,
@@ -147,6 +149,20 @@ function AnalyticsError({ retry }: { retry: () => void }) {
 
 export function AccountOverviewPage() {
   const { account } = useAccount();
+
+  // Guard: account data might not be ready yet
+  if (!account || !account.user) {
+    return (
+      <section className="py-6 sm:py-8">
+        <Container>
+          <div className="flex h-64 items-center justify-center rounded border border-line bg-surface">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+          </div>
+        </Container>
+      </section>
+    );
+  }
+
   const [days, setDays] = useState(30);
   const subscriber = account.entitlements.subscriber || account.entitlements.staff;
   const hasReports = account.reports_total > 0;
@@ -176,6 +192,11 @@ export function AccountOverviewPage() {
 
   return (
     <div className="space-y-5">
+      <Breadcrumb
+        items={[
+          { label: 'Dashboard', current: true },
+        ]}
+      />
       <PageHeader
         title="Dashboard"
         description={

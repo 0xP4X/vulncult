@@ -18,6 +18,7 @@ import type { ApiKeyRecord } from '../../lib/types';
 import { cn, formatDay } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { Button, ButtonLink } from '../../components/ui/Button';
+import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import {
   Card,
   CardHeader,
@@ -207,6 +208,11 @@ print(response.json()["id"])`;
 
   return (
     <div className="space-y-5">
+      <Breadcrumb
+        items={[
+          { label: 'Integration', current: true },
+        ]}
+      />
       <PageHeader
         title="Integration"
         description="API keys, quotas, MCP server and REST examples."

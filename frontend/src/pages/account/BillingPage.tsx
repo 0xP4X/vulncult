@@ -18,6 +18,7 @@ import type { BillingRecord } from '../../lib/types';
 import { cn, formatDay, getPlanName, hasBillingPlan } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { Button, ButtonLink } from '../../components/ui/Button';
+import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { Card, CardHeader, EmptyState, Notice, PageHeader, StatCard } from '../../components/account/Cards';
 
 const cancelReasons = [
@@ -135,6 +136,11 @@ export function BillingPage() {
 
   return (
     <div className="space-y-5">
+      <Breadcrumb
+        items={[
+          { label: 'Billing', current: true },
+        ]}
+      />
       <PageHeader
         title="Billing"
         description="Subscription, payment method and invoice history."

@@ -18,6 +18,7 @@ vulncult-core = { path = "../vulncult-core" }
 vulncult-api = { path = "../vulncult-api" }
 vulncult-rules = { path = "../vulncult-rules" }
 vulncult-lang-rust = { path = "../vulncult-lang-rust" }
+vulncult-lang-javascript = { path = "../vulncult-lang-javascript" }
 
 [dev-dependencies]
 assert_cmd = "2.0"

@@ -1,15 +1,14 @@
-# fly.admin.toml - Admin/Control Panel Configuration
+# fly.toml - Admin Site Configuration
 # =============================================================================
-# App: vulncult-admin (operator console only)
-# Region: Singapore (primary)
-# Separate app for security isolation
+# App: vulncult-admin (admin control panel)
+# Region: Singapore (primary) with multi-region support
 # =============================================================================
 
 app = 'vulncult-admin'
 primary_region = 'sin'
 
-# Admin only needs primary region (lower traffic)
-regions = ['sin']
+# Deploy to multiple regions for latency optimization
+regions = ['sin', 'hkg', 'nrt', 'iad', 'ord']
 
 [build]
 
@@ -32,10 +31,10 @@ regions = ['sin']
   VV_HSTS_PRELOAD = 'true'
   VV_RATE_LIMIT_BACKEND = 'cache'
   # VV_REDIS_URL set via secrets
-  VV_SESSION_AGE = '900'            # 15 minutes for admin (shorter!)
-  VV_ADMIN_SESSION_AGE = '900'      # Explicit admin session age
+  VV_SESSION_AGE = '28800'          # 8 hours for admin
   VV_LOG_LEVEL = 'INFO'
   VV_LOG_FORMAT = 'json'
+  VV_HEALTH_CHECK_ENABLED = 'true'
   VV_SECURITY_TXT_ENABLED = 'true'
   # VV_DATABASE_URL, VV_TURSO_AUTH_TOKEN set via secrets
   VV_DATABASE_CONN_MAX_AGE = '300'
@@ -44,7 +43,7 @@ regions = ['sin']
   VV_EMAIL_PORT = '587'
   VV_EMAIL_USE_TLS = 'true'
   VV_REQUIRE_VERIFIED_EMAIL = 'true'
-  # VV_ALLOWED_ADMIN_IPS set via secrets (RECOMMENDED for admin)
+  # VV_ALLOWED_ADMIN_IPS set via secrets (optional)
 
 [http_service]
   internal_port = 8000
@@ -53,6 +52,15 @@ regions = ['sin']
   auto_start_machines = true
   min_machines_running = 1
   processes = ['app']
+
+  # Health checks - TEMPORARILY DISABLED to deploy VV_ALLOWED_HOSTS secret
+  # [[http_service.checks]]
+  #   interval = '30s'
+  #   timeout = '10s'
+  #   grace_period = '120s'
+  #   method = 'GET'
+  #   path = '/api/health'
+  #   protocol = 'http'
 
 [[vm]]
   memory = '512mb'

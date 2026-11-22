@@ -5,28 +5,57 @@ from datetime import date
 from django.db.models import Q
 from django.utils import timezone
 
-from scanner.models import Subscription
+from scanner.models import Subscription, OrganizationMembership
 
 ACTIVE_STATUSES = (Subscription.Status.ACTIVE, Subscription.Status.TRIALING)
 BILLING_STATUSES = (*ACTIVE_STATUSES, Subscription.Status.PAST_DUE)
 
 
-def latest_subscription(user):
+def get_user_organizations(user):
+    """Get all organizations the user is an active member of."""
     if not getattr(user, "is_authenticated", False):
-        return None
-    return (
-        user.vulncult_subscriptions.select_related("plan")
-        .order_by("-created_at")
-        .first()
-    )
+        return OrganizationMembership.objects.none()
+    return OrganizationMembership.objects.filter(
+        user=user, status=OrganizationMembership.Status.ACTIVE
+    ).select_related("organization")
+
+
+def get_user_organizations_with_subscriptions(user):
+    """Get organizations the user belongs to that have active subscriptions."""
+    if not getattr(user, "is_authenticated", False):
+        return Subscription.objects.none()
+    org_memberships = OrganizationMembership.objects.filter(
+        user=user, status=OrganizationMembership.Status.ACTIVE
+    ).values_list("organization_id", flat=True)
+    return Subscription.objects.filter(
+        organization_id__in=org_memberships,
+        status__in=ACTIVE_STATUSES
+    ).select_related("plan", "organization")
+
+
+def get_user_organizations_with_billing_subscriptions(user):
+    """Get organizations the user belongs to that have active or billing subscriptions (including past_due)."""
+    if not getattr(user, "is_authenticated", False):
+        return Subscription.objects.none()
+    org_memberships = OrganizationMembership.objects.filter(
+        user=user, status=OrganizationMembership.Status.ACTIVE
+    ).values_list("organization_id", flat=True)
+    return Subscription.objects.filter(
+        organization_id__in=org_memberships,
+        status__in=BILLING_STATUSES
+    ).select_related("plan", "organization")
+
+
+def latest_subscription(user):
+    """Get the most recent subscription across all user's organizations."""
+    subs = get_user_organizations_with_subscriptions(user)
+    return subs.order_by("-created_at").first()
 
 
 def billing_subscription(user):
     if not getattr(user, "is_authenticated", False):
         return None
-    subscriptions = user.vulncult_subscriptions.select_related("plan").filter(
-        status__in=BILLING_STATUSES
-    )
+    subscriptions = get_user_organizations_with_billing_subscriptions(user)
     active = (
         subscriptions.filter(status__in=ACTIVE_STATUSES)
         .filter(
@@ -87,8 +116,8 @@ def user_entitlements(user) -> dict:
         "authenticated": authenticated,
         "staff": staff,
         "subscriber": paid,
-        "plan": plan.slug if plan is not None else "",
-        "plan_name": plan.name if plan is not None else "Free",
+        "plan": subscription.plan.slug if subscription and subscription.plan else "",
+        "plan_name": subscription.plan.name if subscription and subscription.plan else "Free",
         "status": subscription.status if subscription is not None else "",
         "current_period_end": (
             subscription.current_period_end.isoformat()
@@ -115,5 +144,5 @@ def has_api_access(user) -> bool:
 
 
 def subscription_public(user) -> dict | None:
-    subscription = latest_subscription(user)
+    subscription = billing_subscription(user)
     return subscription.to_public() if subscription is not None else None

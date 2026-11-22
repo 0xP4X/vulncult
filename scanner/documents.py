@@ -62,6 +62,12 @@ DOCUMENTS: tuple[dict[str, object], ...] = (
         "category": "CLI",
         "order": 80,
     },
+    {
+        "slug": "design-system",
+        "title": "Design system",
+        "category": "Operations",
+        "order": 90,
+    },
 )
 
 CATEGORIES: tuple[str, ...] = (

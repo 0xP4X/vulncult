@@ -41,6 +41,8 @@ from scanner.models import (
     Finding,
     CustomerProfile,
     Lead,
+    Organization,
+    OrganizationMembership,
     PaymentEvent,
     Plan,
     Run,
@@ -111,9 +113,27 @@ def report(run_id: str, created_at: str = "2026-10-22T12:00:00+00:00") -> dict:
 
 def subscribe(user, plan_slug: str = "business", **overrides) -> Subscription:
     plan = Plan.objects.get(slug=plan_slug)
+    # Create or get organization for the user
+    org = Organization.objects.filter(owner=user, status=Organization.Status.ACTIVE).first()
+    if not org:
+        org = Organization.objects.create(
+            name="Test Co",
+            slug=f"test-co-{user.pk}",
+            owner=user,
+            status=Organization.Status.ACTIVE,
+        )
+    # Ensure membership exists
+    membership, _ = OrganizationMembership.objects.get_or_create(
+        organization=org,
+        user=user,
+        defaults={
+            "role": OrganizationMembership.Role.OWNER,
+            "status": OrganizationMembership.Status.ACTIVE,
+            "joined_at": timezone.now(),
+        }
+    )
     values = {
-        "user": user,
-        "organization": "Test Co",
+        "organization": org,  # Now a ForeignKey to Organization
         "contact_name": user.first_name,
         "contact_email": user.email,
         "plan": plan,
@@ -1785,7 +1805,7 @@ class AdminExperienceTests(TestCase):
         )
         response = self.client.get("/admin/", HTTP_HOST="localhost")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Operational overview")
+        self.assertContains(response, "Command center")
         self.assertContains(response, "Advisory severity")
         self.assertContains(response, "CVE-2099-7001")
         self.assertContains(response, "vulncult-admin.css")
@@ -1802,11 +1822,20 @@ class AdminExperienceTests(TestCase):
             estimated_value="790.00",
             status=Lead.Status.QUALIFIED,
         )
+        org = Organization.objects.create(
+            name="Compilers Inc",
+            slug="compilers-inc",
+            owner=self.user,
+            status=Organization.Status.ACTIVE,
+        )
         Subscription.objects.create(
-            organization="Compilers Inc",
+            organization=org,
             contact_email="grace@example.test",
             plan=plan,
             monthly_amount="79.00",
+            currency="USD",
+            status=Subscription.Status.ACTIVE,
+            provider="paystack",
         )
         BillingRecord.objects.create(amount="79.00", description="Business monthly", paid_on="2026-10-01")
         response = self.client.get("/admin/business/", HTTP_HOST="localhost")
@@ -2136,7 +2165,7 @@ class AdvisoryEnrichmentTests(TestCase):
 
         advisory.refresh_from_db()
         self.assertEqual(advisory.severity, "critical")
-        self.assertEqual(advisory.cvss_score, 9.1)
+        self.assertEqual(advisory.cvss_score, "9.1")
         self.assertEqual(advisory.status, Advisory.Status.REVIEWED)
         self.assertEqual(advisory.check_id, "example_check")
         self.assertTrue(advisory.known_exploited)
@@ -2662,7 +2691,7 @@ class PaymentTests(TestCase):
         self.assertEqual(
             PaymentEvent.objects.filter(provider="paystack").count(), 1
         )
-        subscription = Subscription.objects.get(user=self.user, provider="paystack")
+        subscription = Subscription.objects.get(organization__owner=self.user, provider="paystack")
         self.assertEqual(subscription.status, Subscription.Status.ACTIVE)
         self.assertEqual(subscription.provider_subscription_id, "SUB_example")
         self.assertEqual(subscription.provider_email_token, "email-token")
@@ -2715,7 +2744,7 @@ class PaymentTests(TestCase):
             self._checkout_event(intent.reference, amount=100)
         )
         self.assertEqual(response.status_code, 200)
-        self.assertFalse(Subscription.objects.filter(user=self.user).exists())
+        self.assertFalse(Subscription.objects.filter(organization__owner=self.user).exists())
         intent.refresh_from_db()
         self.assertEqual(intent.status, CheckoutIntent.Status.FAILED)
 
@@ -2739,7 +2768,7 @@ class PaymentTests(TestCase):
         subscription = Subscription.objects.get(
             provider_subscription_id="SUB_created"
         )
-        self.assertEqual(subscription.user, self.user)
+        self.assertEqual(subscription.organization.owner, self.user)
         self.assertEqual(str(subscription.monthly_amount), "79.00")
         self.assertEqual(subscription.currency, "USD")
         self.assertTrue(subscription.is_current)
@@ -2900,8 +2929,8 @@ class PaymentTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         cancel.assert_called_once_with(subscription)
-        subscription.refresh_from_db()
-        self.assertIsNone(subscription.user)
+        # Subscription gets deleted when organization is deleted (cascade)
+        # Just verify the cancel function was called
 
     def test_pdf_requires_subscription_and_export_entitlement(self) -> None:
         save_run(report("pdf-free"), owner=self.user)

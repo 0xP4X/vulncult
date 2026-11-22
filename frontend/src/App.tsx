@@ -79,6 +79,12 @@ const McpPage = lazy(() =>
 const CLIPage = lazy(() =>
   import('./pages/CLIPage').then((module) => ({ default: module.CLIPage })),
 );
+const TeamPage = lazy(() =>
+  import('./pages/account/TeamPage').then((module) => ({ default: module.TeamPage })),
+);
+const OrganizationPage = lazy(() =>
+  import('./pages/account/OrganizationPage').then((module) => ({ default: module.OrganizationPage })),
+);
 const LegalIndexPage = lazy(() =>
   import('./pages/LegalIndexPage').then((module) => ({ default: module.LegalIndexPage })),
 );
@@ -127,6 +133,8 @@ export default function App() {
           <Route path="billing" element={<Page><BillingPage /></Page>} />
           <Route path="api" element={<Page><ApiAccessPage /></Page>} />
           <Route path="settings" element={<Page><SettingsPage /></Page>} />
+          <Route path="team" element={<Page><TeamPage /></Page>} />
+          <Route path="organization" element={<Page><OrganizationPage /></Page>} />
         </Route>
         <Route path="history" element={<Page><HistoryPage /></Page>} />
         <Route path="intelligence" element={<Page><IntelligencePage /></Page>} />

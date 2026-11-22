@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, ComponentPropsWithoutRef } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '../../lib/utils';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'dark' | 'light';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'dark' | 'light' | 'destructive';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 /* VirusTotal's button language: flat, squared, single accent fill.
@@ -14,6 +14,7 @@ const variants: Record<ButtonVariant, string> = {
   ghost: 'text-muted-strong hover:bg-surface-soft hover:text-ink',
   dark: 'bg-navy-900 text-white hover:bg-navy-700',
   light: 'bg-white text-navy-900 hover:bg-white/85',
+  destructive: 'bg-red-600 text-white hover:bg-red-700 active:bg-red-800',
 };
 
 const sizes: Record<ButtonSize, string> = {

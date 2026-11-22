@@ -76,6 +76,14 @@ urlpatterns = [
         asset_views.asset_delete,
         name="account-asset-delete",
     ),
+    # Organization management
+    path("organizations", accounts.organizations_list, name="organizations-list"),
+    path("organizations/create", accounts.organization_create, name="organization-create"),
+    path("organizations/<int:org_id>", accounts.organization_detail, name="organization-detail"),
+    path("organizations/<int:org_id>/members", accounts.organization_members_list, name="organization-members-list"),
+    path("organizations/<int:org_id>/members/create", accounts.organization_member_create, name="organization-member-create"),
+    path("organizations/<int:org_id>/members/<int:member_id>", accounts.organization_member_update, name="organization-member-update"),
+    path("organizations/<int:org_id>/members/<int:member_id>/delete", accounts.organization_member_delete, name="organization-member-delete"),
     # SSO management (staff only)
     path("sso/config", sso_views.sso_config, name="sso-config"),
     path("sso/configure", sso_views.sso_configure, name="sso-configure"),

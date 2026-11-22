@@ -5,6 +5,7 @@ import { api } from '../../lib/api';
 import type { FindingException } from '../../lib/types';
 import { cn, formatDay } from '../../lib/utils';
 import { Button, ButtonLink } from '../../components/ui/Button';
+import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { Card, EmptyState, PageHeader } from '../../components/account/Cards';
 
 const kindLabels: Record<FindingException['kind'], string> = {
@@ -77,6 +78,11 @@ export function ExceptionsPage() {
 
   return (
     <div className="space-y-5">
+      <Breadcrumb
+        items={[
+          { label: 'Exceptions', current: true },
+        ]}
+      />
       <PageHeader
         title="Exceptions"
         description="Waive findings that don't apply to your environment."

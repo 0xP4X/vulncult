@@ -4,6 +4,7 @@ import { MagnifyingGlass, Scroll } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import { cn, formatDate, formatRelative } from '../../lib/utils';
 import { Button } from '../../components/ui/Button';
+import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { Card, EmptyState, PageHeader } from '../../components/account/Cards';
 
 const PAGE_SIZE = 50;
@@ -91,6 +92,11 @@ export function AuditPage() {
 
   return (
     <div className="space-y-5">
+      <Breadcrumb
+        items={[
+          { label: 'Audit log', current: true },
+        ]}
+      />
       <PageHeader
         title="Audit log"
         description="A record of every consequential action on your account."

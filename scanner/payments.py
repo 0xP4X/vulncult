@@ -22,7 +22,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from scanner.entitlements import subscription_blocking_checkout
-from scanner.models import BillingRecord, CheckoutIntent, PaymentEvent, Plan, Subscription
+from scanner.models import BillingRecord, CheckoutIntent, Organization, OrganizationMembership, PaymentEvent, Plan, Subscription
 from scanner.services import checkout_limiter
 from scanner.views import error, require_same_origin
 
@@ -155,22 +155,40 @@ def _activate_subscription(
         ).first()
     if subscription is None:
         subscription = (
-            Subscription.objects.filter(user=user, provider="paystack")
+            Subscription.objects.filter(organization__owner=user, provider="paystack")
             .order_by("-created_at")
             .first()
         )
     if subscription is None:
-        subscription = Subscription(user=user, organization="Customer", plan=plan)
+        subscription = Subscription(plan=plan)
 
     profile = getattr(user, "vulncult_profile", None)
-    organization = (
-        getattr(profile, "company", "")
-        or (user.first_name or "").strip()
-        or (user.email or user.username).split("@")[0]
-        or "Customer"
+    organization_name = (
+        getattr(user, "first_name", "") or ""
     )[:200]
-    subscription.user = user
-    subscription.organization = organization
+    # Get or create organization for the user
+    org = Organization.objects.filter(
+        owner=user, status=Organization.Status.ACTIVE
+    ).first()
+    if not org:
+        # Create organization for the user if none exists
+        org = Organization.objects.create(
+            name="Customer",
+            slug="customer",
+            owner=user,
+            status=Organization.Status.ACTIVE,
+        )
+    # Ensure user has membership in the organization
+    OrganizationMembership.objects.get_or_create(
+        organization=org,
+        user=user,
+        defaults={
+            "role": OrganizationMembership.Role.OWNER,
+            "status": OrganizationMembership.Status.ACTIVE,
+            "joined_at": timezone.now(),
+        }
+    )
+    subscription.organization = org
     subscription.contact_name = (user.first_name or "").strip()[:150]
     subscription.contact_email = (user.email or user.username)[:254]
     subscription.plan = plan
@@ -269,6 +287,7 @@ def handle_paystack_charge_success(event: dict) -> str:
     plan = _paystack_plan(data, metadata)
     if user is None or plan is None:
         return "ignored: missing customer or plan"
+    # Use the intent's user (which has the organization) to create/find subscription
     subscription = _activate_subscription(user, plan, data, reference=reference or f"paystack-{data.get('id')}")
     return f"subscription:{subscription.id}:active"
 
@@ -289,7 +308,7 @@ def handle_paystack_subscription_create(event: dict) -> str:
     ).first()
     if subscription is None:
         subscription = (
-            Subscription.objects.filter(user=user, provider="paystack")
+            Subscription.objects.filter(organization__owner=user, provider="paystack")
             .order_by("-created_at")
             .first()
         )
@@ -297,8 +316,6 @@ def handle_paystack_subscription_create(event: dict) -> str:
         if plan is None:
             return "ignored: plan not recognized"
         subscription = Subscription(
-            user=user,
-            organization="Customer",
             plan=plan,
             monthly_amount=plan.monthly_price,
             currency=plan.currency,
@@ -309,12 +326,27 @@ def handle_paystack_subscription_create(event: dict) -> str:
         subscription.currency = plan.currency
     profile = getattr(user, "vulncult_profile", None)
     subscription.user = user
-    subscription.organization = (
-        getattr(profile, "company", "")
-        or (user.first_name or "").strip()
-        or (user.email or user.username).split("@")[0]
-        or "Customer"
-    )[:200]
+    org = Organization.objects.filter(
+        owner=user, status=Organization.Status.ACTIVE
+    ).first()
+    if not org:
+        org = Organization.objects.create(
+            name="Customer",
+            slug="customer",
+            owner=user,
+            status=Organization.Status.ACTIVE,
+        )
+    # Ensure user has membership in the organization
+    OrganizationMembership.objects.get_or_create(
+        organization=org,
+        user=user,
+        defaults={
+            "role": OrganizationMembership.Role.OWNER,
+            "status": OrganizationMembership.Status.ACTIVE,
+            "joined_at": timezone.now(),
+        }
+    )
+    subscription.organization = org
     subscription.contact_name = (user.first_name or "").strip()[:150]
     subscription.contact_email = (user.email or user.username)[:254]
     subscription.provider = "paystack"

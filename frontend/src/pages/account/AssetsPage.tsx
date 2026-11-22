@@ -17,8 +17,10 @@ import { cn, formatRelative } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { RiskBadge } from '../../components/ui/Badge';
+import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { SeveritySplit } from './AccountCharts';
 import { Card, EmptyState, PageHeader, StatCard } from '../../components/account/Cards';
+import { Container } from '../../components/ui/Container';
 
 const riskOptions: Array<'all' | Severity> = ['all', 'critical', 'high', 'medium', 'low', 'info'];
 
@@ -33,6 +35,20 @@ const chipClass = (active: boolean) =>
 
 export function AssetsPage() {
   const { account } = useAccount();
+
+  // Guard: account data might not be ready yet
+  if (!account || !account.user) {
+    return (
+      <section className="py-6 sm:py-8">
+        <Container>
+          <div className="flex h-64 items-center justify-center rounded border border-line bg-surface">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+          </div>
+        </Container>
+      </section>
+    );
+  }
+
   const queryClient = useQueryClient();
   const [query, setQuery] = useState('');
   const [risk, setRisk] = useState<'all' | Severity>('all');
@@ -68,6 +84,11 @@ export function AssetsPage() {
 
   return (
     <div className="space-y-5">
+      <Breadcrumb
+        items={[
+          { label: 'Assets', current: true },
+        ]}
+      />
       <PageHeader
         title="Assets"
         description="Tracked hostnames with their latest assessment risk."

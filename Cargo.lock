@@ -2248,6 +2248,7 @@ dependencies = [
  "vulncult-api",
  "vulncult-config",
  "vulncult-core",
+ "vulncult-lang-javascript",
  "vulncult-lang-rust",
  "vulncult-rules",
  "walkdir",
@@ -2284,9 +2285,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "vulncult-lang-js"
+name = "vulncult-lang-javascript"
 version = "0.1.0"
 dependencies = [
+ "lazy_static",
+ "regex",
+ "serde",
+ "streaming-iterator",
+ "tree-sitter",
+ "tree-sitter-javascript",
+ "tree-sitter-typescript",
+ "vulncult-config",
  "vulncult-core",
  "vulncult-rules",
 ]

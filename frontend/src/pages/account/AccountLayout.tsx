@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import {
   ArrowRight,
   Bug,
+  Building,
   CalendarCheck,
   CheckCircle,
   CreditCard,
@@ -20,6 +21,7 @@ import {
   Scroll,
   SealCheck,
   SignOut,
+  Users,
   WarningCircle,
 } from '@phosphor-icons/react';
 import {
@@ -48,36 +50,50 @@ export function useAccount() {
   return useOutletContext<AccountContextValue>();
 }
 
-const navigation = [
-  {
-    label: 'Workspace',
-    items: [
-      { label: 'Overview', to: '/account', end: true, icon: Gauge },
-      { label: 'New assessment', to: '/account/new', icon: Plus },
-      { label: 'Reports', to: '/account/reports', icon: Files },
-      { label: 'Findings', to: '/account/findings', icon: Bug },
-      { label: 'Assets', to: '/account/assets', icon: Globe },
-      { label: 'Exceptions', to: '/account/exceptions', icon: SealCheck },
-      { label: 'Scheduled scans', to: '/account/schedules', icon: CalendarCheck },
-    ],
-  },
-  {
-    label: 'Integration',
-    items: [
-      { label: 'Integration', to: '/account/api', icon: Plugs },
-    ],
-  },
-  {
-    label: 'Account',
-    items: [
-      { label: 'Billing', to: '/account/billing', icon: CreditCard },
-      { label: 'Audit log', to: '/account/audit', icon: Scroll },
-      { label: 'Settings', to: '/account/settings', icon: Gear },
-    ],
-  },
-];
+function getNavigation(hasOrganization: boolean) {
+  const baseNavigation = [
+    {
+      label: 'Workspace',
+      items: [
+        { label: 'Overview', to: '/account', end: true, icon: Gauge },
+        { label: 'New assessment', to: '/account/new', icon: Plus },
+        { label: 'Reports', to: '/account/reports', icon: Files },
+        { label: 'Findings', to: '/account/findings', icon: Bug },
+        { label: 'Assets', to: '/account/assets', icon: Globe },
+        { label: 'Exceptions', to: '/account/exceptions', icon: SealCheck },
+        { label: 'Scheduled scans', to: '/account/schedules', icon: CalendarCheck },
+      ],
+    },
+    {
+      label: 'Team & Organization',
+      items: hasOrganization
+        ? [
+            { label: 'Team members', to: '/account/team', icon: Users },
+            { label: 'Organization settings', to: '/account/organization', icon: Building },
+          ]
+        : [
+            { label: 'Create organization', to: '/account/organization', icon: Plus },
+          ],
+    },
+    {
+      label: 'Integration',
+      items: [
+        { label: 'Integration', to: '/account/api', icon: Plugs },
+      ],
+    },
+    {
+      label: 'Account',
+      items: [
+        { label: 'Billing', to: '/account/billing', icon: CreditCard },
+        { label: 'Audit log', to: '/account/audit', icon: Scroll },
+        { label: 'Settings', to: '/account/settings', icon: Gear },
+      ],
+    },
+  ];
+  return baseNavigation;
+}
 
-const flatNavigation = navigation.flatMap((group) => group.items);
+// flatNavigation is now computed dynamically in the render section
 
 function FieldLabel({ children, htmlFor }: { children: React.ReactNode; htmlFor?: string }) {
   return (
@@ -474,6 +490,9 @@ export function AccountLayout() {
   const initial = data.user.name.trim().charAt(0).toUpperCase() || 'V';
   const isFreePreview =
     !data.entitlements.subscriber && !data.entitlements.staff && planName === 'Free preview';
+  const hasOrganization = !!data.organization;
+  const navigation = getNavigation(hasOrganization);
+  const flatNavigation = navigation.flatMap((group) => group.items);
 
   return (
     <section className="py-6 sm:py-8">

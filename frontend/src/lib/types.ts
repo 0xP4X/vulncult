@@ -282,6 +282,39 @@ export interface Plan {
   featured: boolean;
 }
 
+export interface Organization {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  status: 'active' | 'inactive' | 'suspended';
+  ownerId: string;
+  billingEmail: string;
+  stripeCustomerId: string;
+  paystackCustomerId: string;
+  settings: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+  members?: OrganizationMember[];
+}
+
+export interface OrganizationMember {
+  id: string;
+  organizationId: string;
+  userId: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+  };
+  role: 'owner' | 'admin' | 'member' | 'viewer';
+  status: 'active' | 'pending' | 'revoked';
+  invitedBy: string | null;
+  joinedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface LeadPayload {
   name: string;
   email: string;
@@ -476,6 +509,7 @@ export interface AuthorizationRecord {
 
 
 export interface AccountUser {
+  id: string;
   email: string;
   name: string;
   is_staff: boolean;
@@ -675,6 +709,9 @@ export interface AccountResponse {
   checkout: CheckoutAvailability;
   limits: AccountLimits;
   active_key_count: number;
+  organization?: Organization;
+  memberships?: OrganizationMember[];
+  membershipRole?: string;
 }
 
 export type AssessmentJobStatus = 'queued' | 'running' | 'succeeded' | 'failed';

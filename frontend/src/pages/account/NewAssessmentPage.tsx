@@ -17,9 +17,24 @@ import { useAccount } from './AccountLayout';
 import { ScanForm } from '../../components/ScanForm';
 import { ButtonLink } from '../../components/ui/Button';
 import { ScanProgressScreen } from '../../components/ui/ScanProgressScreen';
+import { Container } from '../../components/ui/Container';
 
 export function NewAssessmentPage() {
   const { account } = useAccount();
+
+  // Guard: account data might not be ready yet
+  if (!account || !account.user) {
+    return (
+      <section className="py-6 sm:py-8">
+        <Container>
+          <div className="flex h-64 items-center justify-center rounded border border-line bg-surface">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+          </div>
+        </Container>
+      </section>
+    );
+  }
+
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [selectedTarget, setSelectedTarget] = useState(searchParams.get('target') ?? '');

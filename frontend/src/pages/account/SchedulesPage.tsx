@@ -6,7 +6,9 @@ import type { ScheduleFrequency, ScheduleStatus } from '../../lib/types';
 import { cn, formatRelative } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { Button, ButtonLink } from '../../components/ui/Button';
+import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { Card, EmptyState, PageHeader } from '../../components/account/Cards';
+import { Container } from '../../components/ui/Container';
 
 const frequencyOptions: ScheduleFrequency[] = ['daily', 'weekly', 'monthly'];
 const profileOptions = ['full', 'web', 'infrastructure', 'php'] as const;
@@ -28,6 +30,20 @@ const inputClass =
 
 export function SchedulesPage() {
   const { account } = useAccount();
+
+  // Guard: account data might not be ready yet
+  if (!account || !account.user) {
+    return (
+      <section className="py-6 sm:py-8">
+        <Container>
+          <div className="flex h-64 items-center justify-center rounded border border-line bg-surface">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+          </div>
+        </Container>
+      </section>
+    );
+  }
+
   const queryClient = useQueryClient();
   const [newTarget, setNewTarget] = useState('');
   const [newFrequency, setNewFrequency] = useState<ScheduleFrequency>('daily');
@@ -41,45 +57,57 @@ export function SchedulesPage() {
     staleTime: 60_000,
   });
 
-  const schedules = schedulesQuery.data?.schedules ?? [];
-  const activeCount = schedules.filter((schedule) => schedule.status === 'active').length;
+  interface Schedule {
+  id: number;
+  target: string;
+  frequency: ScheduleFrequency;
+  status: ScheduleStatus;
+  profile: string;
+  run_count?: number;
+  next_run_at: string;
+  last_run_at?: string | null;
+  last_error?: string;
+}
 
-  const create = useMutation({
-    mutationFn: () =>
-      api.accountScheduleCreate({
-        target: newTarget.trim(),
-        frequency: newFrequency,
-        path: newPath,
-        profile: newProfile,
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['account-schedules'] });
-      setNewTarget('');
-      setNewFrequency('daily');
-      setNewProfile('full');
-      setNewPath('/');
-      setCreateError(null);
-    },
-    onError: (error) =>
-      setCreateError(error instanceof Error ? error.message : 'Could not create schedule.'),
-  });
+const schedules: Schedule[] = schedulesQuery.data?.schedules ?? [];
+const activeCount = schedules.filter((schedule: Schedule) => schedule.status === 'active').length;
 
-  const update = useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: { status?: ScheduleStatus; frequency?: ScheduleFrequency } }) =>
-      api.accountScheduleUpdate(id, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['account-schedules'] });
-    },
-  });
+const create = useMutation({
+  mutationFn: () =>
+    api.accountScheduleCreate({
+      target: newTarget.trim(),
+      frequency: newFrequency,
+      path: newPath,
+      profile: newProfile,
+    }),
+  onSuccess: () => {
+    queryClient.invalidateQueries({ queryKey: ['account-schedules'] });
+    setNewTarget('');
+    setNewFrequency('daily');
+    setNewProfile('full');
+    setNewPath('/');
+    setCreateError(null);
+  },
+  onError: (error: Error) =>
+    setCreateError(error.message ?? 'Could not create schedule.'),
+});
 
-  const deleteSchedule = useMutation({
-    mutationFn: (id: number) => api.accountScheduleDelete(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['account-schedules'] });
-    },
-    onError: (err) =>
-      setCreateError(err instanceof Error ? err.message : 'Could not delete schedule.'),
-  });
+const update = useMutation({
+  mutationFn: ({ id, payload }: { id: number; payload: { status?: ScheduleStatus; frequency?: ScheduleFrequency } }) =>
+    api.accountScheduleUpdate(id, payload),
+  onSuccess: () => {
+    queryClient.invalidateQueries({ queryKey: ['account-schedules'] });
+  },
+});
+
+const deleteSchedule = useMutation({
+  mutationFn: (id: number) => api.accountScheduleDelete(id),
+  onSuccess: () => {
+    queryClient.invalidateQueries({ queryKey: ['account-schedules'] });
+  },
+  onError: (err: Error) =>
+    setCreateError(err.message ?? 'Could not delete schedule.'),
+});
 
   if (schedulesQuery.isLoading) {
     return (
@@ -91,6 +119,11 @@ export function SchedulesPage() {
 
   return (
     <div className="space-y-5">
+      <Breadcrumb
+        items={[
+          { label: 'Scheduled scans', current: true },
+        ]}
+      />
       <PageHeader
         title="Scheduled scans"
         description="Recurring assessments that run through the same pipeline as manual scans."

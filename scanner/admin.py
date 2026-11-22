@@ -24,6 +24,8 @@ from .models import (
     Plan,
     Run,
     Subscription,
+    Organization,
+    OrganizationMembership,
     TrafficEvent,
 )
 
@@ -37,7 +39,7 @@ User = get_user_model()
 
 class SubscriptionInline(admin.TabularInline):
     model = Subscription
-    fk_name = "user"
+    fk_name = "organization"
     extra = 0
     readonly_fields = ("provider_email_token", "created_at", "updated_at")
     fields = (
@@ -48,6 +50,7 @@ class SubscriptionInline(admin.TabularInline):
         "provider_subscription_id",
         "monthly_amount",
         "currency",
+        "seats",
         "started_on",
         "current_period_end",
         "cancel_at_period_end",
@@ -57,13 +60,96 @@ class SubscriptionInline(admin.TabularInline):
     verbose_name_plural = "Subscriptions"
 
 
-class CustomUserAdmin(BaseUserAdminWith2FA):
-    inlines = BaseUserAdminWith2FA.inlines + (SubscriptionInline,)
+class OrganizationAdmin(admin.ModelAdmin):
+    list_display = ("name", "slug", "status", "owner", "member_count", "created_at")
+    list_filter = ("status", "created_at")
+    search_fields = ("name", "slug", "owner__email")
+    readonly_fields = ("created_at", "updated_at")
+    inlines = [SubscriptionInline]
+
+    def member_count(self, obj):
+        return obj.member_count
+    member_count.short_description = "Members"
+
+
+class OrganizationMembershipAdmin(admin.ModelAdmin):
+    list_display = ("user", "organization", "role", "status", "invited_by", "joined_at", "created_at")
+    list_filter = ("role", "status", "organization")
+    search_fields = ("user__email", "organization__name", "organization__slug")
+    readonly_fields = ("created_at", "updated_at")
+    autocomplete_fields = ("organization", "user", "invited_by")
+    list_editable = ("role", "status")
+    list_filter = ("role", "status", "organization")
+
+    def has_add_permission(self, request):
+        return False
+
+
+class CustomUserAdmin(BaseUserAdmin):
+    list_display = ("email", "username", "is_staff", "is_active", "date_joined")
+    list_filter = ("is_staff", "is_active", "is_superuser")
+    search_fields = ("email", "username")
+    ordering = ("-date_joined",)
 
     def get_inline_instances(self, request, obj=None):
         if obj is None:
             return []
         return super().get_inline_instances(request, obj)
+
+    # Quick actions for common operations
+    actions = ("create_subscription_for_user",)
+
+    @admin.action(description="Create Business subscription for selected users")
+    def create_subscription_for_user(self, request, queryset):
+        from django.utils import timezone
+        from datetime import timedelta
+        from scanner.models import Plan, Organization, OrganizationMembership, Subscription
+
+        plan = Plan.objects.filter(slug="business").first()
+        if not plan:
+            self.message_user(request, "Business plan not found", level="ERROR")
+            return
+
+        created = 0
+        for user in queryset:
+            # Create or get organization
+            org, created = Organization.objects.get_or_create(
+                owner=user,
+                defaults={
+                    "name": f"{user.get_full_name() or user.email}'s Organization",
+                    "slug": f"{user.username}-org",
+                    "status": Organization.Status.ACTIVE,
+                }
+            )
+
+            # Ensure membership
+            OrganizationMembership.objects.get_or_create(
+                organization=created,
+                user=user,
+                defaults={
+                    "role": OrganizationMembership.Role.OWNER,
+                    "status": OrganizationMembership.Status.ACTIVE,
+                    "joined_at": timezone.now(),
+                }
+            )
+
+            # Create subscription
+            Subscription.objects.get_or_create(
+                organization=created,
+                plan=plan,
+                defaults={
+                    "status": Subscription.Status.ACTIVE,
+                    "monthly_amount": plan.monthly_price,
+                    "currency": plan.currency,
+                    "provider": "paystack",
+                    "started_on": timezone.localdate(),
+                    "current_period_end": timezone.localdate() + timedelta(days=30),
+                    "seats": 1,
+                }
+            )
+            created += 1
+
+        self.message_user(request, f"Created subscriptions for {created} user(s)")
 
 
 # Replace default User admin with custom one that has subscription inline
@@ -429,7 +515,6 @@ def extend_subscription_period(modeladmin, request, queryset):
 class SubscriptionAdmin(admin.ModelAdmin):
     list_display = (
         "organization",
-        "user",
         "plan",
         "status",
         "monthly_amount",
@@ -441,10 +526,10 @@ class SubscriptionAdmin(admin.ModelAdmin):
         "started_on",
     )
     list_filter = ("status", "cancel_at_period_end", "plan", "currency", "provider")
-    search_fields = ("organization", "contact_name", "contact_email", "user__email", "notes")
+    search_fields = ("organization__name", "organization__slug", "contact_name", "contact_email", "notes")
     readonly_fields = ("provider_email_token",)
     date_hierarchy = "started_on"
-    autocomplete_fields = ("plan",)
+    autocomplete_fields = ("plan", "organization")
     actions = (
         mark_subscriptions_active,
         mark_subscriptions_paused,
@@ -461,7 +546,7 @@ class SubscriptionAdmin(admin.ModelAdmin):
     def has_access_display(self, obj):
         return obj.has_access
     fieldsets = (
-        ("Customer", {"fields": ("organization", "contact_name", "contact_email", "user")}),
+        ("Customer", {"fields": ("organization", "contact_name", "contact_email")}),
         ("Plan", {"fields": ("plan", "status", "seats", "monthly_amount", "currency")}),
         (
             "Provider",
@@ -509,7 +594,7 @@ class BillingRecordAdmin(admin.ModelAdmin):
         "provider_invoice_id",
     )
     list_filter = ("status", "currency", "issued_on", "paid_on")
-    search_fields = ("description", "reference", "provider_invoice_id", "subscription__organization")
+    search_fields = ("description", "reference", "provider_invoice_id", "subscription__organization__name", "subscription__organization__slug")
     date_hierarchy = "issued_on"
     autocomplete_fields = ("subscription",)
     actions = (mark_billing_paid,)
@@ -668,4 +753,31 @@ class CustomerProfileAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+@admin.register(Organization, site=admin_site)
+class OrganizationAdmin(admin.ModelAdmin):
+    list_display = ("name", "slug", "status", "owner", "member_count", "created_at")
+    list_filter = ("status", "created_at")
+    search_fields = ("name", "slug", "owner__email")
+    readonly_fields = ("created_at", "updated_at")
+
+    def member_count(self, obj):
+        return obj.member_count
+    member_count.short_description = "Members"
+
+
+@admin.register(OrganizationMembership, site=admin_site)
+class OrganizationMembershipAdmin(admin.ModelAdmin):
+    list_display = ("user", "organization", "role", "status", "invited_by", "joined_at", "created_at")
+    list_filter = ("role", "status", "organization")
+    search_fields = ("user__email", "organization__name", "organization__slug")
+    readonly_fields = ("created_at", "updated_at")
+    autocomplete_fields = ("organization", "user", "invited_by")
+    list_editable = ("role", "status")
+    list_filter = ("role", "status", "organization")
+
+    # Allow adding new memberships - creates the org/user link properly
+    def has_add_permission(self, request):
+        return True
 

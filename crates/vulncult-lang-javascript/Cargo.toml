@@ -1,0 +1,16 @@
+[package]
+name = "vulncult-lang-javascript"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+vulncult-core = { path = "../vulncult-core" }
+vulncult-rules = { path = "../vulncult-rules" }
+vulncult-config = { path = "../vulncult-config" }
+tree-sitter = "0.27"
+tree-sitter-javascript = "0.25"
+tree-sitter-typescript = "0.23"
+regex = "1.10"
+lazy_static = "1.4"
+streaming-iterator = "0.1"
+serde = { version = "1.0", features = ["derive"] }

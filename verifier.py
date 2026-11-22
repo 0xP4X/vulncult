@@ -525,6 +525,11 @@ class Target:
     verify_tls: bool
     scope: str = "configured"
     tls_verification_error: str = ""
+    # Authentication configuration
+    auth_cookies: dict[str, str] = field(default_factory=dict)
+    auth_headers: dict[str, str] = field(default_factory=dict)
+    auth_basic: tuple[str, str] | None = None  # (username, password)
+    auth_bearer: str | None = None
 
 
 @dataclass
@@ -614,6 +619,26 @@ class ScanBudget:
 
 
 _BUDGET_STATE = threading.local()
+_CURRENT_TARGET = threading.local()
+
+
+def _get_current_target() -> Target | None:
+    return getattr(_CURRENT_TARGET, "current", None)
+
+
+def _set_current_target(target: Target | None):
+    _CURRENT_TARGET.current = target
+
+
+@contextmanager
+def current_target(target: Target | None):
+    """Context manager to set the current target for authentication."""
+    previous = getattr(_CURRENT_TARGET, "current", None)
+    _CURRENT_TARGET.current = target
+    try:
+        yield
+    finally:
+        _CURRENT_TARGET.current = previous
 
 
 @contextmanager
@@ -824,11 +849,30 @@ def request_once(
     timeout: float = 8.0,
     max_body: int = 262144,
     verify_tls: bool = True,
+    target: Target | None = None,
 ) -> dict[str, Any]:
     started = time.monotonic()
     session = requests.Session()
     session.trust_env = False
     request_headers = dict(headers or {})
+    request_headers.setdefault("Connection", "close")
+    request_headers.setdefault("User-Agent", SCANNER_USER_AGENT)
+    request_headers.setdefault("Accept", "*/*")
+
+    # Apply authentication from target if available
+    if target:
+        if target.auth_basic:
+            import base64
+            credentials = base64.b64encode(f"{target.auth_basic[0]}:{target.auth_basic[1]}".encode()).decode()
+            request_headers["Authorization"] = f"Basic {credentials}"
+        elif target.auth_bearer:
+            request_headers["Authorization"] = f"Bearer {target.auth_bearer}"
+        if target.auth_cookies:
+            cookie_header = "; ".join(f"{k}={v}" for k, v in target.auth_cookies.items())
+            request_headers["Cookie"] = cookie_header
+        if target.auth_headers:
+            request_headers.update(target.auth_headers)
+
     request_headers.setdefault("Connection", "close")
     request_headers.setdefault("User-Agent", SCANNER_USER_AGENT)
     request_headers.setdefault("Accept", "*/*")
@@ -5650,6 +5694,11 @@ def run_verification(
     scope: str = "configured",
     profile: str = "full",
     modules: list[str] | None = None,
+    # Authentication parameters
+    auth_cookies: dict[str, str] | None = None,
+    auth_headers: dict[str, str] | None = None,
+    auth_basic: tuple[str, str] | None = None,
+    auth_bearer: str | None = None,
 ) -> dict[str, Any]:
     if not authorized:
         raise ValueError("authorization attestation is required")
@@ -5676,6 +5725,15 @@ def run_verification(
         raise ValueError(
             "authorization_reference is required for non-loopback targets"
         )
+    # Apply authentication to target
+    if auth_cookies:
+        target.auth_cookies = auth_cookies
+    if auth_headers:
+        target.auth_headers = auth_headers
+    if auth_basic:
+        target.auth_basic = auth_basic
+    if auth_bearer:
+        target.auth_bearer = auth_bearer
     with pinned_dns(target), scan_budget():
         return _run_scan(
             target,

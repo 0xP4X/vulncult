@@ -241,6 +241,13 @@ class ApiKey(models.Model):
         on_delete=models.CASCADE,
         related_name="vulncult_api_keys",
     )
+    organization = models.ForeignKey(
+        "Organization",
+        on_delete=models.CASCADE,
+        related_name="api_keys",
+        null=True,
+        blank=True,
+    )
     name = models.CharField(max_length=80, default="Default key")
     prefix = models.CharField(max_length=32, unique=True, db_index=True)
     key_hash = models.CharField(max_length=64, unique=True)
@@ -254,7 +261,10 @@ class ApiKey(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["user", "is_active"])]
+        indexes = [
+            models.Index(fields=["user", "is_active"]),
+            models.Index(fields=["organization", "is_active"]),
+        ]
 
     def __str__(self) -> str:
         return f"{self.name} ({self.prefix})"
@@ -347,6 +357,127 @@ class ApiRequest(models.Model):
 
     def __str__(self) -> str:
         return f"{self.key.prefix} {self.method} {self.path} {self.status_code}"
+
+
+class Organization(models.Model):
+    """Organization/Team entity for multi-user access and billing."""
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        INACTIVE = "inactive", "Inactive"
+        SUSPENDED = "suspended", "Suspended"
+
+    name = models.CharField(max_length=200)
+    slug = models.SlugField(max_length=200, unique=True)
+    description = models.TextField(blank=True)
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.ACTIVE, db_index=True
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="owned_organizations",
+    )
+    billing_email = models.EmailField(blank=True)
+    stripe_customer_id = models.CharField(max_length=128, blank=True, db_index=True)
+    paystack_customer_id = models.CharField(max_length=128, blank=True, db_index=True)
+    settings = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "owner"]),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    @property
+    def member_count(self) -> int:
+        return self.memberships.filter(status=OrganizationMembership.Status.ACTIVE).count()
+
+    def get_active_subscription(self):
+        return self.subscriptions.filter(
+            status__in=[Subscription.Status.ACTIVE, Subscription.Status.TRIALING]
+        ).first()
+
+
+class OrganizationMembership(models.Model):
+    """Membership linking users to organizations with roles."""
+    class Role(models.TextChoices):
+        OWNER = "owner", "Owner"
+        ADMIN = "admin", "Admin"
+        MEMBER = "member", "Member"
+        VIEWER = "viewer", "Viewer"
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        PENDING = "pending", "Pending"
+        REVOKED = "revoked", "Revoked"
+
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="memberships",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="organization_memberships",
+    )
+    role = models.CharField(
+        max_length=16, choices=Role.choices, default=Role.MEMBER, db_index=True
+    )
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.PENDING, db_index=True
+    )
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="sent_invitations",
+    )
+    joined_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["organization", "status"]),
+            models.Index(fields=["user", "status"]),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "user"],
+                name="unique_membership_per_user_per_org",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user.email} — {self.organization.name} ({self.role})"
+
+    @property
+    def is_active(self) -> bool:
+        return self.status == self.Status.ACTIVE
+
+    @property
+    def can_manage_billing(self) -> bool:
+        return self.role in {self.Role.OWNER, self.Role.ADMIN}
+
+    @property
+    def can_manage_members(self) -> bool:
+        return self.role in {self.Role.OWNER, self.Role.ADMIN}
+
+    @property
+    def can_create_scans(self) -> bool:
+        return self.role in {self.Role.OWNER, self.Role.ADMIN, self.Role.MEMBER}
+
+    @property
+    def can_view_reports(self) -> bool:
+        return self.role in {self.Role.OWNER, self.Role.ADMIN, self.Role.MEMBER, self.Role.VIEWER}
 
 
 class CustomerProfile(models.Model):
@@ -595,14 +726,11 @@ class Subscription(models.Model):
         PAUSED = "paused", "Paused"
         CANCELED = "canceled", "Canceled"
 
-    user = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="vulncult_subscriptions",
+    organization = models.ForeignKey(
+        Organization,
+        on_delete=models.CASCADE,
+        related_name="subscriptions",
     )
-    organization = models.CharField(max_length=200)
     contact_name = models.CharField(max_length=150, blank=True)
     contact_email = models.EmailField(blank=True)
     plan = models.ForeignKey(Plan, on_delete=models.PROTECT, related_name="subscriptions")
@@ -628,20 +756,10 @@ class Subscription(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [models.Index(fields=["status", "plan"])]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["user"],
-                condition=models.Q(
-                    user__isnull=False,
-                    status__in=["active", "trialing"],
-                ),
-                name="unique_current_subscription_per_user",
-            )
-        ]
+        indexes = [models.Index(fields=["status", "plan"]), models.Index(fields=["organization", "status"])]
 
     def __str__(self) -> str:
-        return f"{self.organization} — {self.plan.name}"
+        return f"{self.organization.name} — {self.plan.name}"
 
     @property
     def is_current(self) -> bool:
@@ -668,12 +786,14 @@ class Subscription(models.Model):
 
     def to_public(self) -> dict:
         return {
+            "organization": self.organization.slug,
             "plan": self.plan.slug,
             "plan_name": self.plan.name,
             "status": self.status,
             "provider": self.provider,
             "monthly_amount": str(self.monthly_amount),
             "currency": self.currency,
+            "seats": self.seats,
             "started_on": self.started_on.isoformat() if self.started_on else None,
             "current_period_end": (
                 self.current_period_end.isoformat() if self.current_period_end else None
