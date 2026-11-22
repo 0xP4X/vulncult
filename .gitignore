@@ -12,3 +12,6 @@ __pycache__/
 
 # Rust / Cargo
 /target/
+
+# Local isolated worktrees
+/.worktrees/
