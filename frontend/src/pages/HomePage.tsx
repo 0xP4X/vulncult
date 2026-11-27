@@ -7,7 +7,6 @@ import { cn } from '../lib/utils';
 import { Container } from '../components/ui/Container';
 import { SectionHeading } from '../components/ui/SectionHeading';
 import { ButtonAnchor, ButtonLink } from '../components/ui/Button';
-import { SecurityRadar } from '../components/ui/SecurityRadar';
 import { ScanForm } from '../components/ScanForm';
 import { saveRunLocally } from '../lib/history';
 import { ScanProgressScreen } from '../components/ui/ScanProgressScreen';
@@ -229,70 +228,33 @@ export function HomePage() {
 
   return (
     <>
-      <section id="scanner" className="relative scroll-mt-24 overflow-hidden border-b border-line bg-navy-900">
-        <div className="hero-mesh absolute inset-0" aria-hidden="true" />
-        <div className="hero-grid-lines absolute inset-0 opacity-80" aria-hidden="true" />
-        <div className="pointer-events-none absolute -right-24 top-1/2 hidden w-[560px] -translate-y-1/2 opacity-60 xl:block" aria-hidden="true">
-          <SecurityRadar className="w-full text-white/35" />
-        </div>
-        <Container className="relative py-10 lg:py-14">
-          <div className="grid items-center gap-9 lg:grid-cols-[0.92fr_1.08fr] lg:gap-12">
-            <div className="dark">
-              <span className="status-pill">
-                <span className="glow-dot" />
-                External attack surface assessment
-              </span>
-              <h1 className="mt-5 max-w-xl text-balance text-[2rem] font-semibold leading-[1.05] tracking-[-0.045em] text-white sm:text-[2.55rem]">
-                Find what&apos;s exposed.
-                <br />
-                <span className="text-gradient">Prove what&apos;s fixed.</span>
-              </h1>
-              <p className="mt-4 max-w-lg text-[0.9rem] leading-6 text-white/60">
-                Bounded, non-destructive assessments with evidence you can verify. Scope is enforced
-                before every request, and every finding states its confidence and limits.
-              </p>
-              <dl className="mt-8 grid max-w-lg grid-cols-3 gap-3 border-t border-white/10 pt-5">
-                {[
-                  ['42', 'modules'],
-                  ['9', 'layers'],
-                  ['0', 'exploit payloads'],
-                ].map(([value, label]) => (
-                  <div key={label}>
-                    <dt className="metric-value text-[1.3rem] font-semibold leading-none text-white">{value}</dt>
-                    <dd className="mt-1 text-[0.68rem] uppercase tracking-[0.12em] text-white/40">{label}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="mt-5 inline-flex items-center gap-2 text-[0.72rem] text-white/45">
-                <span className="glow-dot" />
-                Free preview available · no card required
-              </p>
-            </div>
+      <section id="scanner" className="instrument-grid scroll-mt-24 border-b border-line bg-surface">
+        <Container className="relative max-w-3xl py-10 lg:py-12">
+          <h1 className="max-w-2xl text-balance font-display text-[1.375rem] font-semibold leading-tight tracking-normal text-ink sm:text-[1.5rem]">
+            Vulnerability scanning with evidence.
+          </h1>
 
-            <div className="relative">
-              <div className="absolute -inset-3 rounded-[1.4rem] bg-gradient-to-br from-brand-400/20 via-transparent to-emerald-300/10 blur-2xl" aria-hidden="true" />
-              <ScanForm
-                key={sessionQuery.data?.authenticated ? 'authenticated' : 'anonymous'}
-                loading={mutation.isPending || job.isLoading || Boolean(job.data?.status && !['succeeded', 'failed'].includes(job.data.status))}
-                serverError={mutation.isError ? mutation.error.message : job.data?.status === 'failed' ? job.data.error || 'The assessment failed.' : null}
-                onRun={fullAccess ? handleQueue : handleRun}
-                profiles={availableProfiles}
-                initialProfile={fullAccess ? 'full' : 'free'}
-              />
+          <ScanForm
+            key={sessionQuery.data?.authenticated ? 'authenticated' : 'anonymous'}
+            loading={mutation.isPending || job.isLoading || Boolean(job.data?.status && !['succeeded', 'failed'].includes(job.data.status))}
+            serverError={mutation.isError ? mutation.error.message : job.data?.status === 'failed' ? job.data.error || 'The assessment failed.' : null}
+            onRun={fullAccess ? handleQueue : handleRun}
+            profiles={availableProfiles}
+            initialProfile={fullAccess ? 'full' : 'free'}
+          />
 
-              {job.data && job.data.status && !['succeeded', 'failed'].includes(job.data.status) ? (
-                <ScanProgressScreen
-                  progress={job.data.progress}
-                  stage={job.data.stage}
-                  currentModule={job.data.current_module}
-                  totalModules={job.data.total_modules}
-                  estimatedTimeRemaining={job.data.estimated_time_remaining}
-                  modulesCompleted={job.data.modules_completed}
-                  onCancel={() => cancelMutation.mutate(jobId)}
-                />
-              ) : null}
-            </div>
-          </div>
+          {job.data && job.data.status && !['succeeded', 'failed'].includes(job.data.status) ? (
+            <ScanProgressScreen
+              progress={job.data.progress}
+              stage={job.data.stage}
+              currentModule={job.data.current_module}
+              totalModules={job.data.total_modules}
+              estimatedTimeRemaining={job.data.estimated_time_remaining}
+              modulesCompleted={job.data.modules_completed}
+              onCancel={() => cancelMutation.mutate(jobId)}
+            />
+          ) : null}
+
         </Container>
       </section>
 

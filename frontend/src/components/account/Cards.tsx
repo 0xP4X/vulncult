@@ -12,22 +12,19 @@ export function PageHeader({
   title,
   description,
   actions,
-  eyebrow,
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
-  eyebrow?: string;
 }) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="flex flex-col gap-2 border-b border-line pb-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-        <h1 className="mt-1 text-balance text-[1.45rem] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-[1.65rem]">
+        <h1 className="text-[1.1rem] font-semibold leading-tight tracking-normal text-ink">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1.5 max-w-2xl text-[0.84rem] leading-6 text-muted">{description}</p>
+          <p className="mt-1.5 max-w-2xl text-[0.8rem] leading-5 text-muted">{description}</p>
         ) : null}
       </div>
       {actions ? (
@@ -51,7 +48,13 @@ export function Card({
   padding?: boolean;
 }) {
   return (
-    <section className={cn('data-card overflow-hidden', padding && 'p-5', className)}>
+    <section
+      className={cn(
+        'overflow-hidden rounded-sm border border-line bg-surface',
+        padding && 'p-5',
+        className,
+      )}
+    >
       {children}
     </section>
   );
@@ -73,15 +76,11 @@ export function CardHeader({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
-      <div className="flex min-w-0 items-center gap-2.5">
-        {icon ? (
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-soft text-brand-600 dark:text-brand-300">
-            <DashboardIcon name={icon} className="h-3.5 w-3.5" />
-          </span>
-        ) : null}
+    <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-3">
+      <div className="flex min-w-0 items-center gap-2">
+        {icon ? <DashboardIcon name={icon} className="h-3.5 w-3.5 text-muted" /> : null}
         <div className="min-w-0">
-          <h2 className="text-[0.9rem] font-semibold leading-5 text-ink">{title}</h2>
+          <h2 className="text-[0.85rem] font-semibold leading-5 text-ink">{title}</h2>
           {description ? (
             <p className="mt-0.5 text-[0.74rem] leading-5 text-muted">{description}</p>
           ) : null}
@@ -104,45 +103,6 @@ export function CardHeader({
 /* Stat                                                                */
 /* ------------------------------------------------------------------ */
 
-function Sparkline({ values, tone = 'brand' }: { values: number[]; tone?: 'brand' | 'danger' | 'success' }) {
-  if (!values.length) return null;
-  const width = 132;
-  const height = 38;
-  const pad = 3;
-  const max = Math.max(1, ...values);
-  const min = Math.min(0, ...values);
-  const span = max - min || 1;
-  const step = values.length > 1 ? (width - pad * 2) / (values.length - 1) : 0;
-  const points = values.map((value, index) => {
-    const x = pad + index * step;
-    const y = height - pad - ((value - min) / span) * (height - pad * 2);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
-  const area = `M ${pad} ${height - pad} L ${points.join(' L ')} L ${(pad + (values.length - 1) * step).toFixed(1)} ${height - pad} Z`;
-  const stroke =
-    tone === 'danger' ? 'var(--severity-critical)' : tone === 'success' ? 'var(--posture-good-from)' : 'var(--brand-500)';
-  return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      className="mt-3 h-9 w-full"
-      role="img"
-      aria-label="Recent activity trend"
-      preserveAspectRatio="none"
-    >
-      <path d={area} fill={stroke} opacity="0.1" />
-      <polyline
-        points={points.join(' ')}
-        fill="none"
-        stroke={stroke}
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
-  );
-}
-
 export function StatCard({
   label,
   value,
@@ -150,8 +110,6 @@ export function StatCard({
   icon,
   accent,
   meter,
-  spark,
-  sparkTone = 'brand',
 }: {
   label: string;
   value: string | number;
@@ -159,43 +117,21 @@ export function StatCard({
   icon?: DashboardIconName;
   accent?: boolean;
   meter?: { value: number; max: number };
-  spark?: number[];
-  sparkTone?: 'brand' | 'danger' | 'success';
 }) {
   const percent = meter && meter.max > 0 ? Math.min(100, (meter.value / meter.max) * 100) : 0;
   return (
-    <div
-      className={cn(
-        'data-card group relative overflow-hidden p-4 transition sm:p-5',
-        accent && 'border-brand-400/40 shadow-[var(--glow-brand)]',
-      )}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[0.67rem] font-semibold uppercase tracking-[0.13em] text-muted">{label}</p>
-          <p className="metric-value mt-2.5 text-[1.65rem] font-semibold leading-none text-ink">{value}</p>
-        </div>
-        {icon ? (
-          <span
-            className={cn(
-              'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-brand-600 transition group-hover:scale-105 dark:text-brand-300',
-              accent ? 'border-brand-400/40 bg-brand-50' : 'border-line bg-surface-soft',
-            )}
-          >
-            <DashboardIcon name={icon} className="h-4 w-4" />
-          </span>
-        ) : null}
+    <div className={cn('border bg-surface px-5 py-4', accent ? 'border-brand-300' : 'border-line')}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[0.75rem] font-medium text-muted">{label}</p>
+        {icon ? <DashboardIcon name={icon} className="h-4 w-4 text-muted" /> : null}
       </div>
-      {spark ? <Sparkline values={spark} tone={sparkTone} /> : null}
+      <p className="mt-2 font-mono text-[1.35rem] font-medium leading-none tabular-nums text-ink">{value}</p>
       {meter ? (
-        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-soft">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600"
-            style={{ width: `${percent}%` }}
-          />
+        <div className="mt-2 h-1.5 overflow-hidden bg-surface-soft">
+          <div className="h-full bg-brand-500" style={{ width: `${percent}%` }} />
         </div>
       ) : null}
-      <p className="mt-2 text-[0.74rem] leading-5 text-muted">{detail}</p>
+      <p className="mt-1.5 text-[0.75rem] leading-5 text-muted">{detail}</p>
     </div>
   );
 }
@@ -230,7 +166,7 @@ export function Notice({
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
       className={cn(
-        'flex flex-col gap-3 rounded-xl border px-5 py-4 sm:flex-row sm:items-start sm:justify-between',
+        'flex flex-col gap-3 rounded-sm border px-5 py-4 sm:flex-row sm:items-start sm:justify-between',
         noticeTones[tone],
       )}
     >
@@ -321,28 +257,8 @@ export function EmptyState({
   children?: ReactNode;
 }) {
   return (
-    <div className="px-5 py-10 text-center">
-      <span
-        className={cn(
-          'mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border',
-          tone === 'success'
-            ? 'border-emerald-200 bg-emerald-50 text-emerald-600 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300'
-            : 'border-line bg-surface-soft text-muted',
-        )}
-        aria-hidden="true"
-      >
-        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.6">
-          {tone === 'success' ? (
-            <path d="m5 12 4.2 4.2L19 6.5" strokeLinecap="round" strokeLinejoin="round" />
-          ) : (
-            <>
-              <path d="M12 3 5 6v5.5c0 4.4 2.9 7.6 7 9.5 4.1-1.9 7-5.1 7-9.5V6l-7-3Z" strokeLinejoin="round" />
-              <path d="M12 8.5v4.2M12 16h.01" strokeLinecap="round" />
-            </>
-          )}
-        </svg>
-      </span>
-      <p className="mt-4 text-[0.88rem] font-semibold text-ink">{title}</p>
+    <div className="px-5 py-12 text-center">
+      <p className="text-[0.85rem] font-semibold text-ink">{title}</p>
       <p className="mx-auto mt-1.5 max-w-sm text-[0.8rem] leading-5 text-muted">{body}</p>
       {children ? <div className="mt-5">{children}</div> : null}
       {tone === 'success' ? <span className="sr-only">No issues</span> : null}
