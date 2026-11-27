@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, SealCheck, Trash, WarningCircle } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import type { FindingException } from '../../lib/types';
 import { cn, formatDay } from '../../lib/utils';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { Card, EmptyState, PageHeader } from '../../components/account/Cards';
+import { AccountLoading } from './AccountLoading';
 
 const kindLabels: Record<FindingException['kind'], string> = {
   false_positive: 'False positive',
@@ -21,7 +21,7 @@ const statusTone: Record<FindingException['status'], string> = {
 };
 
 const inputClass =
-  'h-9 w-full rounded border border-line bg-surface px-3 text-[0.8125rem] text-ink outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10';
+  'h-9 w-full rounded-sm border border-line bg-surface px-3 text-[0.8125rem] text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15';
 
 export function ExceptionsPage() {
   const queryClient = useQueryClient();
@@ -68,25 +68,12 @@ export function ExceptionsPage() {
     onError: (err) => setError(err instanceof Error ? err.message : 'Could not revoke exception.'),
   });
 
-  if (exceptionsQuery.isLoading) {
-    return (
-      <div className="flex h-64 items-center justify-center rounded border border-line bg-surface">
-        <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
-      </div>
-    );
-  }
+  if (exceptionsQuery.isLoading) return <AccountLoading label="Loading exceptions" />;
 
   return (
     <div className="space-y-5">
-      <Breadcrumb
-        items={[
-          { label: 'Exceptions', current: true },
-        ]}
-      />
-      <PageHeader
-        title="Exceptions"
-        description="Waive findings that don't apply to your environment."
-      />
+      <Breadcrumb items={[{ label: 'Exceptions', current: true }]} />
+      <PageHeader title="Exceptions" description="Waive findings that don't apply to your environment." />
 
       <Card>
         <form
@@ -157,14 +144,13 @@ export function ExceptionsPage() {
               />
             </label>
             <Button type="submit" size="md" disabled={create.isPending} className="shrink-0">
-              <Plus className="h-3.5 w-3.5" weight="bold" />
               {create.isPending ? 'Adding…' : 'Add exception'}
             </Button>
           </div>
           {error ? (
             <p
               role="alert"
-              className="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-[0.78rem] font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300"
+              className="mt-3 rounded-sm border border-red-200 bg-red-50 px-3 py-2 text-[0.78rem] font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300"
             >
               {error}
             </p>
@@ -180,12 +166,10 @@ export function ExceptionsPage() {
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[0.8rem] font-semibold text-ink">
-                      {exception.check_id}
-                    </span>
+                    <span className="font-mono text-[0.8rem] font-semibold text-ink">{exception.check_id}</span>
                     <span
                       className={cn(
-                        'rounded border px-1.5 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.05em]',
+                        'rounded-sm border px-1.5 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.05em]',
                         statusTone[exception.status],
                       )}
                     >
@@ -198,9 +182,7 @@ export function ExceptionsPage() {
                     {exception.target_pattern ? ` · ${exception.target_pattern}` : ' · all targets'}
                   </p>
                   <p className="mt-0.5 text-[0.72rem] text-muted">
-                    {exception.expires_at
-                      ? `Expires ${formatDay(exception.expires_at)}`
-                      : 'No expiry'}
+                    {exception.expires_at ? `Expires ${formatDay(exception.expires_at)}` : 'No expiry'}
                   </p>
                 </div>
                 {exception.status === 'active' ? (
@@ -211,7 +193,6 @@ export function ExceptionsPage() {
                     onClick={() => revoke.mutate(exception.id)}
                     className="shrink-0"
                   >
-                    <Trash className="h-3.5 w-3.5" />
                     Revoke
                   </Button>
                 ) : null}
@@ -220,7 +201,6 @@ export function ExceptionsPage() {
           </div>
         ) : (
           <EmptyState
-            icon={SealCheck}
             title="No exceptions yet"
             body="Add one above to waive a finding. Exceptions are scoped to your account and expire on the date you set."
           >
@@ -231,11 +211,10 @@ export function ExceptionsPage() {
         )}
       </Card>
 
-      <p className="flex items-start gap-2 text-[0.8125rem] leading-6 text-muted">
-        <WarningCircle className="mt-1 h-3.5 w-3.5 shrink-0" />
-        {effective.length} exception{effective.length === 1 ? '' : 's'} currently effective. Exceptions
-        never mutate a stored report; exports and report views recompute over the overlay, and every
-        change is written to the audit log.
+      <p className="text-[0.8125rem] leading-6 text-muted">
+        {effective.length} exception{effective.length === 1 ? '' : 's'} currently effective. Exceptions never mutate a
+        stored report; exports and report views recompute over the overlay, and every change is written to the audit
+        log.
       </p>
     </div>
   );

@@ -1,11 +1,3 @@
-import {
-  ArrowRight,
-  Broadcast,
-  Database,
-  Siren,
-  SquaresFour,
-  WarningOctagon,
-} from '@phosphor-icons/react';
 import { Link } from 'react-router-dom';
 import type { AdvisoryStats } from '../lib/types';
 import { cn } from '../lib/utils';
@@ -23,26 +15,22 @@ const statCards = [
     key: 'total',
     label: 'Advisories',
     caption: 'Cross-vendor CVE records',
-    icon: Database,
-  },
+      },
   {
     key: 'known_exploited',
     label: 'Known exploited',
     caption: 'CISA KEV listed',
-    icon: Siren,
-  },
+      },
   {
     key: 'modules',
     label: 'Modules',
     caption: 'Bounded assessments',
-    icon: SquaresFour,
-  },
+      },
   {
     key: 'critical',
     label: 'Critical',
     caption: 'Highest severity band',
-    icon: WarningOctagon,
-  },
+      },
 ] as const;
 
 function display(value: number | undefined) {
@@ -67,7 +55,7 @@ export function IntelligenceSnapshot({
         <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/30">
-              <Broadcast className="h-4.5 w-4.5" />
+              
             </span>
             <div className="leading-tight">
               <p className="text-sm font-bold text-ink">Intelligence</p>
@@ -77,7 +65,7 @@ export function IntelligenceSnapshot({
             </div>
           </div>
           <span className="inline-flex shrink-0 items-center">
-            <Logo tone="auto" className="h-5 w-auto" />
+            
           </span>
         </div>
 
@@ -92,7 +80,7 @@ export function IntelligenceSnapshot({
               className="mt-4 inline-flex items-center gap-1.5 text-[0.8rem] font-semibold text-brand-600 dark:text-brand-400 dark:hover:text-brand-300"
             >
               Open intelligence
-              <ArrowRight className="h-3.5 w-3.5" />
+              
             </Link>
           </div>
         ) : (
@@ -109,8 +97,7 @@ export function IntelligenceSnapshot({
                         : stats?.known_exploited;
                 return (
                   <div key={card.key} className="bg-surface p-4">
-                    <div className="flex items-center gap-1.5 text-muted">
-                      <card.icon className="h-3.5 w-3.5" />
+                    <div className="text-muted">
                       <span className="text-[0.66rem] font-bold tracking-[0.04em]">
                         {card.label}
                       </span>
@@ -185,7 +172,7 @@ export function IntelligenceSnapshot({
                 className="inline-flex items-center gap-1.5 text-[0.72rem] font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
               >
                 Browse catalog
-                <ArrowRight className="h-3.5 w-3.5" />
+                
               </Link>
             </div>
           </>

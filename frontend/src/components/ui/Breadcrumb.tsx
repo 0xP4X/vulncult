@@ -1,5 +1,4 @@
 import { Link, useLocation } from 'react-router-dom';
-import { CaretRight, House } from '@phosphor-icons/react';
 import { cn } from '../../lib/utils';
 
 interface BreadcrumbItem {
@@ -18,18 +17,17 @@ export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
           <Link
             to="/account"
             className={cn(
-              'flex items-center gap-1.5 text-muted hover:text-ink transition-colors',
+              'text-muted hover:text-ink transition-colors',
               items[0]?.current && 'text-ink font-medium'
             )}
             aria-current={items[0]?.current ? 'page' : undefined}
           >
-            <House className="h-3.5 w-3.5" weight="bold" />
-            <span>Account</span>
+            Account
           </Link>
         </li>
         {items.map((item, index) => (
           <li key={item.label} className="flex items-center gap-1.5">
-            <CaretRight className="h-3.5 w-3.5 text-muted" />
+            <span className="text-muted">/</span>
             {item.current ? (
               <span className="text-ink font-medium" aria-current="page">
                 {item.label}

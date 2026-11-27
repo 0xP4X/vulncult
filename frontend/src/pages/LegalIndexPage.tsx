@@ -1,54 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  Cookie,
-  FileText,
-  Fingerprint,
-  HardDrives,
-  Lifebuoy,
-  Lock,
-  Receipt,
-  Robot,
-  Scales,
-  ShieldCheck,
-  ShieldWarning,
-  type Icon,
-} from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import type { LegalSummary } from '../lib/types';
 import { Container } from '../components/ui/Container';
 
-const icons: Record<string, Icon> = {
-  terms: Scales,
-  refund: Receipt,
-  privacy: Fingerprint,
-  cookies: Cookie,
-  'acceptable-use': ShieldWarning,
-  dpa: FileText,
-  security: Lock,
-  'ai-policy': Robot,
-  subprocessors: HardDrives,
-  disclosure: Lifebuoy,
-};
+
 
 function DocumentCard({ doc }: { doc: LegalSummary }) {
-  const Icon = icons[doc.slug] ?? ShieldCheck;
   return (
     <Link
       to={`/legal/${doc.slug}`}
       className="group flex min-h-[176px] flex-col rounded-md border border-line bg-surface p-5 shadow-soft transition duration-200 hover:border-brand-200 hover:shadow-card"
     >
-      <span className="flex h-10 w-10 items-center justify-center rounded bg-brand-50 text-brand-600 transition group-hover:bg-brand-500 group-hover:text-white dark:bg-white/5 dark:text-brand-300 dark:group-hover:bg-brand-500 dark:group-hover:text-white">
-        <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
-      </span>
       <h2 className="mt-4 font-display text-[1rem] font-bold leading-6 tracking-tight text-ink">
         {doc.title}
       </h2>
       <p className="mt-2 line-clamp-3 text-[0.8rem] leading-6 text-muted">{doc.summary}</p>
       <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-[0.75rem] font-bold text-brand-600 dark:text-brand-400">
         Read document
-        <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" aria-hidden="true" />
+        
       </span>
     </Link>
   );
@@ -66,7 +36,7 @@ export function LegalIndexPage() {
       <section className="border-b border-line bg-surface">
         <Container className="py-12 sm:py-14 lg:py-16">
           <span className="inline-flex items-center gap-2 rounded border border-line bg-surface-soft px-3.5 py-1.5 text-[0.7rem] font-semibold tracking-[0.04em] text-muted-strong">
-            <Scales className="h-3.5 w-3.5 text-brand-500" aria-hidden="true" />
+            
             Legal and trust
           </span>
           <h1 className="mt-5 max-w-3xl text-balance font-display text-[2.15rem] font-bold leading-[1.1] tracking-[-0.035em] text-ink sm:text-[2.5rem]">

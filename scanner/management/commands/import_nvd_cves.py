@@ -45,7 +45,7 @@ PRESETS = {
 
 
 def _coerce_floats_to_strings(value: Any) -> Any:
-    """Recursively convert all float values to strings for Turso HTTP API compatibility."""
+    """Recursively convert all float values to strings for database parameter compatibility."""
     if isinstance(value, float):
         return str(value)
     if isinstance(value, dict):
@@ -56,7 +56,7 @@ def _coerce_floats_to_strings(value: Any) -> Any:
 
 
 def _normalize_entry(entry: dict[str, Any]) -> dict[str, Any]:
-    """Prepare a parsed NVD entry for the libSQL/Turso backend."""
+    """Prepare a parsed NVD entry for database parameter compatibility."""
     normalized = dict(entry)
     if isinstance(normalized.get("cvss_score"), float):
         normalized["cvss_score"] = str(normalized["cvss_score"])

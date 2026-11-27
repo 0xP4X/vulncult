@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle, EnvelopeSimple, ShieldCheck } from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import type { Plan } from '../lib/types';
 import { Container } from '../components/ui/Container';
@@ -80,7 +79,7 @@ export function ContactSalesPage() {
 
             <div className="mt-7 rounded border border-line bg-surface-soft/50 p-4">
               <p className="flex items-center gap-2 text-[0.76rem] font-bold text-ink">
-                <EnvelopeSimple className="h-4 w-4 text-brand-500" />
+                
                 Prefer email?
               </p>
               <a
@@ -98,7 +97,7 @@ export function ContactSalesPage() {
                 <h2 className="font-display text-[1.1rem] font-bold text-ink">Tell us about your scope</h2>
                 <p className="mt-1 text-[0.74rem] text-muted">We usually reply within one business day.</p>
               </div>
-              <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600" weight="bold" />
+              
             </div>
             <LeadCaptureForm
               plans={plans.length ? plans : fallbackPlans}
@@ -120,7 +119,7 @@ export function ContactSalesPage() {
               ['Audit friendly', 'Deterministic findings, evidence digests and exportable reports.'],
             ].map(([title, text]) => (
               <div key={title} className="rounded-lg border border-line bg-surface p-5 shadow-soft">
-                <CheckCircle className="h-5 w-5 text-brand-500" weight="bold" />
+                
                 <h3 className="mt-3 font-display text-[1rem] font-bold text-ink">{title}</h3>
                 <p className="mt-1.5 text-[0.78rem] leading-6 text-muted">{text}</p>
               </div>

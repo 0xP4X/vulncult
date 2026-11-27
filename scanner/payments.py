@@ -397,7 +397,7 @@ def handle_paystack_subscription_disable(event: dict) -> str:
     subscription.cancel_requested_at = (
         subscription.cancel_requested_at or timezone.now()
     )
-    if subscription.current_period_end is None or subscription.current_period_end <= today:
+    if subscription.current_period_end is None or subscription.current_period_end < today:
         subscription.status = Subscription.Status.CANCELED
         subscription.canceled_on = today
         result = "canceled"

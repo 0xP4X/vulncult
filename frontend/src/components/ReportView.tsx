@@ -2,15 +2,6 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Spinner } from './ui/Spinner';
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  CaretDown,
-  CheckCircle,
-  Download,
-  FilePdf,
-  Lock,
-  ShieldCheck,
-} from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import type { Check, Run, Severity } from '../lib/types';
 import {
@@ -119,7 +110,6 @@ export function ReportView({ run }: { run: Run }) {
 
   return (
     <div className="overflow-hidden rounded-md border border-line bg-surface shadow-card">
-      {/* Report header: identity on the left, run facts on the right. */}
       <div className="flex flex-col gap-4 border-b border-line px-5 py-4 sm:px-7 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -152,7 +142,6 @@ export function ReportView({ run }: { run: Run }) {
         </dl>
       </div>
 
-      {/* Verdict band */}
       <div className="grid gap-6 border-b border-line px-5 py-5 sm:px-7 md:grid-cols-[auto_1fr] md:items-center">
         <div className="flex items-center gap-4">
           <PostureScore score={score} size={70} />
@@ -177,12 +166,12 @@ export function ReportView({ run }: { run: Run }) {
             <span className="inline-flex items-center gap-1 font-semibold">
               {fullReport ? (
                 <>
-                  <CheckCircle className="h-3.5 w-3.5 text-emerald-600" weight="fill" />
+                  <span className="text-emerald-600"></span>
                   Full report
                 </>
               ) : (
                 <>
-                  <Lock className="h-3.5 w-3.5 text-amber-600" />
+                  <span className="text-amber-600"></span>
                   Preview report
                 </>
               )}
@@ -191,7 +180,6 @@ export function ReportView({ run }: { run: Run }) {
         </div>
       </div>
 
-      {/* Verdict tiles: filled severity chips, the VirusTotal flag-row idea. */}
       <div className="flex flex-wrap items-stretch gap-2 border-b border-line px-5 py-3 sm:px-7">
         {severityOrder.map((severity) => {
           const count = severityCounts[severity] ?? 0;
@@ -243,12 +231,10 @@ export function ReportView({ run }: { run: Run }) {
           </p>
           <ButtonLink to={upgradeUrl} size="sm" className="shrink-0 self-start sm:self-auto">
             Unlock full report
-            <ArrowRight className="h-4 w-4" />
           </ButtonLink>
         </div>
       ) : null}
 
-      {/* Tabs */}
       <div
         role="tablist"
         aria-label="Report sections"
@@ -377,8 +363,7 @@ export function ReportView({ run }: { run: Run }) {
                       ))}
                     </ol>
                   ) : (
-                    <p className="mt-2 flex items-start gap-2 rounded border border-line bg-canvas/40 px-3 py-2.5 text-[0.78rem] leading-6 text-muted">
-                      <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                    <p className="mt-2 text-[0.78rem] leading-6 text-muted">
                       No actionable findings recorded.
                     </p>
                   )}
@@ -388,7 +373,6 @@ export function ReportView({ run }: { run: Run }) {
                   <details className="group mt-4 rounded border border-line px-3 py-2.5">
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[0.76rem] font-semibold text-ink [&::-webkit-details-marker]:hidden">
                       <span>{run.orchestration.coverage.missing_modules.length} modules not requested</span>
-                      <ArrowRight className="h-3.5 w-3.5 text-muted transition group-open:rotate-90" aria-hidden="true" />
                     </summary>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {run.orchestration.coverage.missing_modules.map((module) => (
@@ -431,21 +415,17 @@ export function ReportView({ run }: { run: Run }) {
               size="sm"
               onClick={() => downloadJson(run, `vulncult-${run.id}.json`)}
             >
-              <Download className="h-4 w-4" />
               JSON
             </Button>
             <ButtonAnchor href={api.runPdfUrl(run.id)} variant="secondary" size="sm">
-              <FilePdf className="h-4 w-4" />
               PDF
             </ButtonAnchor>
             {run.access?.report_export ? (
               <>
                 <ButtonAnchor href={api.runExportUrl(run.id, 'sarif')} variant="secondary" size="sm">
-                  <Download className="h-4 w-4" />
                   SARIF
                 </ButtonAnchor>
                 <ButtonAnchor href={api.runExportUrl(run.id, 'csv')} variant="secondary" size="sm">
-                  <Download className="h-4 w-4" />
                   CSV
                 </ButtonAnchor>
               </>
@@ -453,7 +433,6 @@ export function ReportView({ run }: { run: Run }) {
           </>
         ) : (
           <ButtonLink to={upgradeUrl} variant="secondary" size="sm">
-            <Lock className="h-3.5 w-3.5" />
             Exports locked
           </ButtonLink>
         )}
@@ -464,7 +443,6 @@ export function ReportView({ run }: { run: Run }) {
           Back to history
         </Link>
         <span className="ml-auto hidden items-center gap-1.5 text-[0.7rem] font-semibold text-muted sm:flex">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
           Bounded assessment
         </span>
       </div>
@@ -600,7 +578,7 @@ function FindingsTable({
     return (
       <div className="flex flex-col items-center justify-center gap-2 px-5 py-14 text-center">
         <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300">
-          <CheckCircle className="h-5 w-5" weight="fill" />
+          
         </span>
         <p className="text-[0.86rem] font-bold text-ink">No actionable findings</p>
         <p className="max-w-sm text-[0.78rem] leading-6 text-muted">
@@ -648,7 +626,6 @@ function FindingsTable({
               <span className="hidden md:block">
                 <StatusBadge status={finding.status} />
               </span>
-              <CaretDown className="hidden h-4 w-4 text-muted transition group-open:rotate-180 md:block" />
             </summary>
             <div className="border-t border-line bg-canvas/40 px-5 py-4 sm:px-7">
               <p className="max-w-3xl text-[0.82rem] leading-6 text-muted-strong">
@@ -673,8 +650,7 @@ function FindingsTable({
                 </div>
               ) : finding.locked ? (
                 <p className="mt-3 inline-flex items-center gap-1.5 rounded border border-line bg-surface px-3 py-2 text-[0.72rem] font-semibold text-muted">
-                  <Lock className="h-3.5 w-3.5" />
-                  Evidence locked
+                   Evidence locked
                 </p>
               ) : null}
             </div>
@@ -690,7 +666,6 @@ function FindingsTable({
           </p>
           <ButtonLink to={upgradeUrl} variant="secondary" size="sm" className="shrink-0 self-start">
             See plans
-            <ArrowRight className="h-3.5 w-3.5" />
           </ButtonLink>
         </div>
       ) : null}
@@ -716,7 +691,12 @@ function CompliancePanel({ runId }: { runId: string }) {
   if (compliance.isLoading) {
     return (
       <div className="flex items-center justify-center px-5 py-14">
-        <Spinner className="h-5 w-5 text-brand-500" />
+        <div className="breathing-dots text-brand-500" aria-hidden="true">
+          <span className="dot" />
+          <span className="dot" />
+          <span className="dot" />
+          <span className="dot" />
+        </div>
         <span className="ml-3 text-[0.82rem] font-semibold text-muted">Mapping controls…</span>
       </div>
     );
@@ -750,7 +730,6 @@ function CompliancePanel({ runId }: { runId: string }) {
                   {framework.summary.partial} partial · {framework.summary.not_assessed} not assessed
                 </p>
               </div>
-              <CaretDown className="h-4 w-4 shrink-0 text-muted transition group-open:rotate-180" />
             </summary>
             <div className="divide-y divide-line border-t border-line">
               {framework.controls.map((control) => (
@@ -821,7 +800,6 @@ function ChecksTable({ checks, fullReport }: { checks: Check[]; fullReport: bool
               <span className="hidden md:block">
                 <StatusBadge status={check.status} />
               </span>
-              <CaretDown className="hidden h-4 w-4 text-muted transition group-open:rotate-180 md:block" />
             </summary>
             <div className="border-t border-line bg-canvas/40 px-5 py-3.5 sm:px-7">
               <p className="max-w-3xl text-[0.8rem] leading-6 text-muted-strong">{check.summary}</p>
@@ -837,8 +815,7 @@ function ChecksTable({ checks, fullReport }: { checks: Check[]; fullReport: bool
                 </pre>
               ) : check.locked ? (
                 <p className="mt-2.5 inline-flex items-center gap-1.5 rounded border border-line bg-surface px-3 py-2 text-[0.72rem] font-semibold text-muted">
-                  <Lock className="h-3.5 w-3.5" />
-                  Evidence locked
+                   Evidence locked
                 </p>
               ) : null}
             </div>

@@ -1,16 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Bug,
-  CheckCircle,
-  Funnel,
-  MagnifyingGlass,
-  ShieldCheck,
-  WarningCircle,
-} from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import type { Severity } from '../../lib/types';
 import { cn, formatRelative } from '../../lib/utils';
@@ -18,31 +8,17 @@ import { useAccount } from './AccountLayout';
 import { ButtonLink } from '../../components/ui/Button';
 import { SeverityBadge } from '../../components/ui/Badge';
 import { Breadcrumb } from '../../components/ui/Breadcrumb';
-import { Card, CardHeader, EmptyState, PageHeader } from '../../components/account/Cards';
+import { Card, EmptyState, PageHeader } from '../../components/account/Cards';
 import { Container } from '../../components/ui/Container';
+import { AccountLoading } from './AccountLoading';
 
-const severityOrder: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
 const filterOptions: Array<'all' | Severity> = ['all', 'critical', 'high', 'medium', 'low', 'info'];
 
 const selectClass =
-  'h-9 max-w-[190px] rounded border border-line bg-surface px-2.5 text-[0.8125rem] font-medium text-ink outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10';
+  'h-9 max-w-[190px] rounded-sm border border-line bg-surface px-2.5 text-[0.8125rem] font-medium text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15';
 
 export function FindingsPage() {
   const { account } = useAccount();
-
-  // Guard: account data might not be ready yet
-  if (!account || !account.user) {
-    return (
-      <section className="py-6 sm:py-8">
-        <Container>
-          <div className="flex h-64 items-center justify-center rounded border border-line bg-surface">
-            <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
-          </div>
-        </Container>
-      </section>
-    );
-  }
-
   const [query, setQuery] = useState('');
   const [severity, setSeverity] = useState<'all' | Severity>('all');
   const [module, setModule] = useState('all');
@@ -79,34 +55,38 @@ export function FindingsPage() {
     return result;
   }, [findings]);
 
+  if (!account || !account.user) {
+    return (
+      <section className="py-6 sm:py-8">
+        <Container>
+          <AccountLoading label="Loading findings" />
+        </Container>
+      </section>
+    );
+  }
+
   return (
     <div className="space-y-5">
-      <Breadcrumb
-        items={[
-          { label: 'Findings', current: true },
-        ]}
-      />
+      <Breadcrumb items={[{ label: 'Findings', current: true }]} />
       <PageHeader
         title="Findings"
         description="Active findings from the latest scan of each target."
         actions={
           <ButtonLink to="/account/new" size="sm">
             Re-test a target
-            <ArrowRight className="h-3.5 w-3.5" />
           </ButtonLink>
         }
       />
 
       <Card>
         <div className="flex flex-col gap-3 border-b border-line p-4 lg:flex-row lg:items-center lg:justify-between">
-          <label className="relative block min-w-0 flex-1 lg:max-w-xs">
-            <MagnifyingGlass className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <label className="block min-w-0 flex-1 lg:max-w-xs">
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search findings or assets"
               aria-label="Search findings"
-              className="h-9 w-full rounded border border-line bg-surface pl-9 pr-3 text-[0.8125rem] text-ink outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10"
+              className="h-9 w-full rounded-sm border border-line bg-surface px-3 text-[0.8125rem] text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15"
             />
           </label>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -116,26 +96,21 @@ export function FindingsPage() {
                 type="button"
                 onClick={() => setSeverity(option)}
                 className={cn(
-                  'rounded px-2.5 py-1.5 text-[0.8125rem] font-medium capitalize transition',
+                  'rounded-sm px-2.5 py-1.5 text-[0.8125rem] font-medium capitalize transition',
                   severity === option
                     ? 'bg-brand-500 text-white'
                     : 'bg-surface-soft text-muted hover:text-ink dark:bg-white/5 dark:hover:text-ink',
                 )}
               >
                 {option === 'all' ? 'All' : option}
-                <span
-                  className={cn(
-                    'ml-1.5 tabular-nums',
-                    severity === option ? 'text-white/70' : 'text-muted/80',
-                  )}
-                >
+                <span className={cn('ml-1.5 tabular-nums', severity === option ? 'text-white/70' : 'text-muted/80')}>
                   {counts[option] ?? 0}
                 </span>
               </button>
             ))}
           </div>
           <label className="flex items-center gap-2 text-[0.8125rem] text-muted">
-            <Funnel className="h-3.5 w-3.5" />
+            <span>Module</span>
             <select
               value={module}
               onChange={(event) => setModule(event.target.value)}
@@ -155,7 +130,7 @@ export function FindingsPage() {
         {analytics.isLoading ? (
           <div className="space-y-2 p-4">
             {[0, 1, 2, 3].map((item) => (
-              <div key={item} className="h-12 animate-pulse rounded bg-surface-soft" />
+              <div key={item} className="h-12 animate-pulse rounded-sm bg-surface-soft" />
             ))}
           </div>
         ) : filtered.length ? (
@@ -181,7 +156,6 @@ export function FindingsPage() {
                         {formatRelative(finding.last_seen)}
                       </p>
                     </div>
-                    <ArrowRight className={cn('mt-0.5 h-3.5 w-3.5 shrink-0', active ? 'text-brand-500' : 'text-muted')} />
                   </button>
                 );
               })}
@@ -191,22 +165,22 @@ export function FindingsPage() {
               <aside className="min-w-0 p-5 xl:sticky xl:top-24 xl:self-start">
                 <div className="flex items-center gap-2">
                   <SeverityBadge severity={selected.severity} />
-                  <span className="rounded bg-surface-soft px-2 py-0.5 text-[0.75rem] font-medium text-muted">
+                  <span className="rounded-sm bg-surface-soft px-2 py-0.5 text-[0.75rem] font-medium text-muted">
                     {selected.status}
                   </span>
                 </div>
-                <h2 className="mt-3 font-display text-[1.125rem] font-semibold leading-6 tracking-tight text-ink">
+                <h2 className="mt-3 text-[1.05rem] font-semibold leading-6 tracking-normal text-ink">
                   {selected.title}
                 </h2>
                 <p className="mt-1 text-[0.8125rem] text-muted">{selected.module_name}</p>
 
-                <div className="mt-4 rounded border border-line p-3.5">
+                <div className="mt-4 rounded-sm border border-line p-3.5">
                   <p className="text-[0.75rem] font-semibold text-ink">Affected assets</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {selected.assets.map((asset) => (
                       <span
                         key={asset}
-                        className="rounded border border-line bg-surface-soft/60 px-2 py-0.5 font-mono text-[0.75rem] text-muted"
+                        className="rounded-sm border border-line bg-surface-soft/60 px-2 py-0.5 font-mono text-[0.75rem] text-muted"
                       >
                         {asset}
                       </span>
@@ -237,7 +211,6 @@ export function FindingsPage() {
                 <div className="mt-5">
                   <ButtonLink to={`/runs/${selected.run_id}`} size="sm">
                     Open source report
-                    <ArrowUpRight className="h-3.5 w-3.5" />
                   </ButtonLink>
                 </div>
               </aside>
@@ -245,13 +218,11 @@ export function FindingsPage() {
           </div>
         ) : findings.length ? (
           <EmptyState
-            icon={Funnel}
             title="No findings match those filters"
             body="Clear the search or choose a different severity or module."
           />
         ) : (
           <EmptyState
-            icon={analytics.data?.summary.reports_total ? Bug : ShieldCheck}
             tone={analytics.data?.summary.reports_total ? 'default' : 'success'}
             title={analytics.data?.summary.reports_total ? 'No active findings' : 'No findings yet'}
             body={
@@ -267,10 +238,7 @@ export function FindingsPage() {
         )}
       </Card>
 
-      <p className="flex items-center gap-2 text-[0.8125rem] text-muted">
-        <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-        Grouped by check ID across the latest result per target.
-      </p>
+      <p className="text-[0.8125rem] text-muted">Grouped by check ID across the latest result per target.</p>
     </div>
   );
 }

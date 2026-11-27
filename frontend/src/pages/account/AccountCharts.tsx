@@ -1,21 +1,21 @@
 import { useId } from 'react';
-import type { Severity, TrendPoint } from '../../lib/types';
+import type { ModuleInsight, Severity, TrendPoint } from '../../lib/types';
 import { cn, formatDay } from '../../lib/utils';
 
 const severityColors: Record<Severity, string> = {
-  critical: 'bg-red-600',
-  high: 'bg-orange-600',
-  medium: 'bg-amber-600',
-  low: 'bg-green-600',
-  info: 'bg-muted',
+  critical: 'bg-severity-critical',
+  high: 'bg-severity-high',
+  medium: 'bg-severity-medium',
+  low: 'bg-severity-low',
+  info: 'bg-severity-info',
 };
 
 const gaugeColors: Record<string, string> = {
-  A: 'text-emerald-600',
-  B: 'text-emerald-600',
-  C: 'text-amber-600',
-  D: 'text-orange-600',
-  F: 'text-red-600',
+  A: 'text-posture-good-from',
+  B: 'text-posture-good-from',
+  C: 'text-posture-fair-from',
+  D: 'text-posture-poor-from',
+  F: 'text-posture-bad-from',
   '—': 'text-muted',
 };
 
@@ -176,7 +176,7 @@ export function SeveritySplit({
   return (
     <div>
       <div className={cn('flex overflow-hidden rounded-full bg-surface-soft', compact ? 'h-1.5' : 'h-2')}>
-        {total === 0 ? <span className="h-full w-full bg-emerald-400/50" /> : null}
+        {total === 0 ? <span className="h-full w-full bg-posture-good-from/50" /> : null}
         {order.map((severity) =>
           counts[severity] ? (
             <span
@@ -235,6 +235,235 @@ export function PostureGauge({ score, grade, label }: { score: number | null; gr
         <p className="mt-1 max-w-[180px] text-[0.66rem] leading-5 text-muted">
           Based on active findings on the latest scan of each target.
         </p>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Posture ring                                                        */
+/* ------------------------------------------------------------------ */
+
+const postureTone: Record<string, string> = {
+  A: 'var(--posture-good-from)',
+  B: 'var(--posture-good-from)',
+  C: 'var(--posture-fair-from)',
+  D: 'var(--posture-poor-from)',
+  F: 'var(--posture-bad-from)',
+  '—': 'var(--line-strong)',
+};
+
+export function PostureRing({
+  score,
+  grade,
+  label,
+  size = 168,
+}: {
+  score: number | null;
+  grade: string;
+  label: string;
+  size?: number;
+}) {
+  const gradientId = useId().replace(/:/g, '');
+  const radius = 62;
+  const circumference = 2 * Math.PI * radius;
+  const value = score ?? 0;
+  const dash = (value / 100) * circumference;
+  const tone = postureTone[grade] ?? 'var(--brand-500)';
+
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90" role="img" aria-label={`Security posture ${score ?? 'unknown'} out of 100, grade ${grade}`}>
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor={tone} stopOpacity="0.55" />
+            <stop offset="55%" stopColor={tone} />
+            <stop offset="100%" stopColor="var(--brand-300)" />
+          </linearGradient>
+        </defs>
+        <circle cx="80" cy="80" r={radius} fill="none" strokeWidth="10" className="stroke-surface-soft" />
+        <circle
+          cx="80"
+          cy="80"
+          r={radius}
+          fill="none"
+          strokeWidth="10"
+          strokeLinecap="round"
+          stroke={`url(#${gradientId})`}
+          strokeDasharray={`${dash} ${circumference - dash}`}
+          style={{ filter: `drop-shadow(0 0 8px ${tone})` }}
+        />
+        {Array.from({ length: 36 }).map((_, index) => {
+          const angle = (index / 36) * Math.PI * 2;
+          const outer = 74;
+          const inner = index % 3 === 0 ? 68 : 71;
+          return (
+            <line
+              key={index}
+              x1={80 + Math.cos(angle) * inner}
+              y1={80 + Math.sin(angle) * inner}
+              x2={80 + Math.cos(angle) * outer}
+              y2={80 + Math.sin(angle) * outer}
+              className="stroke-line"
+              strokeWidth="1"
+              opacity={0.7}
+            />
+          );
+        })}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <span className="metric-value text-[2.15rem] font-semibold leading-none text-ink">{score ?? '—'}</span>
+        <span className="mt-1 text-[0.62rem] font-bold uppercase tracking-[0.18em] text-muted">Grade {grade}</span>
+        <span className="mt-1 text-[0.7rem] font-medium text-brand-700 dark:text-brand-300">{label}</span>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Severity donut                                                      */
+/* ------------------------------------------------------------------ */
+
+const donutColors: Record<Severity, string> = {
+  critical: 'var(--severity-critical)',
+  high: 'var(--severity-high)',
+  medium: 'var(--severity-medium)',
+  low: 'var(--severity-low)',
+  info: 'var(--severity-info)',
+};
+
+export function SeverityDonut({ counts }: { counts: Record<Severity, number> }) {
+  const order: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
+  const total = order.reduce((sum, severity) => sum + counts[severity], 0);
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+
+  return (
+    <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
+      <div className="relative h-[132px] w-[132px] shrink-0">
+        <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90" role="img" aria-label={`${total} active findings by severity`}>
+          <circle cx="60" cy="60" r={radius} fill="none" strokeWidth="12" className="stroke-surface-soft" />
+          {order.map((severity) => {
+            const count = counts[severity];
+            if (!count) return null;
+            const length = (count / total) * circumference;
+            const dash = `${Math.max(0, length - 2)} ${circumference - Math.max(0, length - 2)}`;
+            const element = (
+              <circle
+                key={severity}
+                cx="60"
+                cy="60"
+                r={radius}
+                fill="none"
+                strokeWidth="12"
+                strokeLinecap="round"
+                stroke={donutColors[severity]}
+                strokeDasharray={dash}
+                strokeDashoffset={-offset}
+              />
+            );
+            offset += length;
+            return element;
+          })}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <span className="metric-value text-[1.7rem] font-semibold leading-none text-ink">{total}</span>
+          <span className="mt-1 text-[0.58rem] font-bold uppercase tracking-[0.16em] text-muted">Active</span>
+        </div>
+      </div>
+      <div className="grid w-full grid-cols-2 gap-x-5 gap-y-2 sm:grid-cols-1">
+        {order.map((severity) => (
+          <div key={severity} className="flex items-center justify-between gap-3 text-[0.74rem]">
+            <span className="inline-flex items-center gap-2 capitalize text-muted">
+              <span className="h-2 w-2 rounded-full" style={{ background: donutColors[severity] }} />
+              {severity}
+            </span>
+            <span className="font-mono font-semibold tabular-nums text-ink">{counts[severity]}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Module coverage                                                     */
+/* ------------------------------------------------------------------ */
+
+export function ModuleCoverage({ modules }: { modules: ModuleInsight[] }) {
+  const visible = [...modules].sort((a, b) => b.checks - a.checks).slice(0, 6);
+  if (!visible.length) {
+    return <p className="px-5 py-8 text-center text-[0.8rem] text-muted">No module coverage yet.</p>;
+  }
+  return (
+    <div className="space-y-3.5 px-5 py-4">
+      {visible.map((module) => (
+        <div key={module.module}>
+          <div className="flex items-center justify-between gap-3">
+            <span className="truncate text-[0.78rem] font-medium text-ink">{module.module_name}</span>
+            <span className="shrink-0 font-mono text-[0.7rem] tabular-nums text-muted">
+              {module.pass_rate}% · {module.checks} checks
+            </span>
+          </div>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-soft">
+            <div
+              className={cn(
+                'h-full rounded-full transition-[width] duration-700',
+                module.severity === 'critical'
+                  ? 'bg-severity-critical'
+                  : module.severity === 'high'
+                    ? 'bg-severity-high'
+                    : module.severity === 'medium'
+                      ? 'bg-severity-medium'
+                      : 'bg-gradient-to-r from-brand-400 to-brand-600',
+              )}
+              style={{ width: `${Math.max(3, module.pass_rate)}%` }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Activity heatmap                                                    */
+/* ------------------------------------------------------------------ */
+
+export function ActivityHeatmap({ data }: { data: TrendPoint[] }) {
+  const recent = data.slice(-35);
+  const max = Math.max(1, ...recent.map((point) => point.scans + point.findings));
+  const level = (value: number) => {
+    const ratio = value / max;
+    if (ratio === 0) return 'bg-surface-soft';
+    if (ratio < 0.25) return 'bg-brand-500/25';
+    if (ratio < 0.5) return 'bg-brand-500/45';
+    if (ratio < 0.75) return 'bg-brand-500/70';
+    return 'bg-brand-500';
+  };
+  return (
+    <div className="px-5 py-4">
+      <div className="grid grid-cols-7 gap-1.5" role="img" aria-label="Scan activity heatmap for the last five weeks">
+        {recent.map((point) => (
+          <span
+            key={point.date}
+            className={cn('aspect-square rounded-[4px] transition-transform hover:scale-110', level(point.scans + point.findings))}
+            title={`${formatDay(point.date)}: ${point.scans} scans, ${point.findings} findings`}
+          />
+        ))}
+      </div>
+      <div className="mt-3 flex items-center justify-between text-[0.65rem] text-muted">
+        <span>35 days</span>
+        <span className="inline-flex items-center gap-1.5">
+          Less
+          <span className="h-2.5 w-2.5 rounded-[3px] bg-surface-soft" />
+          <span className="h-2.5 w-2.5 rounded-[3px] bg-brand-500/25" />
+          <span className="h-2.5 w-2.5 rounded-[3px] bg-brand-500/45" />
+          <span className="h-2.5 w-2.5 rounded-[3px] bg-brand-500/70" />
+          <span className="h-2.5 w-2.5 rounded-[3px] bg-brand-500" />
+          More
+        </span>
       </div>
     </div>
   );

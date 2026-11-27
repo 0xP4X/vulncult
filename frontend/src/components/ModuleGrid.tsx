@@ -1,52 +1,7 @@
 import { useMemo } from 'react';
-import {
-  Cookie,
-  Envelope,
-  FileX,
-  FolderOpen,
-  ListChecks,
-  Lock,
-  Eye,
-  ShareNetwork,
-  ShieldWarning,
-  ShieldCheck,
-  TerminalWindow,
-  Code,
-  type Icon,
-} from '@phosphor-icons/react';
 import type { ModuleInfo } from '../lib/types';
 import { cn } from '../lib/utils';
 import { Dot, SeverityBadge } from './ui/Badge';
-
-const icons: Record<string, Icon> = {
-  headers: ListChecks,
-  cookies: Cookie,
-  cookies_deep: Cookie,
-  cors: ShareNetwork,
-  cors_deep: ShareNetwork,
-  methods: TerminalWindow,
-  methods_deep: TerminalWindow,
-  disclosure: Eye,
-  tech_fingerprint: Eye,
-  listing: FolderOpen,
-  tls: Lock,
-  hsts_preload: Lock,
-  redirects: Lock,
-  exposure: FileX,
-  securitytxt: FileX,
-  robots: FolderOpen,
-  api_discovery: FileX,
-  infoleak: Eye,
-  mixed_content: FileX,
-  csp_deep: ShieldCheck,
-  clickjacking: ShieldCheck,
-  subresource: ShieldCheck,
-  js_deps: Code,
-  cache_headers: ShieldCheck,
-  cdn_waf: ShieldCheck,
-  email_auth: Envelope,
-  php2shell: ShieldWarning,
-};
 
 const filters = [
   { label: 'All', value: 'all' },
@@ -97,15 +52,14 @@ export function ModuleGrid({
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {visible.map((module) => {
-          const Icon = icons[module.id] ?? ShieldCheck;
           return (
             <article
               key={module.id}
               className="group flex flex-col rounded-md border border-line bg-surface p-5 shadow-soft transition duration-200 hover:border-brand-200 hover:shadow-card"
             >
               <div className="flex items-start justify-between gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded bg-brand-50 text-brand-600 dark:bg-white/5 dark:text-brand-300">
-                  <Icon className="h-[21px] w-[21px]" />
+                <span className="text-[0.68rem] font-semibold text-muted">
+                  {module.category}
                 </span>
                 <span className="rounded bg-emerald-50 px-2.5 py-1 text-[0.62rem] font-bold tracking-[0.04em] text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/25">
                   Available
@@ -131,7 +85,7 @@ export function ModuleGrid({
 
               <div className="mt-5 flex items-center justify-between border-t border-line pt-3.5">
                 <span className="text-[0.72rem] font-semibold text-muted">
-                  {module.checks} check{module.checks === 1 ? '' : 's'} · {module.category}
+                  {module.checks} check{module.checks === 1 ? '' : 's'}
                 </span>
                 <span className="flex items-center gap-1.5 text-[0.68rem] font-bold tracking-[0.04em] text-muted-strong">
                   <Dot severity={module.severity} />
@@ -143,8 +97,7 @@ export function ModuleGrid({
         })}
       </div>
 
-      <p className="mt-6 flex items-center gap-2 text-[0.78rem] font-medium text-muted">
-        <ShieldCheck className="h-4 w-4 text-emerald-600" />
+      <p className="mt-6 text-[0.78rem] font-medium text-muted">
         All modules are bounded. An authorized target is required.
       </p>
     </div>

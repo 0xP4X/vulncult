@@ -1,16 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  CheckCircle,
-  ClipboardText,
-  Info,
-  ShieldCheck,
-} from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import type { AssessmentBrief } from '../lib/types';
 import { Badge, SeverityBadge } from './ui/Badge';
-
 
 function BriefBody({ brief }: { brief: AssessmentBrief }) {
   return (
@@ -49,11 +41,7 @@ function BriefBody({ brief }: { brief: AssessmentBrief }) {
                   <p className="mt-1.5 text-[0.84rem] font-semibold text-ink">{action.title}</p>
                   <p className="mt-1 text-[0.76rem] leading-6 text-muted">{action.why}</p>
                   <p className="mt-1.5 flex items-start gap-1.5 text-[0.74rem] leading-5 text-muted-strong">
-                    <CheckCircle
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600"
-                      weight="fill"
-                      aria-hidden="true"
-                    />
+                    
                     {action.verification}
                   </p>
                 </li>
@@ -61,10 +49,7 @@ function BriefBody({ brief }: { brief: AssessmentBrief }) {
             </ol>
           ) : (
             <p className="mt-2.5 flex items-start gap-2 rounded border border-line bg-surface px-3.5 py-3 text-[0.78rem] leading-6 text-muted">
-              <CheckCircle
-                className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"
-                aria-hidden="true"
-              />
+              
               No actionable findings were recorded. Confirm coverage before closing the assessment.
             </p>
           )}
@@ -124,10 +109,7 @@ function BriefBody({ brief }: { brief: AssessmentBrief }) {
 
       <div className="mt-4 flex flex-col gap-3 rounded border border-line bg-surface-soft/60 px-3.5 py-3 text-[0.7rem] leading-5 text-muted sm:flex-row sm:items-center sm:justify-between">
         <span className="flex items-start gap-2">
-          <ShieldCheck
-            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600"
-            aria-hidden="true"
-          />
+          
           <span>
             Evidence-bound and human-reviewed. Manifest SHA-256{' '}
             <code
@@ -143,11 +125,11 @@ function BriefBody({ brief }: { brief: AssessmentBrief }) {
           className="inline-flex shrink-0 items-center gap-1.5 font-semibold text-brand-600 transition hover:text-brand-700 dark:text-brand-400"
         >
           Use this report in Claude Code
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          
         </Link>
       </div>
       <p className="mt-2 flex items-start gap-1.5 text-[0.66rem] leading-5 text-muted">
-        <Info className="mt-0.5 h-3 w-3 shrink-0 text-brand-500" aria-hidden="true" />
+        
         {brief.guardrails[0]} {brief.guardrails[1]}
       </p>
     </>
@@ -179,7 +161,7 @@ export function AssessmentBriefPanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-50 text-brand-600 dark:bg-white/5 dark:text-brand-300">
-            <ClipboardText className="h-5 w-5" aria-hidden="true" />
+            
           </span>
           <div>
             <div className="flex flex-wrap items-center gap-2">

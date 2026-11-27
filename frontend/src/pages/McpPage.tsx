@@ -1,5 +1,3 @@
-import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, Plug, ShieldCheck, Terminal } from '@phosphor-icons/react';
 import { Container } from '../components/ui/Container';
 import { PageHero } from '../components/ui/PageHero';
 import { SectionHeading } from '../components/ui/SectionHeading';
@@ -21,7 +19,7 @@ function CodeBlock({ label, children }: { label: string; children: string }) {
   return (
     <div className="overflow-hidden rounded-md border border-line bg-surface">
       <div className="flex items-center gap-2 border-b border-line px-4 py-2.5 text-[0.72rem] font-semibold tracking-[0.04em] text-muted">
-        <Terminal className="h-3.5 w-3.5" />
+        
         {label}
       </div>
       <pre className="overflow-auto p-4 text-[0.8rem] leading-6 text-ink">
@@ -42,10 +40,10 @@ export function McpPage() {
         <div className="flex flex-wrap gap-3">
           <ButtonLink to="/account/api">
             Create an API key
-            <ArrowRight className="h-4 w-4" />
+            
           </ButtonLink>
           <ButtonLink to="/docs/ai-and-mcp" variant="secondary">
-            <BookOpen className="h-4 w-4" />
+            
             Read the guide
           </ButtonLink>
         </div>
@@ -70,7 +68,7 @@ export function McpPage() {
                 key={item}
                 className="flex items-center gap-2.5 rounded-md border border-line bg-surface px-4 py-3 text-[0.85rem] text-ink shadow-soft"
               >
-                <ShieldCheck className="h-4 w-4 shrink-0 text-brand-500" />
+                
                 {item}
               </li>
             ))}
@@ -162,7 +160,7 @@ python3 -m uvicorn server.asgi:application --host 127.0.0.1 --port 8099`}
           <div className="flex flex-col items-start justify-between gap-4 rounded-md border border-line bg-surface p-6 shadow-soft sm:flex-row sm:items-center">
             <div>
               <h3 className="flex items-center gap-2 font-display text-lg font-bold tracking-tight text-ink">
-                <Plug className="h-4 w-4" />
+                
                 Get started
               </h3>
               <p className="mt-1 text-[0.85rem] text-muted">
@@ -172,7 +170,7 @@ python3 -m uvicorn server.asgi:application --host 127.0.0.1 --port 8099`}
             <div className="flex flex-wrap gap-2">
               <ButtonLink to="/account/api" size="sm">
                 API keys
-                <ArrowRight className="h-4 w-4" />
+                
               </ButtonLink>
               <ButtonLink to="/docs" variant="secondary" size="sm">
                 Documentation

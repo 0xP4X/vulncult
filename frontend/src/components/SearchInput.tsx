@@ -1,5 +1,3 @@
-import { MagnifyingGlass } from '@phosphor-icons/react';
-
 export function SearchInput({
   value,
   onChange,
@@ -11,7 +9,6 @@ export function SearchInput({
 }) {
   return (
     <div className="relative w-full max-w-md">
-      <MagnifyingGlass className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}

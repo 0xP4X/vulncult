@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Clock } from '@phosphor-icons/react';
 import type { RunListItem } from '../lib/types';
 import { RiskBadge } from './ui/Badge';
 import { formatDate, formatRelative } from '../lib/utils';
@@ -36,9 +35,6 @@ export function HistoryTable({
   if (!runs.length) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line-strong bg-surface px-6 py-14 text-center">
-        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-soft text-muted">
-          <Clock className="h-5 w-5" />
-        </span>
         <p className="text-sm font-bold text-ink">No assessments recorded</p>
         <p className="max-w-sm text-[0.82rem] leading-6 text-muted">
           Assessments started in this browser will appear here. Opening a report link from
@@ -92,7 +88,6 @@ export function HistoryTable({
               <span className="md:hidden">
                 {run.risk ? <RiskBadge risk={run.risk} /> : null}
               </span>
-              <ArrowUpRight className="h-4 w-4 text-muted transition group-hover:text-brand-500" />
             </div>
           </Link>
         ))}

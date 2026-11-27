@@ -1,25 +1,15 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import {
-  CheckCircle,
-  SignOut,
-  Trash,
-  UserCircle,
-  WarningCircle,
-} from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import { formatDay } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
-import { Button, ButtonLink } from '../../components/ui/Button';
+import { Button } from '../../components/ui/Button';
 import { Breadcrumb } from '../../components/ui/Breadcrumb';
-import {
-  Card,
-  CardHeader,
-  EmptyState,
-  Notice,
-  StatCard,
-} from '../../components/account/Cards';
+import { Card } from '../../components/account/Cards';
+
+const fieldClass =
+  'mt-1.5 h-10 w-full rounded-sm border border-line bg-surface px-3 text-[0.85rem] text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15';
 
 function Feedback({ tone, children }: { tone: 'success' | 'error'; children: React.ReactNode }) {
   const success = tone === 'success';
@@ -28,15 +18,10 @@ function Feedback({ tone, children }: { tone: 'success' | 'error'; children: Rea
       role={success ? 'status' : 'alert'}
       className={
         success
-          ? 'flex items-start gap-2 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-[0.8125rem] font-medium text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-200'
-          : 'flex items-start gap-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-[0.8125rem] font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300'
+          ? 'rounded-sm border border-emerald-200 bg-emerald-50 px-3 py-2 text-[0.8125rem] font-medium text-emerald-800 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-200'
+          : 'rounded-sm border border-red-200 bg-red-50 px-3 py-2 text-[0.8125rem] font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300'
       }
     >
-      {success ? (
-        <CheckCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" weight="fill" />
-      ) : (
-        <WarningCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" weight="fill" />
-      )}
       {children}
     </p>
   );
@@ -104,25 +89,12 @@ export function SettingsPage() {
   const passwordError = passwordMessage && !passwordMessage.startsWith('Password changed');
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_320px]">
-      <div className="space-y-5">
-        <Breadcrumb
-          items={[
-            { label: 'Settings', current: true },
-          ]}
-        />
-        <Card className="rounded-lg border border-line bg-surface p-5 shadow-soft sm:p-6">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded bg-surface-soft text-brand-600 dark:text-brand-300">
-              <UserCircle className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="font-display text-[1.125rem] font-semibold text-ink">Profile</h2>
-              <p className="mt-1 text-[0.8125rem] leading-6 text-muted">
-                How your account appears across VulnCult.
-              </p>
-            </div>
-          </div>
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_320px]">
+      <div className="space-y-6">
+        <Breadcrumb items={[{ label: 'Settings', current: true }]} />
+        <Card className="p-5 sm:p-6">
+          <h2 className="text-[1.1rem] font-semibold text-ink">Profile</h2>
+          <p className="mt-1.5 text-[0.8rem] leading-5 text-muted">How your account appears across VulnCult.</p>
 
           <form
             className="mt-5 space-y-4"
@@ -140,7 +112,7 @@ export function SettingsPage() {
                   onChange={(event) => setName(event.target.value)}
                   required
                   autoComplete="name"
-                  className="mt-1.5 h-10 w-full rounded border border-line bg-surface px-3 text-[0.875rem] text-ink outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10"
+                  className={fieldClass}
                 />
               </label>
               <label className="block">
@@ -149,7 +121,7 @@ export function SettingsPage() {
                   value={company}
                   onChange={(event) => setCompany(event.target.value)}
                   autoComplete="organization"
-                  className="mt-1.5 h-10 w-full rounded border border-line bg-surface px-3 text-[0.875rem] text-ink outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10"
+                  className={fieldClass}
                 />
               </label>
             </div>
@@ -159,28 +131,26 @@ export function SettingsPage() {
               <input
                 value={account.user.email}
                 readOnly
-                className="mt-1.5 h-10 w-full cursor-not-allowed rounded border border-line bg-surface-soft px-3 text-[0.875rem] text-muted outline-none"
+                className="mt-1.5 h-9 w-full cursor-not-allowed rounded-sm border border-line bg-surface-soft px-3 text-[0.82rem] text-muted outline-none"
               />
-              <span className="mt-1 block text-[0.8125rem] text-muted">
+              <span className="mt-1 block text-[0.78rem] text-muted">
                 Contact support if you need to change the email on your account.
               </span>
             </label>
 
-            <label className="flex items-start gap-2.5 rounded border border-line bg-surface-soft/50 p-3 text-[0.8125rem] leading-6 text-muted">
+            <label className="flex items-start gap-2.5 rounded-sm border border-line bg-surface-soft/50 p-3 text-[0.78rem] leading-5 text-muted">
               <input
                 type="checkbox"
                 checked={marketing}
                 onChange={(event) => setMarketing(event.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-line text-brand-500 focus:ring-brand-500"
+                className="mt-0.5 h-4 w-4 rounded-sm border-line text-brand-500 focus:ring-brand-500"
               />
               <span>
                 Send product updates and occasional assessment guidance. Account and billing messages are always sent.
               </span>
             </label>
             {profileMessage ? (
-              <Feedback tone={profileMessage === 'Profile updated.' ? 'success' : 'error'}>
-                {profileMessage}
-              </Feedback>
+              <Feedback tone={profileMessage === 'Profile updated.' ? 'success' : 'error'}>{profileMessage}</Feedback>
             ) : null}
             <div className="flex justify-end">
               <Button type="submit" size="sm" disabled={profile.isPending}>
@@ -190,9 +160,9 @@ export function SettingsPage() {
           </form>
         </Card>
 
-        <Card className="rounded-lg border border-line bg-surface p-5 shadow-soft sm:p-6">
-          <h2 className="font-display text-[1.125rem] font-semibold text-ink">Change password</h2>
-          <p className="mt-1 text-[0.8125rem] leading-6 text-muted">
+        <Card className="p-5 sm:p-6">
+          <h2 className="text-[1.1rem] font-semibold text-ink">Change password</h2>
+          <p className="mt-1.5 text-[0.8rem] leading-5 text-muted">
             Use at least 12 characters. Your current session stays signed in after the change.
           </p>
           <form
@@ -215,7 +185,7 @@ export function SettingsPage() {
                 onChange={(event) => setCurrentPassword(event.target.value)}
                 required
                 autoComplete="current-password"
-                className="mt-1.5 h-10 w-full rounded border border-line bg-surface px-3 text-[0.875rem] text-ink outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10"
+                className={fieldClass}
               />
             </label>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -228,7 +198,7 @@ export function SettingsPage() {
                   required
                   minLength={12}
                   autoComplete="new-password"
-                  className="mt-1.5 h-10 w-full rounded border border-line bg-surface px-3 text-[0.875rem] text-ink outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10"
+                  className={fieldClass}
                 />
               </label>
               <label className="block">
@@ -241,17 +211,13 @@ export function SettingsPage() {
                   minLength={12}
                   autoComplete="new-password"
                   aria-invalid={passwordMismatch}
-                  className="mt-1.5 h-10 w-full rounded border border-line bg-surface px-3 text-[0.875rem] text-ink outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10"
+                  className={fieldClass}
                 />
               </label>
             </div>
-            {passwordMismatch ? (
-              <Feedback tone="error">New passwords do not match.</Feedback>
-            ) : null}
+            {passwordMismatch ? <Feedback tone="error">New passwords do not match.</Feedback> : null}
             {passwordMessage && !passwordMismatch ? (
-              <Feedback tone={passwordError ? 'error' : 'success'}>
-                {passwordMessage}
-              </Feedback>
+              <Feedback tone={passwordError ? 'error' : 'success'}>{passwordMessage}</Feedback>
             ) : null}
             <div className="flex justify-end">
               <Button type="submit" size="sm" disabled={password.isPending || passwordMismatch}>
@@ -261,19 +227,12 @@ export function SettingsPage() {
           </form>
         </Card>
 
-        <Card className="rounded-lg border border-red-200 bg-red-50/60 p-5 shadow-soft dark:border-red-500/25 dark:bg-red-500/[0.08] sm:p-6">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-300">
-              <Trash className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="font-display text-[1.125rem] font-semibold text-ink">Delete account</h2>
-              <p className="mt-1 text-[0.8125rem] leading-6 text-muted">
-                This removes your saved reports and account access. An active Paystack subscription must be
-                canceled first; otherwise deletion is blocked. Billing records required for tax and accounting may be retained.
-              </p>
-            </div>
-          </div>
+        <Card className="border-red-200 bg-red-50/60 p-5 dark:border-red-500/25 dark:bg-red-500/[0.08] sm:p-6">
+          <h2 className="text-[1.1rem] font-semibold text-ink">Delete account</h2>
+          <p className="mt-1.5 text-[0.8rem] leading-5 text-muted">
+            This removes your saved reports and account access. An active Paystack subscription must be canceled
+            first; otherwise deletion is blocked. Billing records required for tax and accounting may be retained.
+          </p>
           <form
             className="mt-4 space-y-4"
             onSubmit={(event) => {
@@ -291,7 +250,7 @@ export function SettingsPage() {
                   onChange={(event) => setDeletePassword(event.target.value)}
                   required
                   autoComplete="current-password"
-                  className="mt-1.5 h-10 w-full rounded border border-line bg-surface px-3 text-[0.875rem] text-ink outline-none transition focus:border-red-400 focus:ring-4 focus:ring-red-500/10"
+                  className="mt-1.5 h-9 w-full rounded-sm border border-line bg-surface px-3 text-[0.82rem] text-ink outline-none transition focus:border-red-400 focus:ring-2 focus:ring-red-500/15"
                 />
               </label>
               <label className="block">
@@ -302,21 +261,18 @@ export function SettingsPage() {
                   required
                   autoComplete="off"
                   placeholder={account.user.email}
-                  className="mt-1.5 h-10 w-full rounded border border-line bg-surface px-3 text-[0.875rem] text-ink outline-none transition focus:border-red-400 focus:ring-4 focus:ring-red-500/10"
+                  className="mt-1.5 h-9 w-full rounded-sm border border-line bg-surface px-3 text-[0.82rem] text-ink outline-none transition focus:border-red-400 focus:ring-2 focus:ring-red-500/15"
                 />
               </label>
             </div>
-            {deleteMessage ? (
-              <Feedback tone="error">{deleteMessage}</Feedback>
-            ) : null}
+            {deleteMessage ? <Feedback tone="error">{deleteMessage}</Feedback> : null}
             <div className="flex justify-end">
               <Button
                 type="submit"
                 size="sm"
                 disabled={remove.isPending}
-                className="bg-red-600 hover:bg-red-700 text-[0.8125rem] font-semibold"
+                className="bg-red-600 text-[0.8125rem] font-semibold hover:bg-red-700"
               >
-                <Trash className="h-3.5 w-3.5" />
                 {remove.isPending ? 'Deleting…' : 'Delete account'}
               </Button>
             </div>
@@ -324,10 +280,10 @@ export function SettingsPage() {
         </Card>
       </div>
 
-      <aside className="space-y-4">
-        <Card>
-          <h3 className="text-[0.875rem] font-semibold text-ink">Account details</h3>
-          <dl className="mt-3 space-y-3 text-[0.8125rem]">
+      <aside className="space-y-5">
+        <Card className="p-5">
+          <h3 className="text-[0.9rem] font-semibold text-ink">Account details</h3>
+          <dl className="mt-3 space-y-3 text-[0.85rem]">
             <div className="flex items-center justify-between gap-3">
               <dt className="text-muted">Plan</dt>
               <dd className="font-semibold text-ink">{account.entitlements.plan_name}</dd>
@@ -343,9 +299,9 @@ export function SettingsPage() {
           </dl>
         </Card>
 
-        <Card>
-          <h3 className="text-[0.875rem] font-semibold text-ink">Session</h3>
-          <p className="mt-1 text-[0.8125rem] leading-6 text-muted">
+        <Card className="p-5">
+          <h3 className="text-[0.9rem] font-semibold text-ink">Session</h3>
+          <p className="mt-1.5 text-[0.8rem] leading-5 text-muted">
             Signing out ends this browser session. API keys remain active until you revoke them.
           </p>
           <Button
@@ -355,7 +311,6 @@ export function SettingsPage() {
             disabled={logout.isPending}
             onClick={() => logout.mutate()}
           >
-            <SignOut className="h-3.5 w-3.5" />
             {logout.isPending ? 'Signing out…' : 'Sign out'}
           </Button>
         </Card>

@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, FileText, MagnifyingGlass } from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import { Container } from '../components/ui/Container';
 
@@ -30,7 +29,7 @@ export function DocsIndexPage() {
       <section className="border-b border-line bg-surface">
         <Container className="py-10 sm:py-12 lg:py-14">
           <span className="inline-flex items-center gap-2 rounded border border-line bg-surface-soft px-3.5 py-1.5 text-[0.7rem] font-semibold tracking-[0.04em] text-muted-strong">
-            <BookOpen className="h-3.5 w-3.5 text-brand-500" />
+            
             Documentation
           </span>
           <h1 className="mt-4 max-w-3xl text-balance font-display text-[2.15rem] font-bold leading-[1.1] tracking-[-0.035em] text-ink sm:text-[2.5rem]">
@@ -41,7 +40,7 @@ export function DocsIndexPage() {
           </p>
 
           <div className="mt-6 flex max-w-md items-center gap-2.5 rounded border border-line bg-surface px-4 py-3 shadow-soft focus-within:border-brand-300 focus-within:ring-4 focus-within:ring-brand-500/10">
-            <MagnifyingGlass className="h-4 w-4 shrink-0 text-muted" />
+            
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -84,14 +83,14 @@ export function DocsIndexPage() {
                         className="group flex min-h-[160px] flex-col rounded-md border border-line bg-surface p-5 shadow-soft transition duration-200 hover:border-brand-200 hover:shadow-card"
                       >
                         <span className="flex h-10 w-10 items-center justify-center rounded-md bg-brand-50 text-brand-600 transition group-hover:bg-brand-500 group-hover:text-white dark:bg-white/5 dark:text-brand-300 dark:group-hover:bg-brand-500 dark:group-hover:text-white">
-                          <FileText className="h-[18px] w-[18px]" />
+                          
                         </span>
                         <h3 className="mt-4 font-display text-[1rem] font-bold leading-6 tracking-tight text-ink">
                           {doc.title}
                         </h3>
                         <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-[0.75rem] font-bold text-brand-600 dark:text-brand-400">
                           Open document
-                          <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+                          
                         </span>
                       </Link>
                     ))}

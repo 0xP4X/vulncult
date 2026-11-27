@@ -8,19 +8,19 @@ type ButtonSize = 'sm' | 'md' | 'lg';
 /* VirusTotal's button language: flat, squared, single accent fill.
    Radius is 2px on all controls — Google Material's compact density. */
 const variants: Record<ButtonVariant, string> = {
-  primary: 'bg-lime text-navy-900 hover:bg-lime/85 active:bg-lime/75',
+  primary: 'bg-brand-fill text-white hover:bg-brand-fill-hover active:bg-brand-fill-hover',
   secondary:
     'border border-line bg-surface text-ink hover:border-line-strong hover:bg-surface-soft active:bg-surface-soft',
   ghost: 'text-muted-strong hover:bg-surface-soft hover:text-ink',
-  dark: 'bg-navy-900 text-white hover:bg-navy-700',
-  light: 'bg-white text-navy-900 hover:bg-white/85',
+  dark: 'bg-navy-900 text-white hover:bg-brand-fill-hover',
+  light: 'bg-white text-[#16202c] hover:bg-white/85',
   destructive: 'bg-red-600 text-white hover:bg-red-700 active:bg-red-800',
 };
 
 const sizes: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-[0.78rem]',
-  md: 'h-9 px-4 text-[0.82rem]',
-  lg: 'h-10 px-5 text-[0.85rem]',
+  sm: 'h-8 px-3 text-[0.78rem] rounded-sm',
+  md: 'h-9 px-4 text-[0.82rem] rounded-sm',
+  lg: 'h-10 px-5 text-[0.85rem] rounded-sm',
 };
 
 export function buttonClass(

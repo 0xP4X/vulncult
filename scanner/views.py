@@ -150,27 +150,29 @@ def advisories(request: HttpRequest) -> JsonResponse:
         return error("limit and offset must be integers", 400)
     total = queryset.count()
     rows = queryset[offset : offset + limit]
+    aggregates = Advisory.objects.aggregate(
+        total=Count("cve_id"),
+        known_exploited=Count("cve_id", filter=Q(known_exploited=True)),
+        with_checks=Count("check_id"),
+        check_ready=Count("cve_id", filter=Q(status=Advisory.Status.CHECK_READY)),
+        lab_verified=Count("cve_id", filter=Q(status=Advisory.Status.LAB_VERIFIED)),
+    )
+    severity_counts = {
+        row["severity"]: row["count"]
+        for row in Advisory.objects.values("severity").annotate(count=Count("cve_id"))
+    }
     return JsonResponse(
         {
             "count": total,
             "limit": limit,
             "offset": offset,
             "stats": {
-                "total": Advisory.objects.count(),
-                "known_exploited": Advisory.objects.filter(known_exploited=True).count(),
-                "with_checks": Advisory.objects.exclude(check_id="").count(),
-                "check_ready": Advisory.objects.filter(
-                    status=Advisory.Status.CHECK_READY
-                ).count(),
-                "lab_verified": Advisory.objects.filter(
-                    status=Advisory.Status.LAB_VERIFIED
-                ).count(),
-                "severity_counts": {
-                    row["severity"]: row["count"]
-                    for row in Advisory.objects.values("severity").annotate(
-                        count=Count("cve_id")
-                    )
-                },
+                "total": aggregates["total"],
+                "known_exploited": aggregates["known_exploited"],
+                "with_checks": aggregates["with_checks"],
+                "check_ready": aggregates["check_ready"],
+                "lab_verified": aggregates["lab_verified"],
+                "severity_counts": severity_counts,
             },
             "results": [advisory.to_summary() for advisory in rows],
         }

@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { ShieldCheck } from '@phosphor-icons/react';
 import { openCookieSettings } from '../CookieConsent';
 import { Container } from '../ui/Container';
 import { Logo } from '../ui/Logo';
@@ -41,31 +40,27 @@ const columns = [
 
 export function Footer() {
   return (
-    <footer className="bg-navy-900 text-white/70">
+    <footer className="border-t border-line bg-surface text-muted">
       <Container>
-        <div className="grid gap-12 py-14 lg:grid-cols-[1.35fr_repeat(3,1fr)] lg:gap-10">
-          <div className="max-w-sm">
-            <Logo tone="light" />
-            <p className="mt-5 text-sm leading-7 text-white/60">
+        <div className="grid gap-8 py-8 lg:grid-cols-[1.15fr_repeat(3,1fr)] lg:gap-8">
+          <div className="max-w-xs">
+            <Logo tone="auto" />
+            <p className="mt-3 text-[0.78rem] leading-5 text-muted">
               Vulnerability assessment for authorized systems.
             </p>
-            <div className="mt-6 inline-flex items-center gap-2 rounded border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[0.72rem] font-semibold text-white/70">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-              Authorized testing only
-            </div>
           </div>
 
           {columns.map((column) => (
             <div key={column.title}>
-              <h3 className="text-[0.72rem] font-bold tracking-[0.08em] text-white/60">
+              <h3 className="text-[0.75rem] font-semibold text-ink">
                 {column.title}
               </h3>
-              <ul className="mt-4 space-y-2.5">
+              <ul className="mt-3 space-y-2">
                 {column.links.map((link) => (
                   <li key={link.label}>
                     <Link
                       to={link.to}
-                      className="text-sm text-white/60 transition-colors hover:text-white"
+                      className="text-[0.78rem] text-muted transition-colors hover:text-ink"
                     >
                       {link.label}
                     </Link>
@@ -76,13 +71,13 @@ export function Footer() {
           ))}
         </div>
 
-        <div className="flex flex-col gap-3 border-t border-white/10 py-6 text-[0.75rem] text-white/60 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 border-t border-line py-4 text-[0.75rem] text-muted sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span>&copy; 2026 VulnCult.com. All rights reserved.</span>
             <button
               type="button"
               onClick={openCookieSettings}
-              className="text-white/60 underline underline-offset-2 transition hover:text-white"
+              className="text-muted underline underline-offset-2 transition hover:text-ink"
             >
               Cookie settings
             </button>

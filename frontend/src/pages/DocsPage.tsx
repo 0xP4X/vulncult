@@ -1,6 +1,6 @@
+import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, FileText } from '@phosphor-icons/react';
+import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { cn } from '../lib/utils';
 import { Container } from '../components/ui/Container';
@@ -104,14 +104,14 @@ export function DocsPage() {
           to="/docs"
           className="inline-flex items-center gap-1.5 text-[0.78rem] font-semibold text-muted transition hover:text-brand-600"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          
           All documentation
         </Link>
 
         <div className="mt-8 grid gap-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-14">
           <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
             <p className="flex items-center gap-2 text-[0.66rem] font-bold tracking-[0.04em] text-muted">
-              <BookOpen className="h-3.5 w-3.5 text-brand-500" />
+              
               Documents
             </p>
             <nav className="mt-3 flex gap-1.5 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
@@ -126,7 +126,7 @@ export function DocsPage() {
                       : 'text-muted hover:bg-surface-soft hover:text-ink',
                   )}
                 >
-                  <FileText className="h-3.5 w-3.5 shrink-0 opacity-60" />
+                  
                   <span className="truncate">{item.title}</span>
                 </Link>
               ))}
@@ -153,7 +153,7 @@ export function DocsPage() {
                   to="/docs"
                   className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600"
                 >
-                  <ArrowLeft className="h-4 w-4" />
+                  
                   Return to documentation
                 </Link>
               </div>

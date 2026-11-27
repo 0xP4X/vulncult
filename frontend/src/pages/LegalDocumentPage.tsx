@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, FileText, Scales } from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import { cn } from '../lib/utils';
 import { Container } from '../components/ui/Container';
@@ -29,14 +28,14 @@ export function LegalDocumentPage() {
           to="/legal"
           className="inline-flex items-center gap-1.5 text-[0.78rem] font-semibold text-muted transition hover:text-brand-600"
         >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          
           Legal and trust
         </Link>
 
         <div className="mt-8 grid gap-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-14">
           <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
             <p className="flex items-center gap-2 text-[0.66rem] font-bold tracking-[0.04em] text-muted">
-              <BookOpen className="h-3.5 w-3.5 text-brand-500" aria-hidden="true" />
+              
               Documents
             </p>
             <nav className="mt-3 flex gap-1.5 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
@@ -51,7 +50,7 @@ export function LegalDocumentPage() {
                       : 'text-muted hover:bg-surface-soft hover:text-ink',
                   )}
                 >
-                  <FileText className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
+                  
                   <span className="truncate">{item.title}</span>
                 </Link>
               ))}
@@ -83,7 +82,7 @@ export function LegalDocumentPage() {
                   to="/legal"
                   className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600"
                 >
-                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  
                   Return to legal and trust
                 </Link>
               </div>
@@ -91,7 +90,7 @@ export function LegalDocumentPage() {
               <>
                 <div className="mb-6 flex flex-wrap items-center gap-2 border-b border-line pb-4 text-[0.7rem] font-semibold text-muted">
                   <span className="inline-flex items-center gap-1.5 rounded border border-line bg-surface-soft px-2.5 py-1">
-                    <Scales className="h-3.5 w-3.5 text-brand-500" aria-hidden="true" />
+                    
                     {doc.data?.category}
                   </span>
                   <span>Version {doc.data?.version}</span>

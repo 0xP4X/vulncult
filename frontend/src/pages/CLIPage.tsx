@@ -1,33 +1,20 @@
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  BookOpen,
-  CheckCircle,
-  Code,
-  Copy,
-  DownloadSimple,
-  GithubLogo,
-  Key,
-  LinuxLogo,
-  Terminal,
-  WindowsLogo,
-} from '@phosphor-icons/react';
 import { Container } from '../components/ui/Container';
 import { SectionHeading } from '../components/ui/SectionHeading';
 import { PageHero } from '../components/ui/PageHero';
 import { ButtonLink, ButtonAnchor } from '../components/ui/Button';
 
 const installCommands = [
-  { label: 'Cargo', cmd: 'cargo install --git https://github.com/vulncult/vulncult --locked vulncult-cli', icon: Terminal },
-  { label: 'Linux', cmd: 'curl -L -o vulncult https://github.com/vulncult/vulncult/releases/latest/download/vulncult-linux-amd64 && chmod +x vulncult && sudo mv vulncult /usr/local/bin/', icon: LinuxLogo },
-  { label: 'Windows', cmd: 'scoop bucket add vulncult https://github.com/vulncult/scoop-bucket && scoop install vulncult', icon: WindowsLogo },
+  { label: 'Cargo', cmd: 'cargo install --git https://github.com/vulncult/vulncult --locked vulncult-cli' },
+  { label: 'Linux', cmd: 'curl -L -o vulncult https://github.com/vulncult/vulncult/releases/latest/download/vulncult-linux-amd64 && chmod +x vulncult && sudo mv vulncult /usr/local/bin/' },
+  { label: 'Windows', cmd: 'scoop bucket add vulncult https://github.com/vulncult/scoop-bucket && scoop install vulncult' },
 ];
 
 const quickStartSteps = [
-  { icon: DownloadSimple, title: 'Install', text: 'Pick your platform and run the command.' },
-  { icon: Key, title: 'Authenticate', text: 'Run `vulncult auth login` with your API key.' },
-  { icon: Terminal, title: 'Scan', text: 'Run `vulncult scan ./your-project`.' },
-  { icon: ArrowRight, title: 'Review', text: 'View locally or push with `--push`.' },
+  { title: 'Install', text: 'Pick your platform and run the command.' },
+  { title: 'Authenticate', text: 'Run `vulncult auth login` with your API key.' },
+  { title: 'Scan', text: 'Run `vulncult scan ./your-project`.' },
+  { title: 'Review', text: 'View locally or push with `--push`.' },
 ];
 
 export function CLIPage() {
@@ -50,9 +37,9 @@ export function CLIPage() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <DownloadSimple className="h-5 w-5" />
+                
                 Download
-                <ArrowRight className="h-4 w-4" />
+                
               </ButtonAnchor>
               <ButtonAnchor
                 href="https://github.com/vulncult/vulncult"
@@ -61,7 +48,7 @@ export function CLIPage() {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <GithubLogo className="h-5 w-5" />
+                
                 GitHub
               </ButtonAnchor>
             </div>
@@ -114,9 +101,6 @@ Pushed to: https://vulncult.fly.dev/runs/abc123`}</code></pre>
                   <tr key={item.label} className="border-b border-line/70 last:border-0">
                     <td className="py-4 pr-4 font-semibold text-ink whitespace-nowrap">
                       <div className="flex items-center gap-2">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-brand-50 text-brand-600 dark:bg-white/5 dark:text-brand-300">
-                          <item.icon className="h-[16px] w-[16px]" />
-                        </span>
                         {item.label}
                       </div>
                     </td>
@@ -129,7 +113,7 @@ Pushed to: https://vulncult.fly.dev/runs/abc123`}</code></pre>
                         className="p-1.5 rounded-lg bg-surface-soft hover:bg-surface-soft/80 transition-colors"
                         aria-label={`Copy ${item.label} command`}
                       >
-                        <Copy className="h-4 w-4 text-muted hover:text-ink" />
+                        
                       </button>
                     </td>
                   </tr>
@@ -152,9 +136,6 @@ Pushed to: https://vulncult.fly.dev/runs/abc123`}</code></pre>
             {quickStartSteps.map((step, index) => (
               <article key={step.title} className="border border-line bg-surface p-5 sm:p-6">
                 <div className="flex items-center gap-3 mb-4">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-50 text-brand-600 dark:bg-white/5 dark:text-brand-300">
-                    <step.icon className="h-[18px] w-[18px]" />
-                  </span>
                   <span className="text-[0.68rem] font-bold tracking-[0.04em] text-brand-600 dark:text-brand-400">
                     Step {String(index + 1).padStart(2, '0')}
                   </span>
@@ -180,7 +161,7 @@ Pushed to: https://vulncult.fly.dev/runs/abc123`}</code></pre>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <ButtonLink to="/account/api" variant="primary" size="lg">
                 Get API Key
-                <ArrowRight className="h-5 w-5" />
+                
               </ButtonLink>
               <ButtonAnchor
                 href="https://github.com/vulncult/vulncult/releases/latest"
@@ -189,13 +170,13 @@ Pushed to: https://vulncult.fly.dev/runs/abc123`}</code></pre>
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <DownloadSimple className="h-5 w-5" />
+                
                 Download CLI
               </ButtonAnchor>
             </div>
             <p className="mt-8 text-[0.82rem] text-muted">
               Need more details? <Link to="/docs/cli-reference" className="font-semibold text-brand-600 hover:text-brand-700 underline underline-offset-2">Read the full CLI documentation</Link>
-              <BookOpen className="inline h-3.5 w-3.5 ml-1" />
+              
             </p>
           </div>
         </Container>

@@ -1,15 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import {
-  ArrowRight,
-  ArrowUpRight,
-  CaretDown,
-  ArrowsClockwise,
-  ShieldCheck,
-  Trash,
-  MagnifyingGlass,
-} from '@phosphor-icons/react';
 import { cn, formatRelative, targetHostname, titleCase } from '../lib/utils';
 import { api } from '../lib/api';
 import type { RunListItem, RunSearchResult, Severity } from '../lib/types';
@@ -81,7 +72,7 @@ export function HistoryPage() {
           <div className="flex flex-wrap items-center gap-2.5">
             <ButtonLink to="/#scanner" size="md">
               New assessment
-              <ArrowRight className="h-4 w-4" />
+              
             </ButtonLink>
             <Button
               type="button"
@@ -90,12 +81,12 @@ export function HistoryPage() {
               onClick={() => void local.refetch()}
               disabled={local.isFetching}
             >
-              <ArrowsClockwise className={cn('h-4 w-4', local.isFetching && 'animate-spin')} />
+              
               Refresh
             </Button>
             {local.data?.length ? (
               <Button type="button" variant="ghost" size="md" onClick={clearHistory}>
-                <Trash className="h-4 w-4" />
+                
                 Clear history
               </Button>
             ) : null}
@@ -128,7 +119,7 @@ export function HistoryPage() {
                     onClick={() => setLimit((value) => value + 10)}
                   >
                     Load older assessments
-                    <CaretDown className="h-4 w-4" />
+                    
                   </Button>
                   <span className="text-[0.72rem] font-medium text-muted">
                     Showing {Math.min(limit, local.data?.length ?? 0)} of {local.data?.length}
@@ -136,7 +127,7 @@ export function HistoryPage() {
                 </div>
               ) : null}
               <p className="mt-6 flex items-start gap-2 text-[0.78rem] leading-6 text-muted">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                
                 This list is stored only in this browser. Clearing it does not delete the reports.
               </p>
             </>
@@ -177,21 +168,23 @@ function SearchPanel({
 
   if (error) {
     return (
-      <EmptyState
-        icon={<MagnifyingGlass className="h-5 w-5" />}
-        title="Search is unavailable"
-        body="Clear the search to see your recent assessments from this browser."
-      />
+      <div className="rounded-md border border-line bg-surface px-6 py-10 text-center">
+        <p className="text-sm font-bold text-ink">Search is unavailable</p>
+        <p className="mt-2 text-[0.82rem] leading-6 text-muted">
+          Clear the search to see your recent assessments from this browser.
+        </p>
+      </div>
     );
   }
 
   if (!results.length) {
     return (
-      <EmptyState
-        icon={<MagnifyingGlass className="h-5 w-5" />}
-        title={`No reports match “${query}”`}
-        body="Try a different target, finding title or CVE."
-      />
+      <div className="rounded-md border border-line bg-surface px-6 py-10 text-center">
+        <p className="text-sm font-bold text-ink">No reports match “{query}”</p>
+        <p className="mt-2 text-[0.82rem] leading-6 text-muted">
+          Try a different target, finding title or CVE.
+        </p>
+      </div>
     );
   }
 
@@ -233,7 +226,7 @@ function SearchResultRow({ result }: { result: RunSearchResult }) {
         <span className="ml-auto flex items-center gap-3 text-[0.72rem] text-muted">
           <span>{result.findings ?? 0} findings</span>
           <span>{formatRelative(result.created_at)}</span>
-          <ArrowUpRight className="h-4 w-4 transition group-hover:text-brand-500" />
+          
         </span>
       </div>
       {result.headline ? (

@@ -1,12 +1,3 @@
-import {
-  ArrowRight,
-  CheckCircle,
-  Clock,
-  Info,
-  Path,
-  ShieldCheck,
-  WarningCircle,
-} from '@phosphor-icons/react';
 import type { Orchestration } from '../lib/types';
 import { cn } from '../lib/utils';
 import { SeverityBadge } from './ui/Badge';
@@ -24,8 +15,8 @@ export function OrchestrationPanel({ plan }: { plan?: Orchestration }) {
     <section className="border-b border-line px-5 py-6 sm:px-7" aria-labelledby="orchestration-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-50 text-brand-600 dark:bg-white/5 dark:text-brand-300">
-            <Path className="h-5 w-5" aria-hidden="true" />
+          <span className="text-emerald-600">
+            
           </span>
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -45,26 +36,22 @@ export function OrchestrationPanel({ plan }: { plan?: Orchestration }) {
       </div>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
-        {[
-          {
-            label: 'Assessment coverage',
-            value: `${plan.coverage.percent}%`,
-            detail:
-              plan.coverage.required_checks == null
-                ? `${plan.coverage.requested_modules.length} requested modules`
-                : `${plan.coverage.completed_checks} of ${plan.coverage.required_checks} required checks`,
-          },
-          {
-            label: 'Failed checks',
-            value: String(plan.summary.failed),
-            detail: `${plan.summary.checks} checks recorded`,
-          },
-          {
-            label: 'Ranked actions',
-            value: String(plan.summary.ranked_actions),
-            detail: 'Ordered by severity and evidence status',
-          },
-        ].map((stat) => (
+        {[{
+          label: 'Assessment coverage',
+          value: `${plan.coverage.percent}%`,
+          detail:
+            plan.coverage.required_checks == null
+              ? `${plan.coverage.requested_modules.length} requested modules`
+              : `${plan.coverage.completed_checks} of ${plan.coverage.required_checks} required checks`,
+        }, {
+          label: 'Failed checks',
+          value: String(plan.summary.failed),
+          detail: `${plan.summary.checks} checks recorded`,
+        }, {
+          label: 'Ranked actions',
+          value: String(plan.summary.ranked_actions),
+          detail: 'Ordered by severity and evidence status',
+        }].map((stat) => (
           <div key={stat.label} className="rounded border border-line bg-canvas/60 p-3.5">
             <p className="text-[0.62rem] font-bold tracking-[0.04em] text-muted">
               {stat.label}
@@ -85,7 +72,11 @@ export function OrchestrationPanel({ plan }: { plan?: Orchestration }) {
               )}
               aria-hidden="true"
             >
-              {stage.state === 'complete' ? <CheckCircle className="h-3.5 w-3.5" weight="fill" /> : index + 1}
+              {stage.state === 'complete' ? (
+                <span className="text-emerald-600 font-semibold" aria-hidden="true"></span>
+              ) : (
+                <span className="text-emerald-600 font-semibold">{index + 1}</span>
+              )}
             </span>
             <div>
               <p className="text-[0.72rem] font-bold text-ink">{stage.label}</p>
@@ -132,7 +123,7 @@ export function OrchestrationPanel({ plan }: { plan?: Orchestration }) {
           </ol>
         ) : (
           <p className="mt-2.5 flex items-start gap-2 rounded border border-line bg-canvas/50 px-3.5 py-3 text-[0.78rem] leading-6 text-muted">
-            <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+            <span className="text-emerald-600" />
             No actionable findings were recorded. Review coverage and skipped checks before treating
             this as complete.
           </p>
@@ -143,10 +134,9 @@ export function OrchestrationPanel({ plan }: { plan?: Orchestration }) {
         <details className="group mt-4 rounded border border-line bg-canvas/50 px-3.5 py-3">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-[0.78rem] font-semibold text-ink [&::-webkit-details-marker]:hidden">
             <span className="flex items-center gap-2">
-              <WarningCircle className="h-4 w-4 text-amber-600" aria-hidden="true" />
+              <span className="text-amber-600" />
               {plan.coverage.missing_modules.length} catalog modules were not requested
             </span>
-            <ArrowRight className="h-3.5 w-3.5 text-muted transition group-open:rotate-90" aria-hidden="true" />
           </summary>
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {plan.coverage.missing_modules.map((module) => (
@@ -164,16 +154,17 @@ export function OrchestrationPanel({ plan }: { plan?: Orchestration }) {
 
       <div className="mt-4 flex flex-col gap-2 rounded border border-line bg-surface-soft/60 px-3.5 py-3 text-[0.7rem] leading-5 text-muted sm:flex-row sm:items-center sm:justify-between">
         <span className="flex items-start gap-2">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-500" aria-hidden="true" />
+          <span className="text-emerald-600" />
           Evidence manifest SHA-256{' '}
-          <code className="break-all font-mono text-[0.65rem] text-muted-strong">
+          <code
+            className="break-all font-mono text-[0.65rem] text-muted-strong"
+            title={plan.evidence.manifest_digest}
+          >
             {plan.evidence.manifest_digest}
           </code>
         </span>
         <span className="flex shrink-0 items-center gap-1.5 font-semibold">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-          Human review required
-          <Clock className="ml-1 h-3 w-3" aria-hidden="true" />
+           Human review required
         </span>
       </div>
       <p className="mt-2 text-[0.66rem] leading-5 text-muted">

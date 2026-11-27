@@ -1,6 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { WarningCircle, CheckCircle } from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import type { Plan } from '../lib/types';
 import { Button } from './ui/Button';
@@ -65,7 +64,7 @@ export function LeadCaptureForm({
     return (
       <div className="flex flex-col items-start rounded-md border border-emerald-200 bg-emerald-50 p-6 dark:border-emerald-500/25 dark:bg-emerald-500/10">
         <span className="flex h-11 w-11 items-center justify-center rounded bg-emerald-600 text-white">
-          <CheckCircle className="h-5 w-5" />
+          
         </span>
         <h3 className="mt-4 font-display text-xl font-bold tracking-tight text-ink">
           Request received.
@@ -200,7 +199,7 @@ export function LeadCaptureForm({
           role="alert"
           className="flex items-start gap-2.5 rounded-md border border-red-200 bg-red-50 px-3.5 py-3 text-[0.82rem] font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300"
         >
-          <WarningCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          
           <span>{mutation.error.message}</span>
         </div>
       ) : null}
@@ -212,7 +211,7 @@ export function LeadCaptureForm({
         <Button type="submit" size="md" disabled={mutation.isPending} className="shrink-0">
           {mutation.isPending ? (
             <>
-              <Spinner className="h-4 w-4" />
+              
               Sending…
             </>
           ) : (

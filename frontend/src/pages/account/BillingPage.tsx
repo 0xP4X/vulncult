@@ -1,25 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import {
-  ArrowRight,
-  CheckCircle,
-  CreditCard,
-  FileText,
-  Lock,
-  Receipt,
-  SealCheck,
-  ShieldCheck,
-  WarningCircle,
-  X,
-} from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import type { BillingRecord } from '../../lib/types';
 import { cn, formatDay, getPlanName, hasBillingPlan } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { Breadcrumb } from '../../components/ui/Breadcrumb';
-import { Card, CardHeader, EmptyState, Notice, PageHeader, StatCard } from '../../components/account/Cards';
+import { Card, CardHeader, EmptyState, Notice, PageHeader } from '../../components/account/Cards';
 
 const cancelReasons = [
   'Too expensive',
@@ -27,6 +15,15 @@ const cancelReasons = [
   'Project or assessment finished',
   'Switching to another provider',
   'Other',
+];
+
+const planFeatures = [
+  'Full assessments without daily limits',
+  'All modules and assessment profiles',
+  'Full findings, evidence and remediation',
+  'PDF and JSON report exports',
+  '10,000 API requests per month',
+  'Email support',
 ];
 
 function statusClass(status: string) {
@@ -50,7 +47,7 @@ function InvoiceRow({ record }: { record: BillingRecord }) {
         {formatDay(record.paid_on || record.issued_on)}
       </td>
       <td className="px-4 py-3">
-        <span className={cn('rounded px-2 py-0.5 text-[0.75rem] font-medium', statusClass(record.status))}>
+        <span className={cn('rounded-sm px-2 py-0.5 text-[0.75rem] font-medium', statusClass(record.status))}>
           {record.status}
         </span>
       </td>
@@ -77,7 +74,8 @@ export function BillingPage() {
   const invoiceLimit = 8;
   const invoices = showAllInvoices ? account.billing : account.billing.slice(0, invoiceLimit);
   const planTitle = getPlanName(account);
-  let subscriptionSummary = 'You have preview reports only. Upgrade to unlock full assessments, exports and API access.';
+  let subscriptionSummary =
+    'You have preview reports only. Upgrade to unlock full assessments, exports and API access.';
   if (account.entitlements.staff) {
     subscriptionSummary = 'Staff accounts have full platform access without billing.';
   } else if (pastDue && subscription) {
@@ -135,24 +133,17 @@ export function BillingPage() {
   });
 
   return (
-    <div className="space-y-5">
-      <Breadcrumb
-        items={[
-          { label: 'Billing', current: true },
-        ]}
-      />
-      <PageHeader
-        title="Billing"
-        description="Subscription, payment method and invoice history."
-      />
+    <div className="space-y-6">
+      <Breadcrumb items={[{ label: 'Billing', current: true }]} />
+      <PageHeader title="Billing" description="Subscription, payment method and invoice history." />
 
       {payment ? (
         <Notice
           tone={payment === 'success' ? 'success' : 'danger'}
           title={payment === 'success' ? 'Payment received' : 'Payment not completed'}
           action={
-            <button type="button" onClick={dismissPayment} aria-label="Dismiss payment message" className="text-muted">
-              <X className="h-4 w-4" />
+            <button type="button" onClick={dismissPayment} className="text-[0.78rem] font-medium text-muted">
+              Dismiss
             </button>
           }
         >
@@ -175,7 +166,6 @@ export function BillingPage() {
               disabled={!subscription.can_manage_payment || manage.isPending}
               onClick={() => manage.mutate()}
             >
-              <CreditCard className="h-3.5 w-3.5" />
               {manage.isPending ? 'Opening Paystack…' : subscriber ? 'Update payment details' : 'Restore access'}
             </Button>
           }
@@ -188,33 +178,27 @@ export function BillingPage() {
         </Notice>
       ) : null}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)]">
         <Card className="p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-[0.8125rem] font-medium text-muted">Current subscription</p>
-              <h2 className="mt-1 font-display text-[1.5rem] font-semibold tracking-[-0.02em] text-ink">
-                {planTitle}
-              </h2>
-              <p className="mt-1 max-w-lg text-[0.875rem] leading-6 text-muted">{subscriptionSummary}</p>
+              <p className="text-[0.85rem] font-medium text-muted">Current subscription</p>
+              <h2 className="mt-1 text-[1.3rem] font-semibold tracking-normal text-ink">{planTitle}</h2>
+              <p className="mt-1.5 max-w-lg text-[0.85rem] leading-5 text-muted">{subscriptionSummary}</p>
             </div>
             <span
               className={cn(
-                'rounded px-2.5 py-1 text-[0.75rem] font-medium',
+                'rounded-sm px-2.5 py-1 text-[0.75rem] font-medium',
                 statusClass(subscription?.status ?? 'free'),
               )}
             >
-              {account.entitlements.staff
-                ? 'Staff'
-                : billingActive
-                  ? subscription?.status ?? 'Active'
-                  : 'Free'}
+              {account.entitlements.staff ? 'Staff' : billingActive ? subscription?.status ?? 'Active' : 'Free'}
             </span>
           </div>
 
           {billingActive && subscription ? (
             <>
-              <div className="mt-5 grid gap-4 rounded border border-line bg-surface-soft/50 p-4 sm:grid-cols-3">
+              <div className="mt-5 grid gap-4 rounded-sm border border-line bg-surface-soft/50 p-4 sm:grid-cols-3">
                 <div>
                   <p className="text-[0.8125rem] text-muted">Monthly price</p>
                   <p className="mt-1 text-[0.9375rem] font-semibold text-ink">
@@ -223,9 +207,7 @@ export function BillingPage() {
                 </div>
                 <div>
                   <p className="text-[0.8125rem] text-muted">Started</p>
-                  <p className="mt-1 text-[0.9375rem] font-semibold text-ink">
-                    {formatDay(subscription.started_on)}
-                  </p>
+                  <p className="mt-1 text-[0.9375rem] font-semibold text-ink">{formatDay(subscription.started_on)}</p>
                 </div>
                 <div>
                   <p className="text-[0.8125rem] text-muted">
@@ -244,17 +226,15 @@ export function BillingPage() {
                   disabled={!subscription.can_manage_payment || manage.isPending}
                   onClick={() => manage.mutate()}
                 >
-                  <CreditCard className="h-3.5 w-3.5" />
                   {manage.isPending ? 'Opening Paystack…' : 'Manage payment details'}
                 </Button>
                 {subscription.cancel_at_period_end ? (
                   subscription.can_resume ? (
                     <Button size="sm" disabled={resume.isPending} onClick={() => resume.mutate()}>
-                      <SealCheck className="h-3.5 w-3.5" />
                       {resume.isPending ? 'Resuming…' : 'Resume plan'}
                     </Button>
                   ) : (
-                    <span className="inline-flex items-center rounded border border-line px-3 text-[0.8125rem] font-medium text-muted">
+                    <span className="inline-flex items-center rounded-sm border border-line px-3 text-[0.8125rem] font-medium text-muted">
                       Cancellation scheduled
                     </span>
                   )
@@ -280,49 +260,30 @@ export function BillingPage() {
               ) : null}
             </>
           ) : (
-            <div className="mt-5 rounded border border-line bg-surface-soft/50 p-4">
-              <div className="flex items-start gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-surface text-muted">
-                  {account.entitlements.staff ? <ShieldCheck className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-                </span>
-                <div>
-                  <p className="text-[0.875rem] font-semibold text-ink">
-                    {account.entitlements.staff
-                      ? 'No subscription required'
-                      : `Business is ${account.checkout.price || 'GH₵29'} per month`}
-                  </p>
-                  <p className="mt-1 text-[0.875rem] leading-6 text-muted">
-                    Full assessments, all 27 modules, full findings and evidence, PDF/JSON exports,
-                    and 10,000 API requests per month.
-                  </p>
-                  {!account.entitlements.staff ? (
-                    <ButtonLink to="/checkout/business" size="sm" className="mt-3">
-                      Choose Business
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </ButtonLink>
-                  ) : null}
-                </div>
-              </div>
+            <div className="mt-5 rounded-sm border border-line bg-surface-soft/50 p-4">
+              <p className="text-[0.875rem] font-semibold text-ink">
+                {account.entitlements.staff
+                  ? 'No subscription required'
+                  : `Business is ${account.checkout.price || 'GH₵29'} per month`}
+              </p>
+              <p className="mt-1 text-[0.82rem] leading-5 text-muted">
+                Full assessments, all 27 modules, full findings and evidence, PDF/JSON exports, and 10,000 API
+                requests per month.
+              </p>
+              {!account.entitlements.staff ? (
+                <ButtonLink to="/checkout/business" size="sm" className="mt-3">
+                  Choose Business
+                </ButtonLink>
+              ) : null}
             </div>
           )}
         </Card>
 
         <Card className="p-5">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-emerald-600" weight="bold" />
-            <h3 className="font-display text-[0.9375rem] font-semibold text-ink">Plan includes</h3>
-          </div>
-          <ul className="mt-3 space-y-2.5">
-            {[
-              'Full assessments without daily limits',
-              'All modules and assessment profiles',
-              'Full findings, evidence and remediation',
-              'PDF and JSON report exports',
-              '10,000 API requests per month',
-              'Email support',
-            ].map((feature) => (
-              <li key={feature} className="flex items-start gap-2 text-[0.875rem] leading-6 text-muted">
-                <CheckCircle className="mt-1 h-3.5 w-3.5 shrink-0 text-emerald-600" weight="fill" />
+          <h3 className="text-[0.95rem] font-semibold text-ink">Plan includes</h3>
+          <ul className="mt-3 space-y-1.5">
+            {planFeatures.map((feature) => (
+              <li key={feature} className="text-[0.85rem] leading-5 text-muted">
                 {feature}
               </li>
             ))}
@@ -342,11 +303,7 @@ export function BillingPage() {
       </div>
 
       <Card>
-        <CardHeader
-          icon={Receipt}
-          title="Billing history"
-          description="Invoices and subscription payments."
-        />
+        <CardHeader title="Billing history" description="Invoices and subscription payments." />
         {account.billing.length ? (
           <>
             <div className="overflow-x-auto">
@@ -354,10 +311,18 @@ export function BillingPage() {
                 <caption className="sr-only">Billing history</caption>
                 <thead className="border-b border-line bg-surface-soft/60">
                   <tr>
-                    <th scope="col" className="px-4 py-2.5 text-[0.75rem] font-semibold text-muted">Description</th>
-                    <th scope="col" className="px-4 py-2.5 text-[0.75rem] font-semibold text-muted">Date</th>
-                    <th scope="col" className="px-4 py-2.5 text-[0.75rem] font-semibold text-muted">Status</th>
-                    <th scope="col" className="px-4 py-2.5 text-right text-[0.75rem] font-semibold text-muted">Amount</th>
+                    <th scope="col" className="px-4 py-2.5 text-[0.75rem] font-semibold text-muted">
+                      Description
+                    </th>
+                    <th scope="col" className="px-4 py-2.5 text-[0.75rem] font-semibold text-muted">
+                      Date
+                    </th>
+                    <th scope="col" className="px-4 py-2.5 text-[0.75rem] font-semibold text-muted">
+                      Status
+                    </th>
+                    <th scope="col" className="px-4 py-2.5 text-right text-[0.75rem] font-semibold text-muted">
+                      Amount
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -384,7 +349,6 @@ export function BillingPage() {
           </>
         ) : (
           <EmptyState
-            icon={FileText}
             title="No billing records yet"
             body="A receipt is emailed after each successful payment. Billing history will appear here once a paid invoice is recorded."
           />
@@ -397,21 +361,21 @@ export function BillingPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="cancel-title"
-            className="w-full max-w-md rounded-t-lg border border-line bg-surface p-5 shadow-float sm:rounded-lg sm:p-6"
+            className="w-full max-w-md rounded-t-sm border border-line bg-surface p-5 sm:rounded-sm sm:p-6"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h3 id="cancel-title" className="font-display text-[1.125rem] font-semibold text-ink">
+                <h3 id="cancel-title" className="text-[1.05rem] font-semibold text-ink">
                   Cancel Business?
                 </h3>
-                <p className="mt-1 text-[0.875rem] leading-6 text-muted">
+                <p className="mt-1 text-[0.82rem] leading-5 text-muted">
                   {pastDue
                     ? 'This cancels the overdue subscription and stops future charges.'
                     : `Your plan stays active until ${formatDay(subscription.current_period_end)}. After that, full reports, exports and API keys stop working.`}
                 </p>
               </div>
-              <button type="button" onClick={() => setCancelOpen(false)} aria-label="Close cancellation dialog">
-                <X className="h-4 w-4 text-muted" />
+              <button type="button" onClick={() => setCancelOpen(false)} className="text-[0.78rem] font-medium text-muted">
+                Close
               </button>
             </div>
             <label className="mt-4 block">
@@ -419,7 +383,7 @@ export function BillingPage() {
               <select
                 value={cancelReason}
                 onChange={(event) => setCancelReason(event.target.value)}
-                className="mt-1.5 h-9 w-full rounded border border-line bg-surface px-3 text-[0.8125rem] text-ink outline-none focus:border-brand-400"
+                className="mt-1.5 h-9 w-full rounded-sm border border-line bg-surface px-3 text-[0.8125rem] text-ink outline-none focus:border-brand-400"
               >
                 {cancelReasons.map((reason) => (
                   <option key={reason} value={reason}>

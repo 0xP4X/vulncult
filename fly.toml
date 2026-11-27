@@ -36,7 +36,7 @@ regions = ['sin', 'hkg', 'nrt', 'iad', 'ord']
   VV_LOG_FORMAT = 'json'
   VV_HEALTH_CHECK_ENABLED = 'true'
   VV_SECURITY_TXT_ENABLED = 'true'
-  # VV_DATABASE_URL, VV_TURSO_AUTH_TOKEN set via secrets
+  # VV_DATABASE_URL (Neon PostgreSQL) set via secrets
   VV_DATABASE_CONN_MAX_AGE = '300'
   # Email settings via secrets
   VV_EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'

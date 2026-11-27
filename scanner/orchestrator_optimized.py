@@ -108,6 +108,10 @@ async def run_verification_async(
     scope: str = "configured",
     profile: str = "full",
     modules: list[str] | None = None,
+    auth_cookies: dict[str, str] | None = None,
+    auth_headers: dict[str, str] | None = None,
+    auth_basic: tuple[str, str] | None = None,
+    auth_bearer: str | None = None,
 ) -> OptimizedScanResult:
     """
     Optimized async verification with caching, parallel execution, and performance tracking.
@@ -782,6 +786,10 @@ def run_verification_optimized(
     scope: str = "configured",
     profile: str = "full",
     modules: list[str] | None = None,
+    auth_cookies: dict[str, str] | None = None,
+    auth_headers: dict[str, str] | None = None,
+    auth_basic: tuple[str, str] | None = None,
+    auth_bearer: str | None = None,
 ) -> dict[str, Any]:
     """
     Synchronous wrapper for the optimized async verification.
@@ -804,6 +812,10 @@ def run_verification_optimized(
             scope=scope,
             profile=profile,
             modules=modules,
+            auth_cookies=auth_cookies,
+            auth_headers=auth_headers,
+            auth_basic=auth_basic,
+            auth_bearer=auth_bearer,
         )
     )
 

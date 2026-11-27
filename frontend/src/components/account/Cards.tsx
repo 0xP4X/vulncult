@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle, Info, Lock, WarningCircle } from '@phosphor-icons/react';
-import type { Icon } from '@phosphor-icons/react';
 import { cn } from '../../lib/utils';
+import { DashboardIcon, type DashboardIconName } from './DashboardIcon';
 
 /* ------------------------------------------------------------------ */
 /* Page header                                                         */
@@ -13,19 +12,22 @@ export function PageHeader({
   title,
   description,
   actions,
+  eyebrow,
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
+  eyebrow?: string;
 }) {
   return (
-    <div className="flex flex-col gap-2 pb-4 border-b border-line sm:flex-row sm:items-end sm:justify-between">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-[1.15rem] font-bold leading-tight tracking-[-0.01em] text-ink">
+        {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
+        <h1 className="mt-1 text-balance text-[1.45rem] font-semibold leading-tight tracking-[-0.03em] text-ink sm:text-[1.65rem]">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1 max-w-2xl text-[0.8rem] leading-5 text-muted">{description}</p>
+          <p className="mt-1.5 max-w-2xl text-[0.84rem] leading-6 text-muted">{description}</p>
         ) : null}
       </div>
       {actions ? (
@@ -49,13 +51,7 @@ export function Card({
   padding?: boolean;
 }) {
   return (
-    <section
-      className={cn(
-        'overflow-hidden rounded-sm border border-line bg-surface',
-        padding && 'p-4',
-        className,
-      )}
-    >
+    <section className={cn('data-card overflow-hidden', padding && 'p-5', className)}>
       {children}
     </section>
   );
@@ -66,26 +62,26 @@ export function CardHeader({
   description,
   href,
   linkLabel = 'View all',
-  icon: IconComponent,
+  icon,
   action,
 }: {
   title: string;
   description?: string;
   href?: string;
   linkLabel?: string;
-  icon?: Icon;
+  icon?: DashboardIconName;
   action?: ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-2.5">
-      <div className="flex min-w-0 items-center gap-2">
-        {IconComponent ? (
-          <IconComponent className="h-3.5 w-3.5 shrink-0 text-muted" weight="bold" />
+    <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
+      <div className="flex min-w-0 items-center gap-2.5">
+        {icon ? (
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-soft text-brand-600 dark:text-brand-300">
+            <DashboardIcon name={icon} className="h-3.5 w-3.5" />
+          </span>
         ) : null}
         <div className="min-w-0">
-          <h2 className="text-[0.82rem] font-semibold leading-5 text-ink">
-            {title}
-          </h2>
+          <h2 className="text-[0.9rem] font-semibold leading-5 text-ink">{title}</h2>
           {description ? (
             <p className="mt-0.5 text-[0.74rem] leading-5 text-muted">{description}</p>
           ) : null}
@@ -108,45 +104,98 @@ export function CardHeader({
 /* Stat                                                                */
 /* ------------------------------------------------------------------ */
 
+function Sparkline({ values, tone = 'brand' }: { values: number[]; tone?: 'brand' | 'danger' | 'success' }) {
+  if (!values.length) return null;
+  const width = 132;
+  const height = 38;
+  const pad = 3;
+  const max = Math.max(1, ...values);
+  const min = Math.min(0, ...values);
+  const span = max - min || 1;
+  const step = values.length > 1 ? (width - pad * 2) / (values.length - 1) : 0;
+  const points = values.map((value, index) => {
+    const x = pad + index * step;
+    const y = height - pad - ((value - min) / span) * (height - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const area = `M ${pad} ${height - pad} L ${points.join(' L ')} L ${(pad + (values.length - 1) * step).toFixed(1)} ${height - pad} Z`;
+  const stroke =
+    tone === 'danger' ? 'var(--severity-critical)' : tone === 'success' ? 'var(--posture-good-from)' : 'var(--brand-500)';
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      className="mt-3 h-9 w-full"
+      role="img"
+      aria-label="Recent activity trend"
+      preserveAspectRatio="none"
+    >
+      <path d={area} fill={stroke} opacity="0.1" />
+      <polyline
+        points={points.join(' ')}
+        fill="none"
+        stroke={stroke}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
+      />
+    </svg>
+  );
+}
+
 export function StatCard({
   label,
   value,
   detail,
-  icon: IconComponent,
+  icon,
   accent,
   meter,
+  spark,
+  sparkTone = 'brand',
 }: {
   label: string;
   value: string | number;
   detail: string;
-  icon: Icon;
+  icon?: DashboardIconName;
   accent?: boolean;
   meter?: { value: number; max: number };
+  spark?: number[];
+  sparkTone?: 'brand' | 'danger' | 'success';
 }) {
   const percent = meter && meter.max > 0 ? Math.min(100, (meter.value / meter.max) * 100) : 0;
   return (
     <div
       className={cn(
-        'border bg-surface px-4 py-3',
-        accent ? 'border-brand-300 dark:border-brand-500/30' : 'border-line',
+        'data-card group relative overflow-hidden p-4 transition sm:p-5',
+        accent && 'border-brand-400/40 shadow-[var(--glow-brand)]',
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-[0.74rem] font-medium text-muted">{label}</p>
-        <IconComponent
-          className={cn('h-3.5 w-3.5 shrink-0', accent ? 'text-brand-500' : 'text-muted')}
-          weight="bold"
-        />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[0.67rem] font-semibold uppercase tracking-[0.13em] text-muted">{label}</p>
+          <p className="metric-value mt-2.5 text-[1.65rem] font-semibold leading-none text-ink">{value}</p>
+        </div>
+        {icon ? (
+          <span
+            className={cn(
+              'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-brand-600 transition group-hover:scale-105 dark:text-brand-300',
+              accent ? 'border-brand-400/40 bg-brand-50' : 'border-line bg-surface-soft',
+            )}
+          >
+            <DashboardIcon name={icon} className="h-4 w-4" />
+          </span>
+        ) : null}
       </div>
-      <p className="mt-1.5 text-[1.35rem] font-semibold leading-none tracking-[-0.01em] tabular-nums text-ink">
-        {value}
-      </p>
+      {spark ? <Sparkline values={spark} tone={sparkTone} /> : null}
       {meter ? (
-        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-soft">
-          <div className="h-full rounded-full bg-brand-500" style={{ width: `${percent}%` }} />
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-soft">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-brand-400 to-brand-600"
+            style={{ width: `${percent}%` }}
+          />
         </div>
       ) : null}
-      <p className="mt-1 text-[0.74rem] leading-4 text-muted">{detail}</p>
+      <p className="mt-2 text-[0.74rem] leading-5 text-muted">{detail}</p>
     </div>
   );
 }
@@ -157,33 +206,11 @@ export function StatCard({
 
 type NoticeTone = 'info' | 'success' | 'warning' | 'danger';
 
-const noticeTones: Record<
-  NoticeTone,
-  { wrap: string; icon: string }
-> = {
-  info: {
-    wrap: 'border-brand-200 bg-brand-50/50 dark:border-brand-500/25 dark:bg-brand-500/[0.07]',
-    icon: 'text-brand-600 dark:text-brand-300',
-  },
-  success: {
-    wrap: 'border-emerald-200 bg-emerald-50/60 dark:border-emerald-500/25 dark:bg-emerald-500/[0.08]',
-    icon: 'text-emerald-600 dark:text-emerald-300',
-  },
-  warning: {
-    wrap: 'border-amber-200 bg-amber-50/60 dark:border-amber-500/25 dark:bg-amber-500/[0.08]',
-    icon: 'text-amber-600 dark:text-amber-300',
-  },
-  danger: {
-    wrap: 'border-red-200 bg-red-50/60 dark:border-red-500/25 dark:bg-red-500/[0.08]',
-    icon: 'text-red-600 dark:text-red-300',
-  },
-};
-
-const noticeIcons: Record<NoticeTone, Icon> = {
-  info: Info,
-  success: CheckCircle,
-  warning: WarningCircle,
-  danger: WarningCircle,
+const noticeTones: Record<NoticeTone, string> = {
+  info: 'border-brand-200 bg-brand-50/50 dark:border-brand-500/25 dark:bg-brand-500/[0.07]',
+  success: 'border-emerald-200 bg-emerald-50/60 dark:border-emerald-500/25 dark:bg-emerald-500/[0.08]',
+  warning: 'border-amber-200 bg-amber-50/60 dark:border-amber-500/25 dark:bg-amber-500/[0.08]',
+  danger: 'border-red-200 bg-red-50/60 dark:border-red-500/25 dark:bg-red-500/[0.08]',
 };
 
 export function Notice({
@@ -197,28 +224,22 @@ export function Notice({
   title?: string;
   children?: ReactNode;
   action?: ReactNode;
-  icon?: Icon;
+  icon?: DashboardIconName;
 }) {
-  const IconComponent = icon ?? noticeIcons[tone];
   return (
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
       className={cn(
-        'flex flex-col gap-3 rounded-lg border px-4 py-3.5 sm:flex-row sm:items-start sm:justify-between',
-        noticeTones[tone].wrap,
+        'flex flex-col gap-3 rounded-xl border px-5 py-4 sm:flex-row sm:items-start sm:justify-between',
+        noticeTones[tone],
       )}
     >
-      <div className="flex min-w-0 items-start gap-2.5">
-        <IconComponent
-          className={cn('mt-0.5 h-4 w-4 shrink-0', noticeTones[tone].icon)}
-          weight={tone === 'success' ? 'fill' : 'regular'}
-        />
+      <div className="flex min-w-0 items-start gap-3">
+        {icon ? <DashboardIcon name={icon} className="mt-0.5 h-4 w-4 text-muted" /> : null}
         <div className="min-w-0">
-          {title ? (
-            <p className="text-[0.875rem] font-semibold leading-5 text-ink">{title}</p>
-          ) : null}
+          {title ? <p className="text-[0.85rem] font-semibold leading-5 text-ink">{title}</p> : null}
           {children ? (
-            <div className="text-[0.8125rem] leading-5 text-muted [&:not(:first-child)]:mt-0.5">
+            <div className="text-[0.8rem] leading-5 text-muted [&:not(:first-child)]:mt-0.5">
               {children}
             </div>
           ) : null}
@@ -288,36 +309,43 @@ export function Th({
 /* ------------------------------------------------------------------ */
 
 export function EmptyState({
-  icon: IconComponent,
   tone = 'default',
   title,
   body,
   children,
 }: {
-  icon: Icon;
+  icon?: unknown;
   tone?: 'default' | 'success';
   title: string;
   body: string;
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center px-5 py-12 text-center">
+    <div className="px-5 py-10 text-center">
       <span
         className={cn(
-          'mx-auto flex h-10 w-10 items-center justify-center rounded-full',
+          'mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border',
           tone === 'success'
-            ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300'
-            : 'bg-surface-soft text-muted',
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-600 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300'
+            : 'border-line bg-surface-soft text-muted',
         )}
+        aria-hidden="true"
       >
-        <IconComponent
-          className="h-4.5 w-4.5"
-          weight={tone === 'success' ? 'fill' : undefined}
-        />
+        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.6">
+          {tone === 'success' ? (
+            <path d="m5 12 4.2 4.2L19 6.5" strokeLinecap="round" strokeLinejoin="round" />
+          ) : (
+            <>
+              <path d="M12 3 5 6v5.5c0 4.4 2.9 7.6 7 9.5 4.1-1.9 7-5.1 7-9.5V6l-7-3Z" strokeLinejoin="round" />
+              <path d="M12 8.5v4.2M12 16h.01" strokeLinecap="round" />
+            </>
+          )}
+        </svg>
       </span>
-      <p className="mt-3 text-[0.875rem] font-semibold text-ink">{title}</p>
-      <p className="mx-auto mt-1 max-w-sm text-[0.8125rem] leading-5 text-muted">{body}</p>
-      {children ? <div className="mt-4">{children}</div> : null}
+      <p className="mt-4 text-[0.88rem] font-semibold text-ink">{title}</p>
+      <p className="mx-auto mt-1.5 max-w-sm text-[0.8rem] leading-5 text-muted">{body}</p>
+      {children ? <div className="mt-5">{children}</div> : null}
+      {tone === 'success' ? <span className="sr-only">No issues</span> : null}
     </div>
   );
 }
@@ -359,15 +387,17 @@ export function CardList<T>({
     <>
       <div
         className={cn(
-          layout === 'grid' ? cn('grid gap-3 p-4 md:grid-cols-2') : 'divide-y divide-line',
+          layout === 'grid' ? cn('grid gap-3 p-5 md:grid-cols-2') : 'divide-y divide-line',
           className,
         )}
       >
-        {items.slice(0, limit).map((item, index) => renderItem(item, index))}
+        {items.slice(0, limit).map((item, index) => (
+          <div key={keyOf(item, index)}>{renderItem(item, index)}</div>
+        ))}
       </div>
       {overCap || footerHref ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3">
-          <p className="text-[0.8125rem] text-muted">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3">
+          <p className="text-[0.8rem] text-muted">
             Showing {limit.toLocaleString()} of {items.length.toLocaleString()}
           </p>
           <div className="flex items-center gap-3">
@@ -375,7 +405,7 @@ export function CardList<T>({
               <button
                 type="button"
                 onClick={() => setExpanded((value) => !value)}
-                className="text-[0.8125rem] font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
+                className="text-[0.8rem] font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
               >
                 {expanded ? 'Show fewer' : `Show all ${items.length.toLocaleString()}`}
               </button>
@@ -383,7 +413,7 @@ export function CardList<T>({
             {footerHref ? (
               <Link
                 to={footerHref}
-                className="text-[0.8125rem] font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
+                className="text-[0.8rem] font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
               >
                 {footerLabel ?? 'View all'}
               </Link>
@@ -411,17 +441,12 @@ export function LockedNotice({
   tone?: NoticeTone;
 }) {
   return (
-    <Notice
-      tone={tone}
-      title={title}
-      action={children}
-      icon={tone === 'danger' ? WarningCircle : tone === 'warning' ? WarningCircle : Lock}
-    >
+    <Notice tone={tone} title={title} action={children}>
       {body}
     </Notice>
   );
 }
 
 export function SuccessIcon() {
-  return <CheckCircle className="h-4 w-4 shrink-0 text-emerald-600" weight="fill" />;
+  return <span className="sr-only">Success</span>;
 }

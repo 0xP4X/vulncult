@@ -56,6 +56,7 @@ from scanner.payments import valid_paystack_signature
 from scanner.report_access import report_for_viewer
 from scanner.services import save_run, search_runs
 from server.database import database_config
+from scanner.orchestrator_optimized import run_verification_optimized
 from scanner.management.commands.import_epss import Command as ImportEpssCommand
 from scanner.management.commands.import_nvd_cves import _normalize_entry
 from verifier import (
@@ -1173,30 +1174,30 @@ class DatabaseConfigTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             database_config("mysql://localhost/vulncult", "/tmp/vulncult.sqlite3")
 
-    def test_libsql_url_builds_django_config_with_auth_token(self) -> None:
+    def test_postgres_scheme_alias_builds_django_config(self) -> None:
         config = database_config(
-            "libsql://vulncult-db-vulncult.aws-ap-southeast-1.turso.io",
-            "/tmp/vulncult.sqlite3",
-            60,
-            turso_auth_token="test-token",
-        )
-        self.assertEqual(config["ENGINE"], "django_libsql")
-        self.assertEqual(config["NAME"], "libsql://vulncult-db-vulncult.aws-ap-southeast-1.turso.io")
-        self.assertEqual(config["AUTH_TOKEN"], "test-token")
-        self.assertTrue(config["CONN_HEALTH_CHECKS"])
-
-    def test_libsql_url_strips_auth_token_from_query(self) -> None:
-        config = database_config(
-            "libsql://db.example.turso.io?authToken=secret&timeout=45",
+            "postgres://vuln:p%40ss@db.example:5432/vulncult?sslmode=require",
             "/tmp/vulncult.sqlite3",
             30,
-            "",
         )
-        self.assertEqual(config["ENGINE"], "django_libsql")
-        self.assertEqual(config["AUTH_TOKEN"], "secret")
-        self.assertNotIn("authToken", config["NAME"])
-        self.assertEqual(config["OPTIONS"]["timeout"], 45)
+        self.assertEqual(config["ENGINE"], "django.db.backends.postgresql")
+        self.assertEqual(config["NAME"], "vulncult")
         self.assertEqual(config["CONN_MAX_AGE"], 30)
+
+    def test_sqlite_url_builds_django_config(self) -> None:
+        config = database_config(
+            "sqlite:////tmp/neon-migration.sqlite3",
+            "/tmp/vulncult.sqlite3",
+        )
+        self.assertEqual(config["ENGINE"], "django.db.backends.sqlite3")
+        self.assertEqual(config["NAME"], "/tmp/neon-migration.sqlite3")
+
+    def test_libsql_url_is_rejected(self) -> None:
+        with self.assertRaises(ValueError):
+            database_config(
+                "libsql://db.example.turso.io?authToken=secret",
+                "/tmp/vulncult.sqlite3",
+            )
 
 
 class NormalizedRunDetailTests(TestCase):
@@ -1273,6 +1274,17 @@ class AccountApiTests(TestCase):
             content_type="application/json",
         )
 
+    def test_registration_uses_background_verification_email(self) -> None:
+        with patch("scanner.accounts.transaction.on_commit") as on_commit:
+            response = self.register(email="async-email@example.test")
+        self.assertEqual(response.status_code, 201)
+        callback = on_commit.call_args.args[0]
+        with patch("scanner.accounts.send_verification_email") as send_verification:
+            with patch("scanner.accounts.threading.Thread") as thread:
+                callback()
+        thread.assert_called_once()
+        send_verification.assert_not_called()
+
     def test_registration_creates_account_and_profile(self) -> None:
         response = self.register()
         self.assertEqual(response.status_code, 201)
@@ -1299,8 +1311,15 @@ class AccountApiTests(TestCase):
     def test_email_verification_flow(self) -> None:
         from django.core import mail
 
-        with self.captureOnCommitCallbacks(execute=True):
-            response = self.register()
+        with patch("scanner.accounts.threading.Thread") as thread_cls:
+            def run_inline(target, args, daemon):
+                mock = MagicMock()
+                mock.start.side_effect = lambda: target(*args)
+                return mock
+
+            thread_cls.side_effect = run_inline
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.register()
         self.assertEqual(response.status_code, 201)
         self.assertFalse(response.json()["user"]["email_verified"])
         self.assertEqual(len(mail.outbox), 1)
@@ -1966,6 +1985,11 @@ class AdvisoryApiTests(TestCase):
             products=["Example:App"],
         )
 
+    def test_list_uses_bounded_query_count(self) -> None:
+        with self.assertNumQueries(4):
+            response = self.client.get("/api/advisories", {"limit": 3})
+        self.assertEqual(response.status_code, 200)
+
     def test_list_filters_and_detail(self) -> None:
         listing = self.client.get("/api/advisories")
         self.assertEqual(listing.status_code, 200)
@@ -2256,6 +2280,27 @@ class ViewerRedactionTests(SimpleTestCase):
         self.assertNotIn("evidence", view["summary"]["findings"][0])
         self.assertTrue(view["checks"][0]["locked"])
         self.assertTrue(view["access"]["preview"])
+
+
+class OptimizedRunnerAuthParameterTests(SimpleTestCase):
+    def test_optimized_runner_accepts_auth_parameters(self) -> None:
+        with patch(
+            "scanner.orchestrator_optimized.run_verification_async"
+        ) as async_runner:
+            async_runner.return_value = MagicMock(report={"ok": True})
+            run_verification_optimized(
+                "https://example.test",
+                authorized=True,
+                authorization_reference="SOW-42",
+                auth_cookies={"session": "value"},
+                auth_headers={"X-Test": "1"},
+                auth_basic=("user", "pass"),
+                auth_bearer="token",
+            )
+        self.assertEqual(
+            async_runner.call_args.kwargs["auth_cookies"], {"session": "value"}
+        )
+        self.assertEqual(async_runner.call_args.kwargs["auth_bearer"], "token")
 
 
 class OrchestrationTests(SimpleTestCase):
@@ -2589,7 +2634,7 @@ class PaymentTests(TestCase):
                 "plan": {"plan_code": "PLN_business", "name": "Business"},
                 "subscription_code": "SUB_example",
                 "email_token": "email-token",
-                "next_payment_date": "2026-11-22T00:00:00.000Z",
+                "next_payment_date": (timezone.localdate() + timedelta(days=30)).isoformat() + "T00:00:00.000Z",
             },
         }
 
@@ -2696,7 +2741,7 @@ class PaymentTests(TestCase):
         self.assertEqual(subscription.provider_subscription_id, "SUB_example")
         self.assertEqual(subscription.provider_email_token, "email-token")
         self.assertEqual(
-            str(subscription.current_period_end), "2026-11-22"
+            str(subscription.current_period_end), str(timezone.localdate() + timedelta(days=30))
         )
         self.assertEqual(
             BillingRecord.objects.filter(
@@ -2760,7 +2805,7 @@ class PaymentTests(TestCase):
                 },
                 "plan": {"plan_code": "PLN_business"},
                 "created_at": "2026-10-23T00:00:00.000Z",
-                "next_payment_date": "2026-11-22T00:00:00.000Z",
+                "next_payment_date": (timezone.localdate() + timedelta(days=30)).isoformat() + "T00:00:00.000Z",
             },
         }
         response = self._post_webhook(created)
@@ -2783,6 +2828,24 @@ class PaymentTests(TestCase):
         self.assertEqual(subscription.status, Subscription.Status.ACTIVE)
         self.assertTrue(subscription.cancel_at_period_end)
         self.assertIsNotNone(subscription.cancel_requested_at)
+        self.assertIsNone(subscription.canceled_on)
+
+    def test_subscription_disable_on_period_end_keeps_access_until_day_ends(self) -> None:
+        subscription = subscribe(
+            self.user,
+            provider_subscription_id="SUB_today",
+            current_period_end=timezone.localdate(),
+        )
+        response = self._post_webhook(
+            {
+                "event": "subscription.disable",
+                "data": {"subscription_code": subscription.provider_subscription_id},
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        subscription.refresh_from_db()
+        self.assertEqual(subscription.status, Subscription.Status.ACTIVE)
+        self.assertTrue(subscription.cancel_at_period_end)
         self.assertIsNone(subscription.canceled_on)
 
     def test_subscription_disable_after_period_end_cancels(self) -> None:
@@ -3039,7 +3102,7 @@ class AdvisoryImportCompatibilityTests(SimpleTestCase):
             {"cve": "CVE-2024-3400,CVE-2023-34362", "limit": 100},
         )
 
-    def test_nvd_entry_converts_floats_for_turso_parameters(self) -> None:
+    def test_nvd_entry_converts_floats_for_database_parameters(self) -> None:
         values = _normalize_entry({"cvss_score": 9.8, "raw": {"score": 9.8, "nested": {"value": 7.5}}})
 
         self.assertEqual(values["cvss_score"], "9.8")

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { MagnifyingGlass, Scroll } from '@phosphor-icons/react';
 import { api } from '../../lib/api';
 import { cn, formatDate, formatRelative } from '../../lib/utils';
 import { Button } from '../../components/ui/Button';
 import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { Card, EmptyState, PageHeader } from '../../components/account/Cards';
+import { AccountLoading } from './AccountLoading';
 
 const PAGE_SIZE = 50;
 
@@ -43,7 +43,7 @@ const resourceLabels: Record<string, string> = {
 };
 
 const inputClass =
-  'h-9 w-full rounded border border-line bg-surface px-3 text-[0.8125rem] text-ink outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10';
+  'h-9 w-full rounded-sm border border-line bg-surface px-3 text-[0.8125rem] text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15';
 
 export function AuditPage() {
   const [offset, setOffset] = useState(0);
@@ -66,23 +66,13 @@ export function AuditPage() {
     );
   });
 
-  if (auditQuery.isLoading) {
-    return (
-      <div className="flex h-64 items-center justify-center rounded border border-line bg-surface">
-        <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
-      </div>
-    );
-  }
+  if (auditQuery.isLoading) return <AccountLoading label="Loading audit log" />;
 
   if (auditQuery.isError) {
     return (
       <div className="space-y-5">
-        <PageHeader
-          title="Audit log"
-          description="A record of every consequential action on your account."
-        />
+        <PageHeader title="Audit log" description="A record of every consequential action on your account." />
         <EmptyState
-          icon={Scroll}
           title="Audit log unavailable"
           body="We couldn't load the audit trail. It may require an active subscription."
         />
@@ -92,26 +82,18 @@ export function AuditPage() {
 
   return (
     <div className="space-y-5">
-      <Breadcrumb
-        items={[
-          { label: 'Audit log', current: true },
-        ]}
-      />
-      <PageHeader
-        title="Audit log"
-        description="A record of every consequential action on your account."
-      />
+      <Breadcrumb items={[{ label: 'Audit log', current: true }]} />
+      <PageHeader title="Audit log" description="A record of every consequential action on your account." />
 
       <Card>
         <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:justify-between">
-          <label className="relative block min-w-0 flex-1 sm:max-w-xs">
-            <MagnifyingGlass className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+          <label className="block min-w-0 flex-1 sm:max-w-xs">
             <input
               value={needle}
               onChange={(event) => setNeedle(event.target.value)}
               placeholder="Search actions or resources"
               aria-label="Search audit log"
-              className={`${inputClass} pl-9`}
+              className={inputClass}
             />
           </label>
           <span className="text-[0.78rem] text-muted">
@@ -141,9 +123,7 @@ export function AuditPage() {
                     )}
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="text-[0.76rem] font-medium text-muted-strong">
-                      {formatRelative(event.created_at)}
-                    </p>
+                    <p className="text-[0.76rem] font-medium text-muted-strong">{formatRelative(event.created_at)}</p>
                     <p className={cn('text-[0.7rem] text-muted')}>{formatDate(event.created_at)}</p>
                   </div>
                 </div>
@@ -152,7 +132,6 @@ export function AuditPage() {
           </div>
         ) : (
           <EmptyState
-            icon={Scroll}
             title={needle ? 'No events match that search' : 'No audit events yet'}
             body={
               needle
@@ -164,12 +143,7 @@ export function AuditPage() {
 
         {(auditQuery.data?.total ?? 0) > PAGE_SIZE ? (
           <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-3">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={offset === 0}
-              onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-            >
+            <Button variant="secondary" size="sm" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
               Previous
             </Button>
             <Button

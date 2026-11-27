@@ -7,9 +7,8 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
-# Set up environment variables for Turso connection
+# Set up environment variables for database connection
 os.environ.setdefault("VV_DATABASE_URL", "")
-os.environ.setdefault("VV_TURSO_AUTH_TOKEN", "")
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -125,8 +124,7 @@ try:
         "default": database_config(
             os.environ.get("VV_DATABASE_URL", ""),
             os.environ.get("VV_DATABASE_PATH", str(BASE_DIR / "runs" / "vulncult.sqlite3")),
-            env_int("VV_DATABASE_CONN_MAX_AGE", 300),  # Increased from 60 to 300 for Turso
-            os.environ.get("VV_TURSO_AUTH_TOKEN", ""),
+            env_int("VV_DATABASE_CONN_MAX_AGE", 300),
         )
     }
 except ValueError as exc:

@@ -4,6 +4,7 @@ from datetime import timedelta
 from urllib.parse import quote
 import re
 import secrets
+import threading
 
 from django.conf import settings
 from django.contrib.auth import (
@@ -332,7 +333,13 @@ def register(request: HttpRequest) -> JsonResponse:
             version=settings.LEGAL_VERSION,
             user_agent=request.META.get("HTTP_USER_AGENT", "")[:255],
         )
-    transaction.on_commit(lambda: send_verification_email(user))
+    transaction.on_commit(
+        lambda: threading.Thread(
+            target=send_verification_email,
+            args=(user,),
+            daemon=True,
+        ).start()
+    )
     login(request, user)
     return JsonResponse(
         {
