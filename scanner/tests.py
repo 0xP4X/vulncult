@@ -1917,6 +1917,165 @@ class AdminExperienceTests(TestCase):
         self.assertIn("Phosphor", b"".join(phosphor.streaming_content).decode())
 
 
+class AdminModelAdminTests(TestCase):
+    def setUp(self) -> None:
+        self.user = get_user_model().objects.create_superuser(
+            username="admin-model-operator",
+            email="admin-model-operator@example.test",
+            password="test-password",
+        )
+        self.client.force_login(self.user)
+
+    def _business_plan(self):
+        plan = Plan.objects.filter(slug="business").first()
+        if plan is None:
+            plan = Plan.objects.create(
+                name="Business",
+                slug="business",
+                monthly_price="79.00",
+            )
+        return plan
+
+    def _post_bulk_subscription_action(self, user, follow=False):
+        return self.client.post(
+            "/admin/auth/user/",
+            {
+                "action": "create_subscription_for_user",
+                "_selected_action": [str(user.pk)],
+            },
+            HTTP_HOST="localhost",
+            follow=follow,
+        )
+
+    def test_bulk_subscription_action_provisions_organization_and_subscription(self) -> None:
+        plan = self._business_plan()
+        target = get_user_model().objects.create_user(
+            username="bulk-subscriber",
+            email="bulk-subscriber@example.test",
+            password="test-password",
+        )
+
+        response = self._post_bulk_subscription_action(target)
+
+        self.assertEqual(response.status_code, 302)
+        organization = Organization.objects.get(owner=target)
+        self.assertTrue(
+            OrganizationMembership.objects.filter(
+                organization=organization,
+                user=target,
+                role=OrganizationMembership.Role.OWNER,
+                status=OrganizationMembership.Status.ACTIVE,
+            ).exists()
+        )
+        self.assertTrue(
+            Subscription.objects.filter(
+                organization=organization,
+                plan=plan,
+                status=Subscription.Status.ACTIVE,
+            ).exists()
+        )
+
+    def test_bulk_subscription_action_reuses_an_existing_organization(self) -> None:
+        plan = self._business_plan()
+        target = get_user_model().objects.create_user(
+            username="existing-org-subscriber",
+            email="existing-org-subscriber@example.test",
+            password="test-password",
+        )
+        Organization.objects.create(
+            name="Existing Org",
+            slug="existing-org",
+            owner=target,
+            status=Organization.Status.ACTIVE,
+        )
+        Organization.objects.create(
+            name="Second Org",
+            slug="second-org",
+            owner=target,
+            status=Organization.Status.ACTIVE,
+        )
+
+        response = self._post_bulk_subscription_action(target)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Organization.objects.filter(owner=target).count(), 2)
+        self.assertEqual(
+            Subscription.objects.filter(
+                organization__owner=target,
+                plan=plan,
+            ).count(),
+            1,
+        )
+
+    def test_bulk_subscription_action_reports_missing_plan(self) -> None:
+        Plan.objects.filter(slug="business").delete()
+        target = get_user_model().objects.create_user(
+            username="missing-plan-subscriber",
+            email="missing-plan-subscriber@example.test",
+            password="test-password",
+        )
+
+        response = self._post_bulk_subscription_action(target, follow=True)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Business plan not found")
+        self.assertFalse(Organization.objects.filter(owner=target).exists())
+
+    def test_operational_models_are_registered_read_only(self) -> None:
+        from scanner.admin_site import admin_site
+        from scanner.models import (
+            Asset,
+            AuditLog,
+            FindingException,
+            ScanSchedule,
+            SsoConnection,
+            WebhookDelivery,
+            WebhookSubscription,
+        )
+
+        for model in (
+            Asset,
+            AuditLog,
+            FindingException,
+            ScanSchedule,
+            SsoConnection,
+            WebhookDelivery,
+            WebhookSubscription,
+        ):
+            with self.subTest(model=model.__name__):
+                self.assertIn(model, admin_site._registry)
+                model_admin = admin_site._registry[model]
+                self.assertFalse(model_admin.has_add_permission(None))
+                self.assertFalse(model_admin.has_change_permission(None))
+                self.assertFalse(model_admin.has_delete_permission(None))
+
+    def test_audit_admins_disallow_delete(self) -> None:
+        from scanner.admin_site import admin_site
+        from scanner.models import (
+            AdminChatMessage,
+            ApiKey,
+            ApiRequest,
+            CheckoutIntent,
+            ConsentRecord,
+            PaymentEvent,
+            TrafficEvent,
+        )
+
+        for model in (
+            AdminChatMessage,
+            ApiKey,
+            ApiRequest,
+            CheckoutIntent,
+            ConsentRecord,
+            PaymentEvent,
+            TrafficEvent,
+        ):
+            with self.subTest(model=model.__name__):
+                self.assertFalse(
+                    admin_site._registry[model].has_delete_permission(None)
+                )
+
+
 class NvdParserTests(SimpleTestCase):
     def test_parses_cross_product_metadata_and_ranges(self) -> None:
         item = {

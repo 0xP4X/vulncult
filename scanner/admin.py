@@ -1,10 +1,14 @@
 from __future__ import annotations
 
-from django.contrib import admin
+from datetime import timedelta
+
+from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import GroupAdmin, UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import Group
+from django.db.models import Count, Q
 from django.utils import timezone
+from django.utils.text import slugify
 
 from .admin_site import admin_site
 from .models import (
@@ -13,20 +17,27 @@ from .models import (
     ApiKey,
     AssessmentJob,
     ApiRequest,
+    Asset,
+    AuditLog,
     BillingRecord,
     CheckoutIntent,
     CheckResult,
     Finding,
+    FindingException,
     ConsentRecord,
     CustomerProfile,
     Lead,
     PaymentEvent,
     Plan,
     Run,
+    ScanSchedule,
+    SsoConnection,
     Subscription,
     Organization,
     OrganizationMembership,
     TrafficEvent,
+    WebhookDelivery,
+    WebhookSubscription,
 )
 
 # Use standard UserAdmin (2FA removed for now)
@@ -35,6 +46,20 @@ TWO_FACTOR_AVAILABLE = False
 
 
 User = get_user_model()
+
+
+class ReadOnlyAdmin(admin.ModelAdmin):
+    def get_readonly_fields(self, request, obj=None):
+        return tuple(field.name for field in self.model._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 class SubscriptionInline(admin.TabularInline):
@@ -60,31 +85,6 @@ class SubscriptionInline(admin.TabularInline):
     verbose_name_plural = "Subscriptions"
 
 
-class OrganizationAdmin(admin.ModelAdmin):
-    list_display = ("name", "slug", "status", "owner", "member_count", "created_at")
-    list_filter = ("status", "created_at")
-    search_fields = ("name", "slug", "owner__email")
-    readonly_fields = ("created_at", "updated_at")
-    inlines = [SubscriptionInline]
-
-    def member_count(self, obj):
-        return obj.member_count
-    member_count.short_description = "Members"
-
-
-class OrganizationMembershipAdmin(admin.ModelAdmin):
-    list_display = ("user", "organization", "role", "status", "invited_by", "joined_at", "created_at")
-    list_filter = ("role", "status", "organization")
-    search_fields = ("user__email", "organization__name", "organization__slug")
-    readonly_fields = ("created_at", "updated_at")
-    autocomplete_fields = ("organization", "user", "invited_by")
-    list_editable = ("role", "status")
-    list_filter = ("role", "status", "organization")
-
-    def has_add_permission(self, request):
-        return False
-
-
 class CustomUserAdmin(BaseUserAdmin):
     list_display = ("email", "username", "is_staff", "is_active", "date_joined")
     list_filter = ("is_staff", "is_active", "is_superuser")
@@ -101,41 +101,48 @@ class CustomUserAdmin(BaseUserAdmin):
 
     @admin.action(description="Create Business subscription for selected users")
     def create_subscription_for_user(self, request, queryset):
-        from django.utils import timezone
-        from datetime import timedelta
-        from scanner.models import Plan, Organization, OrganizationMembership, Subscription
-
         plan = Plan.objects.filter(slug="business").first()
         if not plan:
-            self.message_user(request, "Business plan not found", level="ERROR")
+            self.message_user(request, "Business plan not found", level=messages.ERROR)
             return
 
-        created = 0
+        provisioned = 0
+        created_subscriptions = 0
         for user in queryset:
-            # Create or get organization
-            org, created = Organization.objects.get_or_create(
-                owner=user,
-                defaults={
-                    "name": f"{user.get_full_name() or user.email}'s Organization",
-                    "slug": f"{user.username}-org",
-                    "status": Organization.Status.ACTIVE,
-                }
+            organization = (
+                Organization.objects.filter(owner=user)
+                .order_by("created_at")
+                .first()
             )
+            if organization is None:
+                base_slug = slugify(f"{user.get_username()}-org") or f"user-{user.pk}-org"
+                slug = base_slug
+                suffix = 2
+                while Organization.objects.filter(slug=slug).exists():
+                    slug = f"{base_slug}-{suffix}"
+                    suffix += 1
+                organization = Organization.objects.create(
+                    owner=user,
+                    name=(
+                        f"{user.get_full_name() or user.email or user.get_username()}"
+                        "'s Organization"
+                    ),
+                    slug=slug,
+                    status=Organization.Status.ACTIVE,
+                )
 
-            # Ensure membership
             OrganizationMembership.objects.get_or_create(
-                organization=created,
+                organization=organization,
                 user=user,
                 defaults={
                     "role": OrganizationMembership.Role.OWNER,
                     "status": OrganizationMembership.Status.ACTIVE,
                     "joined_at": timezone.now(),
-                }
+                },
             )
 
-            # Create subscription
-            Subscription.objects.get_or_create(
-                organization=created,
+            _, subscription_created = Subscription.objects.get_or_create(
+                organization=organization,
                 plan=plan,
                 defaults={
                     "status": Subscription.Status.ACTIVE,
@@ -145,11 +152,17 @@ class CustomUserAdmin(BaseUserAdmin):
                     "started_on": timezone.localdate(),
                     "current_period_end": timezone.localdate() + timedelta(days=30),
                     "seats": 1,
-                }
+                },
             )
-            created += 1
+            provisioned += 1
+            if subscription_created:
+                created_subscriptions += 1
 
-        self.message_user(request, f"Created subscriptions for {created} user(s)")
+        self.message_user(
+            request,
+            f"Provisioned Business subscriptions for {provisioned} user(s) "
+            f"({created_subscriptions} new).",
+        )
 
 
 # Replace default User admin with custom one that has subscription inline
@@ -223,24 +236,11 @@ class FindingAdmin(admin.ModelAdmin):
 
 
 @admin.register(ConsentRecord, site=admin_site)
-class ConsentRecordAdmin(admin.ModelAdmin):
+class ConsentRecordAdmin(ReadOnlyAdmin):
     list_display = ("kind", "granted", "user", "email", "version", "created_at")
     list_filter = ("kind", "granted", "version")
     search_fields = ("email", "user__email", "visitor_hash")
-    readonly_fields = (
-        "user",
-        "email",
-        "visitor_hash",
-        "kind",
-        "granted",
-        "version",
-        "user_agent",
-        "created_at",
-    )
     ordering = ("-created_at",)
-
-    def has_add_permission(self, request):
-        return False
 
 
 @admin.action(description="Mark selected advisories as reviewed")
@@ -341,21 +341,14 @@ class AdvisoryAdmin(admin.ModelAdmin):
 
 
 @admin.register(AdminChatMessage, site=admin_site)
-class AdminChatMessageAdmin(admin.ModelAdmin):
+class AdminChatMessageAdmin(ReadOnlyAdmin):
     list_display = ("author_name", "preview", "created_at")
     search_fields = ("author_name", "body")
-    readonly_fields = ("author", "author_name", "body", "created_at")
     ordering = ("-created_at",)
 
     @admin.display(description="Message")
     def preview(self, obj: AdminChatMessage) -> str:
         return obj.body[:90]
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
 
 
 @admin.register(Plan, site=admin_site)
@@ -601,7 +594,7 @@ class BillingRecordAdmin(admin.ModelAdmin):
 
 
 @admin.register(TrafficEvent, site=admin_site)
-class TrafficEventAdmin(admin.ModelAdmin):
+class TrafficEventAdmin(ReadOnlyAdmin):
     list_display = (
         "created_at",
         "kind",
@@ -613,84 +606,26 @@ class TrafficEventAdmin(admin.ModelAdmin):
     )
     list_filter = ("kind", "event_name", "is_bot", "status_code", "created_at")
     search_fields = ("path", "event_name", "label", "visitor_hash", "referrer_host")
-    readonly_fields = (
-        "kind",
-        "event_name",
-        "path",
-        "method",
-        "status_code",
-        "duration_ms",
-        "referrer_host",
-        "user_agent",
-        "visitor_hash",
-        "is_bot",
-        "label",
-        "metadata",
-        "created_at",
-    )
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
 
 
 @admin.register(PaymentEvent, site=admin_site)
-class PaymentEventAdmin(admin.ModelAdmin):
+class PaymentEventAdmin(ReadOnlyAdmin):
     list_display = ("received_at", "provider", "event_type", "status", "processed_at")
     list_filter = ("provider", "status", "event_type", "received_at")
     search_fields = ("event_id", "event_type", "error")
-    readonly_fields = (
-        "provider",
-        "event_id",
-        "event_type",
-        "status",
-        "payload",
-        "error",
-        "received_at",
-        "processed_at",
-    )
     date_hierarchy = "received_at"
     ordering = ("-received_at",)
 
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
 
 @admin.register(CheckoutIntent, site=admin_site)
-class CheckoutIntentAdmin(admin.ModelAdmin):
+class CheckoutIntentAdmin(ReadOnlyAdmin):
     list_display = ("reference", "user", "plan", "status", "amount", "currency", "created_at")
     list_filter = ("status", "provider", "currency", "created_at")
     search_fields = ("reference", "user__email", "plan__name")
-    readonly_fields = (
-        "id",
-        "user",
-        "plan",
-        "provider",
-        "reference",
-        "amount",
-        "currency",
-        "status",
-        "authorization_url",
-        "provider_transaction_id",
-        "subscription",
-        "metadata",
-        "created_at",
-        "completed_at",
-    )
     date_hierarchy = "created_at"
     ordering = ("-created_at",)
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
 
 
 @admin.action(description="Revoke selected API keys")
@@ -699,50 +634,38 @@ def revoke_api_keys(modeladmin, request, queryset):
 
 
 @admin.register(ApiKey, site=admin_site)
-class ApiKeyAdmin(admin.ModelAdmin):
+class ApiKeyAdmin(ReadOnlyAdmin):
     list_display = ("prefix", "user", "name", "is_active", "monthly_limit", "used", "last_used_at", "created_at")
     list_filter = ("is_active", "created_at")
     search_fields = ("prefix", "name", "user__email")
-    readonly_fields = (
-        "id",
-        "user",
-        "prefix",
-        "key_hash",
-        "name",
-        "scopes",
-        "monthly_limit",
-        "created_at",
-        "last_used_at",
-        "revoked_at",
-        "expires_at",
-    )
+    list_select_related = ("user",)
     ordering = ("-created_at",)
     actions = (revoke_api_keys,)
 
+    def get_queryset(self, request):
+        month_start = timezone.now().replace(
+            day=1, hour=0, minute=0, second=0, microsecond=0
+        )
+        return super().get_queryset(request).annotate(
+            used_this_month_count=Count(
+                "requests",
+                filter=Q(requests__created_at__gte=month_start),
+            )
+        )
+
     @admin.display(description="Used this month")
     def used(self, obj: ApiKey) -> int:
+        if hasattr(obj, "used_this_month_count"):
+            return obj.used_this_month_count
         return obj.usage_this_month()
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
 
 
 @admin.register(ApiRequest, site=admin_site)
-class ApiRequestAdmin(admin.ModelAdmin):
+class ApiRequestAdmin(ReadOnlyAdmin):
     list_display = ("key", "method", "path", "status_code", "duration_ms", "created_at")
     list_filter = ("status_code", "method", "created_at")
     search_fields = ("key__prefix", "path")
-    readonly_fields = ("key", "run", "method", "path", "status_code", "duration_ms", "created_at")
     ordering = ("-created_at",)
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
 
 
 @admin.register(CustomerProfile, site=admin_site)
@@ -761,10 +684,22 @@ class OrganizationAdmin(admin.ModelAdmin):
     list_filter = ("status", "created_at")
     search_fields = ("name", "slug", "owner__email")
     readonly_fields = ("created_at", "updated_at")
+    list_select_related = ("owner",)
+    inlines = [SubscriptionInline]
 
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(
+            active_members_count=Count(
+                "memberships",
+                filter=Q(memberships__status=OrganizationMembership.Status.ACTIVE),
+            )
+        )
+
+    @admin.display(description="Members")
     def member_count(self, obj):
+        if hasattr(obj, "active_members_count"):
+            return obj.active_members_count
         return obj.member_count
-    member_count.short_description = "Members"
 
 
 @admin.register(OrganizationMembership, site=admin_site)
@@ -775,9 +710,149 @@ class OrganizationMembershipAdmin(admin.ModelAdmin):
     readonly_fields = ("created_at", "updated_at")
     autocomplete_fields = ("organization", "user", "invited_by")
     list_editable = ("role", "status")
-    list_filter = ("role", "status", "organization")
 
     # Allow adding new memberships - creates the org/user link properly
     def has_add_permission(self, request):
         return True
+
+
+@admin.register(AuditLog, site=admin_site)
+class AuditLogAdmin(ReadOnlyAdmin):
+    list_display = (
+        "created_at",
+        "action",
+        "resource_type",
+        "resource_id",
+        "actor_type",
+        "actor_id",
+        "ip",
+    )
+    list_filter = ("action", "resource_type", "actor_type", "created_at")
+    search_fields = ("resource_id", "actor_id", "ip", "user_agent")
+    date_hierarchy = "created_at"
+    ordering = ("-created_at",)
+
+
+@admin.register(WebhookSubscription, site=admin_site)
+class WebhookSubscriptionAdmin(ReadOnlyAdmin):
+    list_display = (
+        "customer",
+        "event_type",
+        "url",
+        "is_active",
+        "delivery_attempts",
+        "last_delivered_at",
+        "created_at",
+    )
+    list_filter = ("event_type", "is_active", "created_at")
+    search_fields = ("customer__email", "customer__username", "url", "event_type")
+    list_select_related = ("customer",)
+    exclude = ("secret",)
+    ordering = ("-created_at",)
+
+
+@admin.register(WebhookDelivery, site=admin_site)
+class WebhookDeliveryAdmin(ReadOnlyAdmin):
+    list_display = (
+        "scheduled_at",
+        "subscription",
+        "event_type",
+        "status",
+        "attempt",
+        "last_status_code",
+        "delivered_at",
+    )
+    list_filter = ("status", "event_type", "scheduled_at")
+    search_fields = (
+        "subscription__customer__email",
+        "event_type",
+        "url",
+        "last_response",
+    )
+    list_select_related = ("subscription",)
+    date_hierarchy = "scheduled_at"
+    ordering = ("-scheduled_at",)
+
+
+@admin.register(ScanSchedule, site=admin_site)
+class ScanScheduleAdmin(ReadOnlyAdmin):
+    list_display = (
+        "owner",
+        "target",
+        "frequency",
+        "status",
+        "next_run_at",
+        "last_run_at",
+        "run_count",
+        "created_at",
+    )
+    list_filter = ("status", "frequency", "created_at")
+    search_fields = ("owner__email", "owner__username", "target", "last_error")
+    list_select_related = ("owner",)
+    date_hierarchy = "next_run_at"
+    ordering = ("next_run_at",)
+
+
+@admin.register(SsoConnection, site=admin_site)
+class SsoConnectionAdmin(ReadOnlyAdmin):
+    list_display = (
+        "provider_name",
+        "protocol",
+        "status",
+        "issuer_url",
+        "auto_provision",
+        "created_at",
+    )
+    list_filter = ("protocol", "status", "auto_provision")
+    search_fields = ("provider_name", "issuer_url", "client_id")
+    exclude = ("client_secret_hash",)
+    ordering = ("provider_name",)
+
+
+@admin.register(Asset, site=admin_site)
+class AssetAdmin(ReadOnlyAdmin):
+    list_display = (
+        "hostname",
+        "kind",
+        "owner",
+        "latest_risk",
+        "last_scanned_at",
+        "scan_count",
+        "authorized",
+    )
+    list_filter = ("kind", "latest_risk", "authorized", "last_scanned_at")
+    search_fields = ("hostname", "target", "label", "owner__email", "owner__username")
+    list_select_related = ("owner",)
+    date_hierarchy = "last_seen_at"
+    ordering = ("-last_seen_at",)
+
+
+@admin.register(FindingException, site=admin_site)
+class FindingExceptionAdmin(ReadOnlyAdmin):
+    list_display = (
+        "check_id",
+        "target_pattern",
+        "kind",
+        "status",
+        "owner",
+        "expires_at",
+        "effective_display",
+        "created_at",
+    )
+    list_filter = ("status", "kind", "scope", "created_at")
+    search_fields = (
+        "check_id",
+        "target_pattern",
+        "reason",
+        "owner__email",
+        "owner__username",
+        "approved_by",
+    )
+    list_select_related = ("owner",)
+    date_hierarchy = "created_at"
+    ordering = ("-created_at",)
+
+    @admin.display(boolean=True, description="Effective")
+    def effective_display(self, obj: FindingException) -> bool:
+        return obj.is_effective()
 
