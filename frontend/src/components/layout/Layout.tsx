@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Header } from './Header';
 import { Footer } from './Footer';
 import { CookieConsent } from '../CookieConsent';
+import { RouteProgress } from '../ui/PageLoader';
 
 function ScrollManager() {
   const location = useLocation();
@@ -38,7 +39,9 @@ export function Layout() {
       <ScrollManager />
       <Header />
       <main id="main-content" className="flex-1" tabIndex={-1}>
-        <Outlet />
+        <Suspense fallback={<RouteProgress />}>
+          <Outlet />
+        </Suspense>
       </main>
       {!isAccountPage && <Footer />}
       <CookieConsent />

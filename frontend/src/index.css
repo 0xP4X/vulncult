@@ -594,3 +594,19 @@
   .doc-cover .dc-move { transition: none; transform: none !important; }
   .group:hover .doc-cover .dc-blink { animation: none; }
 }
+
+/* ── Skeletons ─────────────────────────────────────────────────────── */
+.skeleton {
+  background:
+    linear-gradient(90deg, transparent 0, color-mix(in srgb, var(--surface) 70%, transparent) 50%, transparent 100%) no-repeat,
+    var(--surface-soft);
+  background-size: 40% 100%, auto;
+  background-position: -60% 0, 0 0;
+  animation: skeleton-sweep 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-sweep {
+  to { background-position: 160% 0, 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}

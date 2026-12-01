@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createPortal } from 'react-dom';
 import {
   Link,
   NavLink,
@@ -297,29 +296,39 @@ function AuthPanel({ next }: { next: string }) {
 }
 
 function AccountSkeleton() {
-  const [visible, setVisible] = useState(true);
+  // Mirrors the signed-in shell so the page settles in place instead of
+  // flashing a full-screen loader.
+  return (
+    <section className="py-6 sm:py-8" role="status" aria-busy="true" aria-label="Loading your workspace">
+      <Container>
+        <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-8">
+          <div className="hidden space-y-4 lg:block" aria-hidden="true">
+            <div className="skeleton h-[74px] rounded-sm" />
+            <div className="space-y-2 px-1">
+              {Array.from({ length: 9 }).map((_, i) => (
+                <div key={i} className="skeleton h-3.5 rounded-sm" style={{ width: `${55 + ((i * 17) % 35)}%` }} />
+              ))}
+            </div>
+          </div>
+          <SectionSkeleton />
+        </div>
+      </Container>
+    </section>
+  );
+}
 
-  useEffect(() => {
-    const timer = setTimeout(() => setVisible(false), 800);
-    return () => clearTimeout(timer);
-  }, []);
-
-  if (!visible) return null;
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-canvas"
-      role="status"
-      aria-label="Loading account dashboard"
-    >
-      <div className="breathing-dots" aria-hidden="true">
-        <span className="dot" />
-        <span className="dot" />
-        <span className="dot" />
-        <span className="dot" />
+function SectionSkeleton() {
+  return (
+    <div className="min-w-0 space-y-4" aria-hidden="true">
+      <div className="skeleton h-6 w-48 rounded-sm" />
+      <div className="skeleton h-4 w-80 max-w-full rounded-sm" />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="skeleton h-24 rounded-sm" />
+        <div className="skeleton h-24 rounded-sm" />
+        <div className="skeleton h-24 rounded-sm" />
       </div>
-    </div>,
-    document.body,
+      <div className="skeleton h-64 rounded-sm" />
+    </div>
   );
 }
 
@@ -377,9 +386,9 @@ export function AccountLayout() {
       ),
   });
 
-  if (session.isLoading) return createPortal(<AccountSkeleton />, document.body);
+  if (session.isLoading) return <AccountSkeleton />;
   if (!authenticated) return <AuthPanel next={next} />;
-  if (account.isLoading) return createPortal(<AccountSkeleton />, document.body);
+  if (account.isLoading) return <AccountSkeleton />;
   if (account.isError || !account.data) {
     return (
       <Container className="py-12">
@@ -467,7 +476,7 @@ export function AccountLayout() {
             </div>
           </aside>
 
-          <main className="min-w-0">
+          <div className="min-w-0">
             <nav
               className="mb-5 flex gap-1 overflow-x-auto rounded-sm border border-line bg-surface p-1 lg:hidden"
               aria-label="Account"
@@ -538,13 +547,15 @@ export function AccountLayout() {
               </div>
             ) : null}
 
-            <Outlet
-              context={{
-                account: data,
-                refresh: () => queryClient.invalidateQueries({ queryKey: ['account'] }),
-              } satisfies AccountContextValue}
-            />
-          </main>
+            <Suspense fallback={<SectionSkeleton />}>
+              <Outlet
+                context={{
+                  account: data,
+                  refresh: () => queryClient.invalidateQueries({ queryKey: ['account'] }),
+                } satisfies AccountContextValue}
+              />
+            </Suspense>
+          </div>
         </div>
       </Container>
     </section>

@@ -1,7 +1,6 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/layout/Layout';
-import { PageLoader, WithMinLoading } from './components/ui/PageLoader';
 
 const HomePage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.HomePage })));
 const ModulesPage = lazy(() =>
@@ -101,53 +100,46 @@ const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((module) => ({ default: module.NotFoundPage })),
 );
 
-function Page({ children }: { children: ReactNode }) {
-  return (
-    <WithMinLoading minMs={800} fallback={<PageLoader />}>
-      {children}
-    </WithMinLoading>
-  );
-}
 
 export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Page><HomePage /></Page>} />
+        <Route index element={<HomePage />} />
         <Route path="platform" element={<Navigate to="/modules" replace />} />
-        <Route path="modules" element={<Page><ModulesPage /></Page>} />
-        <Route path="pricing" element={<Page><PricingPage /></Page>} />
-        <Route path="contact-sales" element={<Page><ContactSalesPage /></Page>} />
-        <Route path="checkout/:plan" element={<Page><CheckoutPage /></Page>} />
-        <Route path="reset-password" element={<Page><PasswordResetPage /></Page>} />
-        <Route path="verify-email" element={<Page><VerifyEmailPage /></Page>} />
-        <Route path="account" element={<Page><AccountLayout /></Page>}>
-          <Route index element={<Page><AccountOverviewPage /></Page>} />
-          <Route path="new" element={<Page><NewAssessmentPage /></Page>} />
-          <Route path="reports" element={<Page><AccountReportsPage /></Page>} />
-          <Route path="findings" element={<Page><FindingsPage /></Page>} />
-          <Route path="assets" element={<Page><AssetsPage /></Page>} />
-          <Route path="exceptions" element={<Page><ExceptionsPage /></Page>} />
-          <Route path="schedules" element={<Page><SchedulesPage /></Page>} />
-          <Route path="audit" element={<Page><AuditPage /></Page>} />
-          <Route path="billing" element={<Page><BillingPage /></Page>} />
-          <Route path="api" element={<Page><ApiAccessPage /></Page>} />
-          <Route path="settings" element={<Page><SettingsPage /></Page>} />
-          <Route path="team" element={<Page><TeamPage /></Page>} />
-          <Route path="organization" element={<Page><OrganizationPage /></Page>} />
+        <Route path="modules" element={<ModulesPage />} />
+        <Route path="pricing" element={<PricingPage />} />
+        <Route path="contact-sales" element={<ContactSalesPage />} />
+        <Route path="checkout/:plan" element={<CheckoutPage />} />
+        <Route path="reset-password" element={<PasswordResetPage />} />
+        <Route path="verify-email" element={<VerifyEmailPage />} />
+        <Route path="account" element={<AccountLayout />}>
+          <Route index element={<AccountOverviewPage />} />
+          <Route path="new" element={<NewAssessmentPage />} />
+          <Route path="reports" element={<AccountReportsPage />} />
+          <Route path="findings" element={<FindingsPage />} />
+          <Route path="assets" element={<AssetsPage />} />
+          <Route path="exceptions" element={<ExceptionsPage />} />
+          <Route path="schedules" element={<SchedulesPage />} />
+          <Route path="audit" element={<AuditPage />} />
+          <Route path="billing" element={<BillingPage />} />
+          <Route path="api" element={<ApiAccessPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="team" element={<TeamPage />} />
+          <Route path="organization" element={<OrganizationPage />} />
         </Route>
-        <Route path="history" element={<Page><HistoryPage /></Page>} />
-        <Route path="intelligence" element={<Page><IntelligencePage /></Page>} />
-        <Route path="intelligence/:cveId" element={<Page><AdvisoryDetailPage /></Page>} />
-        <Route path="docs" element={<Page><DocsIndexPage /></Page>} />
-        <Route path="docs/:slug" element={<Page><DocsPage /></Page>} />
-        <Route path="mcp" element={<Page><McpPage /></Page>} />
-        <Route path="cli" element={<Page><CLIPage /></Page>} />
-        <Route path="legal" element={<Page><LegalIndexPage /></Page>} />
-        <Route path="legal/:slug" element={<Page><LegalDocumentPage /></Page>} />
-        <Route path="trust" element={<Page><TrustPage /></Page>} />
-        <Route path="runs/:id" element={<Page><RunPage /></Page>} />
-        <Route path="*" element={<Page><NotFoundPage /></Page>} />
+        <Route path="history" element={<HistoryPage />} />
+        <Route path="intelligence" element={<IntelligencePage />} />
+        <Route path="intelligence/:cveId" element={<AdvisoryDetailPage />} />
+        <Route path="docs" element={<DocsIndexPage />} />
+        <Route path="docs/:slug" element={<DocsPage />} />
+        <Route path="mcp" element={<McpPage />} />
+        <Route path="cli" element={<CLIPage />} />
+        <Route path="legal" element={<LegalIndexPage />} />
+        <Route path="legal/:slug" element={<LegalDocumentPage />} />
+        <Route path="trust" element={<TrustPage />} />
+        <Route path="runs/:id" element={<RunPage />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
   );

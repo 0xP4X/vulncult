@@ -1,56 +1,30 @@
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import './PageLoader.css';
 
-function PageLoaderInner() {
-  return createPortal(
-    <div className="page-loader" role="status" aria-label="Loading page">
-      <div className="breathing-dots" aria-hidden="true">
-        <span className="dot" />
-        <span className="dot" />
-        <span className="dot" />
-        <span className="dot" />
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
-export function WithMinLoading({
-  children,
-  minMs = 800,
-  fallback = <PageLoaderInner />,
-}: {
-  children: React.ReactNode;
-  minMs?: number;
-  fallback?: React.ReactNode;
-}) {
-  const [showFallback, setShowFallback] = useState(true);
-  const [minTimeElapsed, setMinTimeElapsed] = useState(false);
-  const [contentReady, setContentReady] = useState(false);
+/**
+ * Route-level loading indicator. Renders nothing for the first 150ms so fast
+ * navigations never flash a loader, then shows a thin scan line under the
+ * header while the page chunk loads. The page area keeps its height so the
+ * footer does not jump.
+ */
+export function RouteProgress({ label = 'Loading page' }: { label?: string }) {
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setMinTimeElapsed(true), minMs);
-    return () => clearTimeout(timer);
-  }, [minMs]);
-
-  useEffect(() => {
-    setContentReady(true);
+    const timer = window.setTimeout(() => setVisible(true), 150);
+    return () => window.clearTimeout(timer);
   }, []);
 
-  useEffect(() => {
-    if (minTimeElapsed && contentReady) {
-      setShowFallback(false);
-    }
-  }, [minTimeElapsed, contentReady]);
-
-  if (showFallback) {
-    return <>{fallback}</>;
-  }
-
-  return <>{children}</>;
-}
-
-export function PageLoader() {
-  return <PageLoaderInner />;
+  return (
+    <div className="min-h-[60vh]" role="status" aria-live="polite" aria-busy="true">
+      {visible ? (
+        <>
+          <div className="route-progress" aria-hidden="true">
+            <span className="route-progress-bar" />
+          </div>
+          <span className="sr-only">{label}</span>
+        </>
+      ) : null}
+    </div>
+  );
 }
