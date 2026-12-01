@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useState } from 'react';
 import type { Severity, TrendPoint } from '../../lib/types';
 import { cn, formatDay } from '../../lib/utils';
 
@@ -34,132 +34,133 @@ function downsampleDaily(data: TrendPoint[], maxPoints = 90): TrendPoint[] {
   return buckets;
 }
 
+function count(n: number, word: string) {
+  return `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+}
+
 export function TrendChart({ data }: { data: TrendPoint[] }) {
-  const gradientId = useId().replace(/:/g, '');
   const series = downsampleDaily(data);
+  const [hover, setHover] = useState<number | null>(null);
   const width = 640;
-  const height = 190;
-  const left = 6;
-  const right = 6;
-  const top = 12;
-  const bottom = 28;
-  const chartWidth = width - left - right;
-  const chartHeight = height - top - bottom;
+  const height = 196;
+  const top = 14;
+  const baseline = 150;
+  const chartHeight = baseline - top;
+  const n = Math.max(series.length, 1);
+  const slot = width / n;
+  const barWidth = Math.max(2, Math.min(14, slot * 0.58));
   const maxFindings = Math.max(1, ...series.map((point) => point.findings));
-  const maxScans = Math.max(1, ...series.map((point) => point.scans));
-  const step = series.length > 1 ? chartWidth / (series.length - 1) : chartWidth;
-  const points = series.map((point, index) => {
-    const x = left + index * step;
-    const y = top + chartHeight - (point.findings / maxFindings) * chartHeight;
-    return { ...point, x, y };
-  });
-  const line = points.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ');
-  const area = points.length
-    ? `M ${points[0].x.toFixed(1)} ${top + chartHeight} L ${points
-        .map((point) => `${point.x.toFixed(1)} ${point.y.toFixed(1)}`)
-        .join(' L ')} L ${points[points.length - 1].x.toFixed(1)} ${top + chartHeight} Z`
-    : '';
-  const barWidth = Math.max(1.5, Math.min(6, chartWidth / Math.max(1, series.length) / 2.6));
-  const showDots = points.length <= 45;
-  const labelIndexes = series.length
-    ? Array.from(new Set([0, Math.floor((series.length - 1) / 2), series.length - 1]))
-    : [];
   const totals = data.reduce(
     (result, point) => ({ scans: result.scans + point.scans, findings: result.findings + point.findings }),
     { scans: 0, findings: 0 },
   );
+  const fmt = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short' });
+  const labelIndexes = series.length ? Array.from(new Set([0, Math.floor((series.length - 1) / 2), series.length - 1])) : [];
+  const active = hover !== null ? series[hover] : null;
 
   return (
-    <figure>
+    <figure className="relative">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-4 text-[0.66rem] font-semibold text-muted">
+        <div className="flex items-center gap-4 text-[0.7rem] font-medium text-muted">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-brand-500" />
+            <span className="h-2.5 w-1.5 rounded-[1px] bg-brand-500" />
             Findings
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-sm bg-brand-500/25" />
+            <span className="size-1.5 rounded-full bg-brand-300" />
             Scans
           </span>
         </div>
-        <p className="text-[0.66rem] text-muted">
-          {totals.findings.toLocaleString()} findings · {totals.scans.toLocaleString()} scans
+        <p className="text-[0.7rem] tabular-nums text-muted" aria-live="polite">
+          {active
+            ? `${fmt.format(new Date(active.date))}: ${count(active.findings, 'finding')}, ${count(active.scans, 'scan')}`
+            : `${count(totals.findings, 'finding')}, ${count(totals.scans, 'scan')}`}
         </p>
       </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label={`Findings and scan activity for the last ${data.length} days`}
-        className="h-[170px] w-full overflow-visible sm:h-[190px]"
+        className="h-[176px] w-full sm:h-[196px]"
+        aria-hidden="true"
+        onMouseLeave={() => setHover(null)}
       >
-        <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" className="text-brand-500" stopColor="currentColor" stopOpacity="0.22" />
-            <stop offset="100%" className="text-brand-500" stopColor="currentColor" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {[0, 0.5, 1].map((fraction) => (
+        {[0, 0.5].map((fraction) => (
           <line
             key={fraction}
-            x1={left}
-            x2={width - right}
+            x1={0}
+            x2={width}
             y1={top + chartHeight * fraction}
             y2={top + chartHeight * fraction}
             className="stroke-line"
-            strokeWidth="1"
-            strokeDasharray={fraction === 0 ? undefined : '3 5'}
+            strokeDasharray="3 5"
           />
         ))}
-        {points.map((point) => {
-          const barHeight = (point.scans / maxScans) * 28;
-          return (
-            <rect
-              key={`bar-${point.date}`}
-              x={point.x - barWidth / 2}
-              y={top + chartHeight - barHeight}
-              width={barWidth}
-              height={barHeight}
-              rx="1"
-              className="fill-brand-500/20"
-            >
-              <title>{`${formatDay(point.date)}: ${point.scans} scans`}</title>
-            </rect>
-          );
-        })}
-        {area ? <path d={area} fill={`url(#${gradientId})`} /> : null}
-        {line ? (
-          <polyline
-            points={line}
-            fill="none"
-            className="stroke-brand-500"
-            strokeWidth="2.5"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-        ) : null}
-        {showDots ? points.map((point) => (
-          <circle key={`dot-${point.date}`} cx={point.x} cy={point.y} r="3" className="fill-surface stroke-brand-500" strokeWidth="2">
-            <title>{`${formatDay(point.date)}: ${point.findings} findings, ${point.scans} scans`}</title>
-          </circle>
-        )) : null}
-        {labelIndexes.map((index) => {
-          const point = points[index];
-          return (
-            <text
-              key={`label-${index}`}
-              x={point.x}
-              y={height - 6}
-              textAnchor={index === 0 ? 'start' : index === data.length - 1 ? 'end' : 'middle'}
-              className="fill-muted text-[10px]"
-            >
-              {new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short' }).format(new Date(point.date))}
-            </text>
-          );
-        })}
-        <text x={left} y={top + 4} className="fill-muted text-[10px]">
-          {maxFindings} max
+        <line x1={0} x2={width} y1={baseline} y2={baseline} className="stroke-line-strong" />
+        <text x={2} y={top - 3} className="fill-muted text-[10px]">
+          {maxFindings}
         </text>
+        {series.map((point, i) => {
+          const cx = slot * i + slot / 2;
+          const h = point.findings ? Math.max(3, (point.findings / maxFindings) * chartHeight) : 0;
+          const on = hover === i;
+          return (
+            <g key={point.date} onMouseEnter={() => setHover(i)}>
+              <rect x={slot * i} y={top} width={slot} height={height - top} fill={on ? 'var(--surface-soft)' : 'transparent'} />
+              {h ? (
+                <rect
+                  x={cx - barWidth / 2}
+                  y={baseline - h}
+                  width={barWidth}
+                  height={h}
+                  rx="1.5"
+                  className={on ? 'fill-brand-600' : 'fill-brand-500'}
+                />
+              ) : (
+                <line x1={cx - barWidth / 2} x2={cx + barWidth / 2} y1={baseline} y2={baseline} className="stroke-line-strong" strokeWidth="2" />
+              )}
+              {Array.from({ length: Math.min(point.scans, 3) }).map((_, k) => (
+                <circle key={k} cx={cx} cy={baseline + 8 + k * 6} r="2" className="fill-brand-300" />
+              ))}
+              {point.scans > 3 ? (
+                <text x={cx} y={baseline + 30} textAnchor="middle" className="fill-muted text-[8px]">
+                  {point.scans}
+                </text>
+              ) : null}
+            </g>
+          );
+        })}
+        {labelIndexes.map((i) => (
+          <text
+            key={`l-${i}`}
+            x={slot * i + slot / 2}
+            y={height - 4}
+            textAnchor={i === 0 ? 'start' : i === series.length - 1 ? 'end' : 'middle'}
+            className="fill-muted text-[10px]"
+          >
+            {fmt.format(new Date(series[i].date))}
+          </text>
+        ))}
       </svg>
+      <table className="sr-only">
+        <caption>Findings and scans per day</caption>
+        <thead>
+          <tr>
+            <th>Day</th>
+            <th>Findings</th>
+            <th>Scans</th>
+          </tr>
+        </thead>
+        <tbody>
+          {series
+            .filter((point) => point.findings || point.scans)
+            .map((point) => (
+              <tr key={point.date}>
+                <td>{formatDay(point.date)}</td>
+                <td>{point.findings}</td>
+                <td>{point.scans}</td>
+              </tr>
+            ))}
+        </tbody>
+      </table>
     </figure>
   );
 }
