@@ -1,16 +1,13 @@
-import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
-import type { Plan, ScanProfile, VerifyPayload } from '../lib/types';
+import type { Plan } from '../lib/types';
 import { cn } from '../lib/utils';
 import { Container } from '../components/ui/Container';
 import { SectionHeading } from '../components/ui/SectionHeading';
 import { ButtonAnchor, ButtonLink } from '../components/ui/Button';
-import { ScanForm } from '../components/ScanForm';
-import { saveRunLocally } from '../lib/history';
-import { ScanProgressScreen } from '../components/ui/ScanProgressScreen';
 import { AssessmentMap } from '../components/graphics/AssessmentMap';
+import { ScanConsole } from '../components/ScanConsole';
 import {
   BoundedGlyph,
   EvidenceGlyph,
@@ -144,7 +141,7 @@ function fallbackPlans(): Plan[] {
 }
 
 export function HomePage() {
-  const navigate = useNavigate();
+  const [scanning, setScanning] = useState(false);
 
   const sessionQuery = useQuery({
     queryKey: ['auth-session'],
@@ -164,69 +161,12 @@ export function HomePage() {
     retry: false,
   });
 
-  const [jobId, setJobId] = useState(() => window.sessionStorage.getItem('vulncult.activeAssessment') ?? '');
-  const queryClient = useQueryClient();
-
-  const mutation = useMutation({
-    mutationFn: api.verify,
-    onSuccess: (run) => {
-      saveRunLocally(run);
-      navigate(`/runs/${run.id}`);
-    },
-  });
-
-  const queueMutation = useMutation({
-    mutationFn: (p: VerifyPayload) => api.createAssessment(p),
-    onSuccess: (job) => {
-      window.sessionStorage.setItem('vulncult.activeAssessment', job.id);
-      setJobId(job.id);
-    },
-  });
-
-  const job = useQuery({
-    queryKey: ['assessment-job', jobId],
-    queryFn: () => api.assessmentJob(jobId),
-    enabled: Boolean(jobId),
-    refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      return status === 'succeeded' || status === 'failed' ? false : 1500;
-    },
-  });
-
-  const cancelMutation = useMutation({
-    mutationFn: (id: string) => api.cancelAssessment(id),
-    onSuccess: () => {
-      window.sessionStorage.removeItem('vulncult.activeAssessment');
-      setJobId('');
-      queryClient.invalidateQueries({ queryKey: ['assessment-job'] });
-    },
-  });
-
-  useEffect(() => {
-    if (job.data?.status === 'succeeded' && job.data.run_id) {
-      window.sessionStorage.removeItem('vulncult.activeAssessment');
-      navigate(`/runs/${job.data.run_id}`);
-    }
-  }, [job.data, navigate]);
-
   const modules = modulesQuery.data?.modules ?? [];
   const fullAccess = Boolean(sessionQuery.data?.entitlements?.full_report);
-  const availableProfiles: ScanProfile[] = fullAccess
-    ? ['full', 'web', 'transport', 'exposure', 'email', 'edge', 'infrastructure', 'php']
-    : ['free'];
   const featuredModules = featuredModuleIds
     .map((id) => modules.find((module) => module.id === id))
     .filter((module): module is (typeof modules)[number] => Boolean(module));
   const plans = plansQuery.data?.plans?.length ? plansQuery.data.plans : fallbackPlans();
-
-  function handleRun(payload: VerifyPayload) {
-    mutation.reset();
-    mutation.mutate(payload);
-  }
-
-  function handleQueue(payload: VerifyPayload) {
-    queueMutation.mutate(payload);
-  }
 
   function planPath(plan: Plan) {
     if (plan.slug === 'business') return '/checkout/business';
@@ -234,14 +174,19 @@ export function HomePage() {
     return '/#scanner';
   }
 
-  const coverageDescription = modules.length
-    ? `${modules.length} modules across web, transport, exposure and runtime layers.`
-    : 'Bounded modules across web, transport, exposure and runtime layers.';
+  const coverageDescription = '27 modules across web, transport, exposure, edge, email and runtime layers.';
 
   return (
     <>
       <section id="scanner" className="instrument-grid scroll-mt-24 border-b border-line bg-surface">
-        <Container className="relative grid gap-8 py-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-12 lg:py-14 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <Container
+          className={cn(
+            'relative grid gap-8 py-10 lg:py-14',
+            scanning
+              ? 'max-w-3xl'
+              : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-12 xl:grid-cols-[minmax(0,1fr)_24rem]',
+          )}
+        >
           <div className="min-w-0">
           <h1 className="max-w-2xl text-balance font-display text-[1.625rem] font-semibold leading-[1.15] tracking-[-0.01em] text-ink sm:text-[2rem]">
             Vulnerability scanning with evidence.
@@ -251,29 +196,18 @@ export function HomePage() {
             every finding shows what was actually observed.
           </p>
 
-          <ScanForm
+          <ScanConsole
             key={sessionQuery.data?.authenticated ? 'authenticated' : 'anonymous'}
-            loading={mutation.isPending || job.isLoading || Boolean(job.data?.status && !['succeeded', 'failed'].includes(job.data.status))}
-            serverError={mutation.isError ? mutation.error.message : job.data?.status === 'failed' ? job.data.error || 'The assessment failed.' : null}
-            onRun={fullAccess ? handleQueue : handleRun}
-            profiles={availableProfiles}
-            initialProfile={fullAccess ? 'full' : 'free'}
+            className="mt-6"
+            fullAccess={fullAccess}
+            upgradePrice={plans.find((plan) => plan.slug === 'business')?.price}
+            onPhaseChange={(phase) => setScanning(phase !== 'idle')}
           />
-
-          {job.data && job.data.status && !['succeeded', 'failed'].includes(job.data.status) ? (
-            <ScanProgressScreen
-              progress={job.data.progress}
-              stage={job.data.stage}
-              currentModule={job.data.current_module}
-              totalModules={job.data.total_modules}
-              estimatedTimeRemaining={job.data.estimated_time_remaining}
-              modulesCompleted={job.data.modules_completed}
-              onCancel={() => cancelMutation.mutate(jobId)}
-            />
-          ) : null}
           </div>
 
-          <AssessmentMap className="mx-auto w-full max-w-sm lg:sticky lg:top-24 lg:mt-1 lg:max-w-none" />
+          {scanning ? null : (
+            <AssessmentMap className="mx-auto w-full max-w-sm lg:sticky lg:top-24 lg:mt-1 lg:max-w-none" />
+          )}
         </Container>
       </section>
 

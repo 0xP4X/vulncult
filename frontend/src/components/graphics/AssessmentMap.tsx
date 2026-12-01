@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '../../lib/utils';
+import { ModuleRing } from './ModuleRing';
 
 type Outcome = 'pass' | 'critical' | 'high' | 'medium' | 'low';
 
@@ -42,15 +43,6 @@ const outcomeLabel: Record<Outcome, string> = {
 
 const STEP_MS = 1150;
 const HOLD_STEPS = 4; // pause on the finished map before restarting
-const C = 170; // centre
-const R = 128; // module ring radius
-const HOST_R = 38;
-const NODE_R = 15;
-
-function nodePosition(i: number) {
-  const angle = (i / checks.length) * Math.PI * 2 - Math.PI / 2;
-  return { x: C + R * Math.cos(angle), y: C + R * Math.sin(angle), angle };
-}
 
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(
@@ -121,109 +113,15 @@ export function AssessmentMap({ className }: { className?: string }) {
         </span>
       </div>
 
-      <svg viewBox="0 0 340 340" className="block w-full" aria-hidden="true">
-        <defs>
-          <radialGradient id="am-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="var(--brand-400)" stopOpacity="0.16" />
-            <stop offset="100%" stopColor="var(--brand-400)" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-
-        {/* Layer rings */}
-        <circle cx={C} cy={C} r={R + 30} fill="none" stroke="var(--line)" strokeDasharray="2 5" />
-        <circle cx={C} cy={C} r={R} fill="none" stroke="var(--line)" />
-        <circle cx={C} cy={C} r={R - 52} fill="none" stroke="var(--line)" strokeDasharray="2 5" />
-        <circle cx={C} cy={C} r={R + 10} fill="url(#am-glow)" />
-
-        {/* Probe lines */}
-        {checks.map((check, i) => {
-          const { x, y, angle } = nodePosition(i);
-          const x1 = C + HOST_R * Math.cos(angle);
-          const y1 = C + HOST_R * Math.sin(angle);
-          const x2 = x - NODE_R * Math.cos(angle);
-          const y2 = y - NODE_R * Math.sin(angle);
-          const len = Math.hypot(x2 - x1, y2 - y1);
-          const state = i < current ? 'resolved' : i === current ? 'probing' : 'idle';
-          return (
-            <line
-              key={check.short}
-              x1={x1}
-              y1={y1}
-              x2={x2}
-              y2={y2}
-              strokeDasharray={len}
-              strokeDashoffset={state === 'idle' ? len : 0}
-              className={cn('am-probe', `am-probe-${state}`)}
-              stroke={state === 'resolved' ? outcomeColor[check.outcome] : 'var(--brand-400)'}
-              strokeOpacity={state === 'resolved' ? 0.55 : 1}
-            />
-          );
-        })}
-
-        {/* Host */}
-        <circle cx={C} cy={C} r={HOST_R} fill="var(--surface)" stroke="var(--brand-500)" strokeWidth="1.5" />
-        <circle cx={C} cy={C} r={HOST_R - 6} fill="none" stroke="var(--brand-200)" strokeDasharray="1 3" className="am-host-ring" />
-        <path
-          d={`M${C - 12} ${C - 9}h24v18h-24z M${C - 12} ${C - 3}h24 M${C - 8} ${C - 6}h1 M${C - 5} ${C - 6}h1`}
-          fill="none"
-          stroke="var(--brand-500)"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-
-        {/* Module nodes */}
-        {checks.map((check, i) => {
-          const { x, y } = nodePosition(i);
-          const state = i < current ? 'resolved' : i === current ? 'probing' : 'idle';
-          const color = state === 'resolved' ? outcomeColor[check.outcome] : state === 'probing' ? 'var(--brand-500)' : 'var(--line-strong)';
-          return (
-            <g key={check.short}>
-              {state === 'probing' ? (
-                <circle cx={x} cy={y} r={NODE_R} fill="none" stroke="var(--brand-400)" className="am-pulse" />
-              ) : null}
-              <circle
-                cx={x}
-                cy={y}
-                r={NODE_R}
-                fill={state === 'resolved' ? `color-mix(in srgb, ${color} 14%, var(--surface))` : 'var(--surface)'}
-                stroke={color}
-                strokeWidth={state === 'idle' ? 1 : 1.5}
-                className="am-node"
-              />
-              {state === 'resolved' ? (
-                check.outcome === 'pass' ? (
-                  <path
-                    d={`M${x - 5} ${y}l3.5 3.5l6.5 -7`}
-                    fill="none"
-                    stroke={color}
-                    strokeWidth="1.75"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="am-mark"
-                  />
-                ) : (
-                  <g className="am-mark" stroke={color} strokeWidth="2" strokeLinecap="round">
-                    <path d={`M${x} ${y - 6}v6.5`} />
-                    <path d={`M${x} ${y + 5}v0.5`} />
-                  </g>
-                )
-              ) : (
-                <text
-                  x={x}
-                  y={y + 3}
-                  textAnchor="middle"
-                  className="font-mono"
-                  fontSize="7.5"
-                  fill={state === 'probing' ? 'var(--brand-500)' : 'var(--muted)'}
-                >
-                  {check.short}
-                </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
+      <ModuleRing
+        nodes={checks.map((check, i) => ({
+          key: check.short,
+          short: check.short,
+          state: i < current ? 'done' : i === current ? 'probing' : 'idle',
+          color: outcomeColor[check.outcome],
+          mark: check.outcome === 'pass' ? 'check' : 'alert',
+        }))}
+      />
 
       <div className="border-t border-line bg-surface-soft/50 px-4 py-3">
         <div className="mb-2 flex items-baseline justify-between text-[0.72rem] text-muted">
