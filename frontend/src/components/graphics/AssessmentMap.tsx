@@ -10,8 +10,8 @@ interface Check {
   outcome: Outcome;
 }
 
-// A representative run against a fictional host. Mirrors the nine
-// non-destructive modules the free + business profiles actually run.
+// A representative run against a fictional host, showing nine of the
+// 27 non-destructive modules so the ring stays legible.
 const checks: Check[] = [
   { module: 'Security headers', short: 'HDR', evidence: 'content-security-policy: not set', outcome: 'medium' },
   { module: 'Cookies', short: 'CKE', evidence: 'session: Secure; HttpOnly; SameSite=Lax', outcome: 'pass' },
@@ -109,7 +109,7 @@ export function AssessmentMap({ className }: { className?: string }) {
       ref={rootRef}
       className={cn('assessment-map surface-card overflow-hidden', className)}
       role="img"
-      aria-label="Illustration: VulnCult runs nine non-destructive checks against a host and records evidence for each result."
+      aria-label="Illustration: VulnCult runs non-destructive checks against a host and records evidence for each result."
     >
       <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
         <span className="font-mono text-[0.75rem] text-muted-strong">app.example.com</span>

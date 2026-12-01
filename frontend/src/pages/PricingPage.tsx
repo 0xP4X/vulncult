@@ -79,7 +79,7 @@ const fallbackPlans: Plan[] = [
 
 const comparison = [
   ['Checks per day', '1 limited check', 'Unlimited', 'Unlimited'],
-  ['Assessment modules', 'Headers + cookies', 'All 9', 'All 9'],
+  ['Assessment modules', 'Headers + cookies', 'All 27', 'All 27'],
   ['Report findings', '1 visible finding', 'Full set', 'Full set'],
   ['Evidence and remediation', 'Preview only', 'Included', 'Included'],
   ['PDF and JSON exports', '—', 'Included', 'Included'],

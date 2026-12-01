@@ -48,7 +48,7 @@ const homeFaqs = [
   {
     question: 'What does a VulnCult assessment check?',
     answer:
-      'Nine modules: headers, cookies, CORS, HTTP methods, server disclosure, directory listing, TLS, sensitive files, PHP runtime. All non-destructive, authorized targets only.',
+      '27 modules across web policy, transport, exposure, edge, email and runtime: security headers, cookies, CORS, TLS, sensitive files, email authentication and more. All non-destructive, authorized targets only.',
   },
   {
     question: 'Is the free check really free?',
