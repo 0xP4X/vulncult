@@ -2,10 +2,10 @@ import { Notice } from '../components/ui/Notice';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { MagnifyingGlass } from '@phosphor-icons/react';
 import { api } from '../lib/api';
 import { Container } from '../components/ui/Container';
 import { DocCover } from '../components/graphics/DocCovers';
+import { SearchInput } from '../components/SearchInput';
 
 export function DocsIndexPage() {
   const [query, setQuery] = useState('');
@@ -42,17 +42,12 @@ export function DocsIndexPage() {
             integration.
           </p>
 
-          <label className="mt-6 flex max-w-md items-center gap-2.5 rounded border border-line bg-surface px-4 py-3 shadow-soft focus-within:border-brand-300 focus-within:ring-4 focus-within:ring-brand-500/10">
-            <MagnifyingGlass size={16} className="shrink-0 text-muted" aria-hidden="true" />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search documentation"
-              aria-label="Search documentation"
-              className="w-full bg-transparent text-[0.88rem] font-medium text-ink outline-none placeholder:text-muted/70"
-            />
-          </label>
+          <SearchInput
+            className="mt-6"
+            value={query}
+            onChange={setQuery}
+            placeholder="Search documentation"
+          />
         </Container>
       </section>
 

@@ -1,3 +1,4 @@
+import { ClipboardText } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
@@ -161,8 +162,8 @@ export function AssessmentBriefPanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-50 text-brand-600 dark:bg-white/5 dark:text-brand-300">
-            
-          </span>
+          <ClipboardText size={20} aria-hidden="true" />
+        </span>
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2

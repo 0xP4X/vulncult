@@ -6,26 +6,41 @@ import { Container } from '../components/ui/Container';
 import { PageHero } from '../components/ui/PageHero';
 import { SectionHeading } from '../components/ui/SectionHeading';
 import { ModuleGrid } from '../components/ModuleGrid';
+import { profileMeta } from '../components/ScanForm';
+import type { ScanProfile } from '../lib/types';
 import { ButtonLink } from '../components/ui/Button';
 
-const profiles: Array<{ name: string; description: string }> = [
-  {
-    name: 'Full assessment',
-    description: 'Every module in the catalog. Recommended for initial and periodic reviews.',
-  },
-  {
-    name: 'Web application',
-    description: 'Headers, cookies, CORS, methods, disclosure and directory listing.',
-  },
-  {
-    name: 'Infrastructure',
-    description: 'Transport security, method exposure, server banners and sensitive files.',
-  },
-  {
-    name: 'PHP runtime',
-    description: 'Runtime version exposure and PHP2Shell CVE checks only.',
-  },
-];
+const featuredProfiles: ScanProfile[] = ['full', 'web', 'transport', 'exposure'];
+
+const ADVANCED = new Set(['Network', 'Active', 'AI code']);
+
+/** One dot per catalog module; the profile's modules are lit. */
+function CoverageDial({ all, included }: { all: string[]; included: Set<string> }) {
+  const r = 22;
+  return (
+    <svg viewBox="0 0 56 56" className="size-14 shrink-0" aria-hidden="true">
+      <circle cx="28" cy="28" r={r} fill="none" stroke="var(--line)" strokeDasharray="1 3" />
+      {all.map((id, i) => {
+        const a = (i / all.length) * Math.PI * 2 - Math.PI / 2;
+        const on = included.has(id);
+        return (
+          <circle
+            key={id}
+            cx={28 + r * Math.cos(a)}
+            cy={28 + r * Math.sin(a)}
+            r={on ? 2.1 : 1.4}
+            fill={on ? 'var(--brand-500)' : 'var(--line-strong)'}
+            opacity={on ? 1 : 0.55}
+          />
+        );
+      })}
+      <text x="28" y="31.5" textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--ink)">
+        {included.size}
+      </text>
+    </svg>
+  );
+}
+
 
 const steps: Array<{ number: string; title: string; text: string }> = [
   {
@@ -58,7 +73,9 @@ export function ModulesPage() {
     queryFn: api.modules,
     staleTime: 5 * 60_000,
   });
-  const moduleCount = modules.data?.modules.length;
+  const catalog = modules.data?.modules ?? [];
+  const externalIds = catalog.filter((m) => !ADVANCED.has(m.category)).map((m) => m.id);
+  const advancedCount = catalog.length - externalIds.length;
 
   return (
     <>
@@ -66,24 +83,26 @@ export function ModulesPage() {
         eyebrow="Module catalog"
         title="A structured catalog of security checks."
         description={
-          moduleCount
-            ? `${moduleCount} modules across web, transport, exposure and runtime layers. PHP2Shell is one runtime module. All checks are bounded and evidence-based.`
-            : 'Bounded modules across web, transport, exposure and runtime layers. PHP2Shell is one runtime module.'
+          catalog.length
+            ? `${externalIds.length} external modules across web, transport, exposure, edge, email and runtime${advancedCount ? `, plus ${advancedCount} network, active and AI-code checks` : ''}. Every check is bounded and records its evidence.`
+            : '27 external modules across web, transport, exposure, edge, email and runtime. Every check is bounded and records its evidence.'
         }
       />
 
       <section className="border-b border-line bg-surface">
         <Container className="grid gap-4 py-8 sm:grid-cols-2 lg:grid-cols-4">
-          {profiles.map((profile) => (
-            <div key={profile.name} className="surface-card p-4 flex gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-brand-50 text-brand-600 dark:bg-white/5 dark:text-brand-300">
-              </span>
-              <div>
-                <p className="text-[0.8rem] font-semibold text-ink">{profile.name}</p>
-                <p className="mt-0.5 text-[0.78rem] leading-5 text-muted">{profile.description}</p>
+          {featuredProfiles.map((key) => {
+            const ids = key === 'full' ? externalIds : modules.data?.profiles?.[key] ?? [];
+            return (
+              <div key={key} className="surface-card flex gap-3 p-4">
+                <CoverageDial all={externalIds.length ? externalIds : ids} included={new Set(ids)} />
+                <div>
+                  <p className="text-[0.8rem] font-semibold text-ink">{profileMeta[key].name}</p>
+                  <p className="mt-0.5 text-[0.78rem] leading-5 text-muted">{profileMeta[key].summary}</p>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </Container>
       </section>
 
@@ -125,8 +144,6 @@ export function ModulesPage() {
               >
                 <span className="pointer-events-none absolute -right-2 -top-5 font-display text-[5.5rem] font-bold tracking-tighter text-brand-500/[0.06]">
                   {step.number}
-                </span>
-                <span className="relative flex h-10 w-10 items-center justify-center rounded-sm bg-navy-900 text-white dark:bg-white/10">
                 </span>
                 <span className="relative mt-4 block text-[0.72rem] font-semibold tracking-normal text-brand-600 dark:text-brand-400">
                   Step {step.number}

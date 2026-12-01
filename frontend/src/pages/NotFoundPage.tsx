@@ -1,3 +1,4 @@
+import { Compass } from '@phosphor-icons/react';
 import { Link } from 'react-router-dom';
 import { Container } from '../components/ui/Container';
 import { ButtonLink } from '../components/ui/Button';
@@ -7,7 +8,7 @@ export function NotFoundPage() {
     <section className="py-24">
       <Container className="flex flex-col items-center text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-md bg-brand-50 text-brand-600 dark:bg-white/5 dark:text-brand-300">
-          
+          <Compass size={26} aria-hidden="true" />
         </span>
         <p className="mt-6 text-[0.7rem] font-bold tracking-[0.04em] text-brand-600 dark:text-brand-400">
           404

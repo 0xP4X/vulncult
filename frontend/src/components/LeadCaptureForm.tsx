@@ -1,3 +1,4 @@
+import { Check } from '@phosphor-icons/react';
 import { useRef, useState, type FormEvent } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { api } from '../lib/api';
@@ -64,7 +65,7 @@ export function LeadCaptureForm({
     return (
       <div className="flex flex-col items-start rounded-md border border-emerald-200 bg-emerald-50 p-6 dark:border-emerald-500/25 dark:bg-emerald-500/10">
         <span className="flex h-11 w-11 items-center justify-center rounded bg-emerald-600 text-white">
-          
+          <Check size={22} aria-hidden="true" />
         </span>
         <h3 className="mt-4 font-display text-xl font-bold tracking-tight text-ink">
           Request received.

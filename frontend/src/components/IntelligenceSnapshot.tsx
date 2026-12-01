@@ -1,3 +1,4 @@
+import { Crosshair } from '@phosphor-icons/react';
 import { Link } from 'react-router-dom';
 import type { AdvisoryStats } from '../lib/types';
 import { cn } from '../lib/utils';
@@ -55,8 +56,8 @@ export function IntelligenceSnapshot({
         <div className="flex items-center justify-between gap-4 border-b border-line px-5 py-4">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-500/30">
-              
-            </span>
+          <Crosshair size={18} aria-hidden="true" />
+        </span>
             <div className="leading-tight">
               <p className="text-sm font-bold text-ink">Intelligence</p>
               <p className="mt-0.5 text-[0.68rem] font-semibold tracking-[0.04em] text-muted">

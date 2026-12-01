@@ -3,15 +3,6 @@ import type { ModuleInfo } from '../lib/types';
 import { cn } from '../lib/utils';
 import { Dot, SeverityBadge } from './ui/Badge';
 
-const filters = [
-  { label: 'All', value: 'all' },
-  { label: 'Web', value: 'web' },
-  { label: 'Transport', value: 'transport' },
-  { label: 'Exposure', value: 'exposure' },
-  { label: 'Edge', value: 'edge' },
-  { label: 'Email', value: 'email' },
-  { label: 'Runtime', value: 'runtime' },
-];
 
 export function ModuleGrid({
   modules,
@@ -22,6 +13,16 @@ export function ModuleGrid({
   category: string;
   onCategoryChange: (value: string) => void;
 }) {
+  // Filters come from the catalog itself so no category is left out.
+  const filters = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const module of modules) counts.set(module.category, (counts.get(module.category) ?? 0) + 1);
+    return [
+      { label: 'All', value: 'all', count: modules.length },
+      ...[...counts.entries()].map(([label, count]) => ({ label, value: label.toLowerCase(), count })),
+    ];
+  }, [modules]);
+
   const visible = useMemo(() => {
     if (category === 'all') return modules;
     return modules.filter((module) => module.category.toLowerCase() === category);
@@ -35,6 +36,7 @@ export function ModuleGrid({
             key={filter.value}
             type="button"
             onClick={() => onCategoryChange(filter.value)}
+            aria-pressed={category === filter.value}
             className={cn(
               'rounded px-4 py-2 text-[0.8rem] font-semibold transition',
               category === filter.value
@@ -43,6 +45,7 @@ export function ModuleGrid({
             )}
           >
             {filter.label}
+            <span className={cn('ml-1.5 tabular-nums', category === filter.value ? 'opacity-70' : 'text-muted')}>{filter.count}</span>
           </button>
         ))}
         <span className="ml-auto hidden text-[0.75rem] font-semibold text-muted sm:block">

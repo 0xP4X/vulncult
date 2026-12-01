@@ -1,3 +1,4 @@
+import { MagnifyingGlass } from '@phosphor-icons/react';
 import { Notice } from '../components/ui/Notice';
 import { useDeferredValue, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -246,8 +247,8 @@ export function IntelligencePage() {
           ) : (
             <div className="mt-5 flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line-strong bg-surface px-6 py-14 text-center">
               <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-soft text-muted">
-                
-              </span>
+          <MagnifyingGlass size={22} aria-hidden="true" />
+        </span>
               <p className="text-[0.875rem] font-semibold text-ink">No advisories match these filters</p>
               <p className="max-w-sm text-[0.82rem] leading-6 text-muted">
                 Try a broader search, or import additional records with the catalog commands.

@@ -1,3 +1,4 @@
+import { CheckCircle } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Spinner } from './ui/Spinner';
@@ -578,7 +579,7 @@ function FindingsTable({
     return (
       <div className="flex flex-col items-center justify-center gap-2 px-5 py-14 text-center">
         <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300">
-          
+          <CheckCircle size={22} aria-hidden="true" />
         </span>
         <p className="text-[0.86rem] font-bold text-ink">No actionable findings</p>
         <p className="max-w-sm text-[0.78rem] leading-6 text-muted">
