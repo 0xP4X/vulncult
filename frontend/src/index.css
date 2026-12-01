@@ -524,3 +524,13 @@
     transition: none !important;
   }
 }
+
+/* ── Pricing plan previews ─────────────────────────────────────────── */
+.plan-preview .pp-row { animation: pp-row-in 420ms ease-out both; }
+@keyframes pp-row-in {
+  from { opacity: 0; transform: translateX(-6px); }
+}
+.plan-preview .pp-row { transform-box: fill-box; }
+@media (prefers-reduced-motion: reduce) {
+  .plan-preview .pp-row { animation: none; }
+}

@@ -7,6 +7,17 @@ import { cn } from '../lib/utils';
 import { Container } from '../components/ui/Container';
 import { PageHero } from '../components/ui/PageHero';
 import { ButtonLink } from '../components/ui/Button';
+import { IncludedMark, PlanPreview } from '../components/graphics/PlanPreview';
+
+function isExclusion(feature: string) {
+  return /^no\b/i.test(feature.trim());
+}
+
+function previewVariant(slug: string) {
+  if (slug === 'business') return 'business' as const;
+  if (slug === 'enterprise') return 'enterprise' as const;
+  return 'free' as const;
+}
 
 const fallbackPlans: Plan[] = [
   {
@@ -111,6 +122,26 @@ const faqs = [
   },
 ];
 
+function Cell({ value }: { value: string }) {
+  if (value === '—') {
+    return (
+      <span className="inline-flex items-center">
+        <IncludedMark included={false} />
+        <span className="sr-only">Not included</span>
+      </span>
+    );
+  }
+  if (value === 'Included') {
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <IncludedMark included />
+        Included
+      </span>
+    );
+  }
+  return <>{value}</>;
+}
+
 export function PricingPage() {
   const tracked = useRef(false);
   const plansQuery = useQuery({
@@ -156,34 +187,38 @@ export function PricingPage() {
         <Container>
           <div className="grid gap-4 lg:grid-cols-3">
             {plans.map((plan) => {
-              const isBusiness = plan.slug === 'business';
               return (
                 <article
                   key={plan.slug}
                   className={cn(
-                    'relative flex flex-col border p-5',
-                    plan.featured ? 'border-brand-500' : 'border-line bg-surface',
+                    'relative flex flex-col overflow-hidden rounded-md border bg-surface p-5',
+                    plan.featured ? 'border-brand-500 ring-1 ring-brand-500/20' : 'border-line',
                   )}
                 >
-                  {plan.badge ? (
-                    <span className="absolute -top-2.5 left-4 border border-brand-200 bg-brand-50 px-2 py-0.5 text-[0.6875rem] font-semibold text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300">
-                      {plan.badge}
-                    </span>
-                  ) : null}
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
+                  <div
+                    className={cn(
+                      '-mx-5 -mt-5 mb-5 border-b px-5 pb-3 pt-5',
+                      plan.featured
+                        ? 'border-brand-200 bg-brand-50/60 dark:border-brand-500/25 dark:bg-brand-500/[0.07]'
+                        : 'border-line bg-surface-soft/50',
+                    )}
+                  >
+                    <PlanPreview variant={previewVariant(plan.slug)} className="mx-auto max-w-[17rem]" />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between gap-3">
                       <h2 className="text-[0.875rem] font-semibold tracking-normal text-ink">
                         {plan.name}
                       </h2>
-                      <p className="mt-1.5 text-[0.78rem] leading-5 text-muted">
-                        {plan.description}
-                      </p>
+                      {plan.badge ? (
+                        <span className="rounded-sm border border-brand-200 bg-brand-50 px-2 py-0.5 text-[0.6875rem] font-semibold text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300">
+                          {plan.badge}
+                        </span>
+                      ) : null}
                     </div>
-                    {isBusiness ? (
-                      <span className="shrink-0 border border-line bg-surface-soft px-1.5 py-0.5 text-[0.6875rem] font-semibold text-muted">
-                        Best value
-                      </span>
-                    ) : null}
+                    <p className="mt-1.5 text-[0.78rem] leading-5 text-muted">
+                      {plan.description}
+                    </p>
                   </div>
                   <div className="mt-4 flex items-end gap-1">
                     <span className="font-display text-[1.5rem] font-semibold leading-none tracking-tight text-ink">
@@ -196,7 +231,7 @@ export function PricingPage() {
                   <ul className="mt-4 flex-1 space-y-2 border-t border-line pt-4 text-[0.78rem]">
                     {plan.features.map((feature) => (
                       <li key={feature} className="flex items-start gap-2 leading-5 text-muted">
-                        
+                        <IncludedMark included={!isExclusion(feature)} className="mt-0.5" />
                         {feature}
                       </li>
                     ))}
@@ -255,9 +290,9 @@ export function PricingPage() {
                 {comparison.map(([feature, free, business, enterprise]) => (
                   <tr key={feature}>
                     <td className="px-4 py-2 text-[0.76rem] font-medium text-ink">{feature}</td>
-                    <td className="px-4 py-2 text-[0.74rem] text-muted">{free}</td>
-                    <td className="bg-brand-50/40 px-4 py-2 text-[0.74rem] font-medium text-ink dark:bg-brand-500/[0.06]">{business}</td>
-                    <td className="px-4 py-2 text-[0.74rem] text-muted">{enterprise}</td>
+                    <td className="px-4 py-2 text-[0.74rem] text-muted"><Cell value={free} /></td>
+                    <td className="bg-brand-50/40 px-4 py-2 text-[0.74rem] font-medium text-ink dark:bg-brand-500/[0.06]"><Cell value={business} /></td>
+                    <td className="px-4 py-2 text-[0.74rem] text-muted"><Cell value={enterprise} /></td>
                   </tr>
                 ))}
               </tbody>
