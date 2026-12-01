@@ -10,24 +10,36 @@ import { ButtonAnchor, ButtonLink } from '../components/ui/Button';
 import { ScanForm } from '../components/ScanForm';
 import { saveRunLocally } from '../lib/history';
 import { ScanProgressScreen } from '../components/ui/ScanProgressScreen';
+import { AssessmentMap } from '../components/graphics/AssessmentMap';
+import {
+  BoundedGlyph,
+  EvidenceGlyph,
+  ReadOnlyGlyph,
+  RingMotif,
+  ScopeGlyph,
+} from '../components/graphics/Glyphs';
 
 const featuredModuleIds = ['headers', 'tls', 'exposure'];
 
 const proofPoints = [
   {
     title: 'Scope enforced',
+    Glyph: ScopeGlyph,
     text: 'Authorization checks run before every request.',
   },
   {
     title: 'Evidence documented',
+    Glyph: EvidenceGlyph,
     text: 'Each finding includes observation, confidence, and limits.',
   },
   {
     title: 'Bounded execution',
+    Glyph: BoundedGlyph,
     text: 'Strict time limits and fixed assessment scope.',
   },
   {
     title: 'Non-destructive',
+    Glyph: ReadOnlyGlyph,
     text: 'No exploit payloads, writes, or target changes.',
   },
 ];
@@ -229,10 +241,15 @@ export function HomePage() {
   return (
     <>
       <section id="scanner" className="instrument-grid scroll-mt-24 border-b border-line bg-surface">
-        <Container className="relative max-w-3xl py-10 lg:py-12">
-          <h1 className="max-w-2xl text-balance font-display text-[1.375rem] font-semibold leading-tight tracking-normal text-ink sm:text-[1.5rem]">
+        <Container className="relative grid gap-8 py-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-12 lg:py-14 xl:grid-cols-[minmax(0,1fr)_24rem]">
+          <div className="min-w-0">
+          <h1 className="max-w-2xl text-balance font-display text-[1.625rem] font-semibold leading-[1.15] tracking-[-0.01em] text-ink sm:text-[2rem]">
             Vulnerability scanning with evidence.
           </h1>
+          <p className="mt-3 max-w-xl text-[0.9rem] leading-6 text-muted">
+            Point VulnCult at a site you're authorized to test. Every check is non-destructive, and
+            every finding shows what was actually observed.
+          </p>
 
           <ScanForm
             key={sessionQuery.data?.authenticated ? 'authenticated' : 'anonymous'}
@@ -254,7 +271,9 @@ export function HomePage() {
               onCancel={() => cancelMutation.mutate(jobId)}
             />
           ) : null}
+          </div>
 
+          <AssessmentMap className="mx-auto w-full max-w-sm lg:sticky lg:top-24 lg:mt-1 lg:max-w-none" />
         </Container>
       </section>
 
@@ -323,12 +342,15 @@ export function HomePage() {
             {proofPoints.map((point) => (
               <div
                 key={point.title}
-                className="surface-card p-4"
+                className="surface-card flex gap-3.5 p-4"
               >
-                <h3 className="font-semibold text-[0.85rem] tracking-tight text-ink">
-                  {point.title}
-                </h3>
-                <p className="mt-1 text-[0.78rem] leading-5 text-muted">{point.text}</p>
+                <point.Glyph className="size-10 shrink-0" />
+                <div>
+                  <h3 className="font-semibold text-[0.85rem] tracking-tight text-ink">
+                    {point.title}
+                  </h3>
+                  <p className="mt-1 text-[0.78rem] leading-5 text-muted">{point.text}</p>
+                </div>
               </div>
             ))}
           </div>
@@ -435,8 +457,9 @@ export function HomePage() {
         </Container>
       </section>
 
-      <section className="bg-navy-900 py-10 sm:py-12">
-        <Container className="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-center">
+      <section className="relative overflow-hidden bg-navy-900 py-10 sm:py-12">
+        <RingMotif className="pointer-events-none absolute -right-16 top-1/2 hidden size-[26rem] -translate-y-1/2 text-white/[0.09] md:block" />
+        <Container className="relative flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-center">
           <div className="max-w-2xl">
             <h2 className="font-display text-[1.15rem] font-semibold tracking-normal text-white sm:text-[1.25rem]">
               Establish a verifiable baseline.
