@@ -534,3 +534,42 @@
 @media (prefers-reduced-motion: reduce) {
   .plan-preview .pp-row { animation: none; }
 }
+
+/* ── Trust pipeline ───────────────────────────────────────────────── */
+.trust-pipeline .tp-packet { left: 10%; }
+.trust-pipeline .tp-packet-pass { animation: tp-pass 7s cubic-bezier(0.45, 0, 0.25, 1) infinite; left: 90%; }
+.trust-pipeline .tp-packet-reject { animation: tp-reject 7s cubic-bezier(0.45, 0, 0.25, 1) infinite; left: 30%; }
+.trust-pipeline .tp-note-pass { animation: tp-note-pass 7s ease infinite; }
+.trust-pipeline .tp-note-reject { animation: tp-note-reject 7s ease infinite; }
+
+@keyframes tp-pass {
+  0%, 6% { left: 10%; opacity: 0; }
+  10% { left: 10%; opacity: 1; }
+  70% { left: 90%; }
+  92% { left: 90%; opacity: 1; }
+  100% { left: 90%; opacity: 0; }
+}
+@keyframes tp-reject {
+  0%, 6% { left: 10%; opacity: 0; }
+  10% { left: 10%; opacity: 1; }
+  28% { left: 30%; }
+  31% { left: calc(30% - 4px); }
+  34% { left: calc(30% + 3px); }
+  37%, 92% { left: 30%; opacity: 1; }
+  100% { left: 30%; opacity: 0; }
+}
+@keyframes tp-note-pass {
+  0%, 68% { opacity: 0; }
+  74%, 92% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes tp-note-reject {
+  0%, 30% { opacity: 0; }
+  36%, 92% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trust-pipeline .tp-packet,
+  .trust-pipeline .tp-note-pass,
+  .trust-pipeline .tp-note-reject { animation: none; opacity: 1; }
+}

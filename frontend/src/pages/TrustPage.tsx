@@ -1,22 +1,29 @@
 import { Link } from 'react-router-dom';
 import { Container } from '../components/ui/Container';
 import { ButtonLink } from '../components/ui/Button';
+import { TrustPipeline } from '../components/graphics/TrustPipeline';
+import { IncludedMark } from '../components/graphics/PlanPreview';
+import { BoundedGlyph, EvidenceGlyph, PrivacyGlyph, ScopeGlyph } from '../components/graphics/Glyphs';
 
 const controls = [
   {
     title: 'Authorization before execution',
+    Glyph: ScopeGlyph,
     copy: 'Every assessment requires an explicit authorization attestation and a target inside the approved scope. Out-of-scope targets are rejected before checks run.',
   },
   {
     title: 'Bounded, observational checks',
+    Glyph: BoundedGlyph,
     copy: 'Checks inspect configuration and version evidence without exploiting the target, modifying data, or sending weaponized payloads.',
   },
   {
     title: 'Privacy by default',
+    Glyph: PrivacyGlyph,
     copy: 'Traffic analytics is optional and off until you consent. When enabled, it uses a salted first-party identifier and never stores raw IP addresses.',
   },
   {
     title: 'Reviewable evidence',
+    Glyph: EvidenceGlyph,
     copy: 'Reports include check identifiers, observations, confidence, and deterministic orchestration digests so findings can be reproduced and reviewed.',
   },
 ];
@@ -34,11 +41,8 @@ export function TrustPage() {
     <>
       <section className="border-b border-line bg-surface">
         <Container className="py-12 sm:py-14 lg:py-16">
-          <span className="inline-flex items-center gap-2 rounded border border-line bg-surface-soft px-3.5 py-1.5 text-[0.7rem] font-semibold tracking-[0.04em] text-muted-strong">
-            
-            Trust center
-          </span>
-          <h1 className="mt-5 max-w-3xl text-balance font-display text-[2.15rem] font-bold leading-[1.1] tracking-[-0.035em] text-ink sm:text-[2.5rem]">
+          <p className="text-[0.75rem] font-semibold text-muted">Trust center</p>
+          <h1 className="mt-3 max-w-3xl text-balance font-display text-[2.15rem] font-bold leading-[1.1] tracking-[-0.035em] text-ink sm:text-[2.5rem]">
             Security you can verify.
           </h1>
           <p className="mt-4 max-w-2xl text-[0.95rem] leading-7 text-muted">
@@ -54,6 +58,8 @@ export function TrustPage() {
               Report a vulnerability
             </ButtonLink>
           </div>
+
+          <TrustPipeline className="mt-10" />
         </Container>
       </section>
 
@@ -65,8 +71,7 @@ export function TrustPage() {
                 key={control.title}
                 className="rounded-md border border-line bg-surface p-5 shadow-soft"
               >
-                <span className="flex h-10 w-10 items-center justify-center rounded bg-brand-50 text-brand-600 dark:bg-white/5 dark:text-brand-300">
-                </span>
+                <control.Glyph className="size-10" />
                 <h2 className="mt-4 font-display text-[1rem] font-bold tracking-tight text-ink">
                   {control.title}
                 </h2>
@@ -105,7 +110,7 @@ export function TrustPage() {
               <ul className="mt-4 space-y-3">
                 {commitments.map((item) => (
                   <li key={item} className="flex gap-2.5 text-[0.83rem] leading-6 text-muted">
-                    
+                    <IncludedMark included className="mt-1" />
                     <span>{item}</span>
                   </li>
                 ))}

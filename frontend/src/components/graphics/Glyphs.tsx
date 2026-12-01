@@ -84,3 +84,15 @@ export function RingMotif(props: GlyphProps) {
     </svg>
   );
 }
+
+/** Privacy by default: a consent switch that starts off. */
+export function PrivacyGlyph(props: GlyphProps) {
+  return (
+    <svg {...base} {...props}>
+      <rect x="6" y="9" width="28" height="22" rx="3" stroke="var(--line-strong)" />
+      <path d="M11 15h10M11 19h7" stroke="var(--line-strong)" />
+      <rect x="11" y="23" width="14" height="6" rx="3" fill="var(--brand-100)" stroke="var(--brand-500)" />
+      <circle cx="14" cy="26" r="2" fill="var(--brand-500)" stroke="none" />
+    </svg>
+  );
+}
