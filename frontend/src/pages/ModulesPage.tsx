@@ -1,3 +1,4 @@
+import { Notice } from '../components/ui/Notice';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
@@ -99,9 +100,7 @@ export function ModulesPage() {
               ))}
             </div>
           ) : modules.isError ? (
-            <div className="rounded-md border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300">
-              Could not load the module catalog. Refresh the page and try again.
-            </div>
+            <Notice tone="error">Could not load the module catalog. Refresh the page and try again.</Notice>
           ) : (
             <ModuleGrid
               modules={modules.data?.modules ?? []}

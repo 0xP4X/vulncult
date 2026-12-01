@@ -1,3 +1,4 @@
+import { Notice } from '../components/ui/Notice';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
@@ -55,9 +56,7 @@ export function LegalIndexPage() {
       <section className="py-14 sm:py-16">
         <Container className="space-y-12">
           {legal.isError ? (
-            <div className="rounded-md border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300">
-              Could not load legal documents. Refresh the page and try again.
-            </div>
+            <Notice tone="error">Could not load legal documents. Refresh the page and try again.</Notice>
           ) : (
             groups.map((group) => {
               const docs = (legal.data?.documents ?? []).filter(

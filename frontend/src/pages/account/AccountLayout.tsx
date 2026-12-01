@@ -1,3 +1,4 @@
+import { Notice } from '../../components/ui/Notice';
 import { Suspense, useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -161,9 +162,7 @@ export function AccountLayout() {
   if (account.isError || !account.data) {
     return (
       <Container className="py-12">
-        <div className="mx-auto max-w-xl rounded-sm border border-red-200 bg-red-50 p-6 text-[0.82rem] font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300">
-          Could not load your account. Refresh the page or sign in again.
-        </div>
+        <Notice tone="error">Could not load your account. Refresh the page or sign in again.</Notice>
       </Container>
     );
   }
@@ -271,18 +270,11 @@ export function AccountLayout() {
             </nav>
 
             {!data.user.email_verified ? (
-              <div className="mb-4 rounded-sm border border-amber-200 bg-amber-50/60 px-4 py-3 dark:border-amber-500/25 dark:bg-amber-500/[0.07]">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex items-start gap-2.5">
-                    <DashboardIcon name="EnvelopeSimple" className="mt-0.5 h-4 w-4 text-muted" />
-                    <div>
-                      <p className="text-[0.82rem] font-semibold text-ink">Verify your email address</p>
-                      <p className="mt-0.5 max-w-xl text-[0.78rem] leading-5 text-muted">
-                        Confirm {data.user.email} to protect account recovery and unlock every feature.
-                        {verificationNotice ? ` ${verificationNotice}` : ''}
-                      </p>
-                    </div>
-                  </div>
+              <Notice
+                tone="warning"
+                className="mb-4"
+                title="Confirm your email address"
+                action={
                   <Button
                     size="sm"
                     variant="secondary"
@@ -291,29 +283,28 @@ export function AccountLayout() {
                   >
                     {resendVerification.isPending ? 'Sending…' : 'Resend link'}
                   </Button>
-                </div>
-              </div>
+                }
+              >
+                {verificationNotice ||
+                  `We sent a link to ${data.user.email}. Confirming protects account recovery and unlocks every feature.`}
+              </Notice>
             ) : null}
 
             {pastDue ? (
-              <div className="mb-4 rounded-sm border border-red-200 bg-red-50/60 px-4 py-3 dark:border-red-500/25 dark:bg-red-500/[0.07]">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex items-start gap-2.5">
-                    <DashboardIcon name="WarningCircle" className="mt-0.5 h-4 w-4 text-muted" />
-                    <div>
-                      <p className="text-[0.82rem] font-semibold text-ink">Business payment failed</p>
-                      <p className="mt-0.5 max-w-xl text-[0.78rem] leading-5 text-muted">
-                        {data.entitlements.subscriber
-                          ? 'Update your payment details to keep full access and avoid interruption.'
-                          : 'Access is paused until the outstanding payment is resolved.'}
-                      </p>
-                    </div>
-                  </div>
+              <Notice
+                tone="error"
+                className="mb-4"
+                title="Business payment failed"
+                action={
                   <ButtonLink to="/account/billing" variant="secondary" size="sm">
                     Review billing
                   </ButtonLink>
-                </div>
-              </div>
+                }
+              >
+                {data.entitlements.subscriber
+                  ? 'Update your payment details to keep full access.'
+                  : 'Full access is paused until the outstanding payment is resolved.'}
+              </Notice>
             ) : null}
 
             <Suspense fallback={<SectionSkeleton />}>

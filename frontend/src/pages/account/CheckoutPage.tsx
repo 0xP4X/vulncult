@@ -1,3 +1,4 @@
+import { Notice } from '../../components/ui/Notice';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useParams } from 'react-router-dom';
@@ -91,9 +92,7 @@ export function CheckoutPage() {
     return (
       <section className="py-12">
         <Container>
-          <div className="mx-auto max-w-md rounded-sm border border-red-200 bg-red-50 p-6 text-[0.82rem] font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300">
-            Could not load your account. Refresh the page or sign in again.
-          </div>
+          <Notice tone="error">Could not load your account. Refresh the page or sign in again.</Notice>
         </Container>
       </section>
     );

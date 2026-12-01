@@ -1,81 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
-import type { Plan } from '../lib/types';
-import { cn } from '../lib/utils';
 import { Container } from '../components/ui/Container';
 import { PageHero } from '../components/ui/PageHero';
 import { ButtonLink } from '../components/ui/Button';
-import { IncludedMark, PlanPreview } from '../components/graphics/PlanPreview';
+import { IncludedMark } from '../components/graphics/PlanPreview';
+import { PlanCard } from '../components/PlanCard';
+import { FaqList } from '../components/FaqList';
+import { usePlans } from '../lib/plans';
 
-function isExclusion(feature: string) {
-  return /^no\b/i.test(feature.trim());
-}
-
-function previewVariant(slug: string) {
-  if (slug === 'business') return 'business' as const;
-  if (slug === 'enterprise') return 'enterprise' as const;
-  return 'free' as const;
-}
-
-const fallbackPlans: Plan[] = [
-  {
-    slug: 'standard',
-    name: 'Free',
-    description: 'Check the basics before you commit.',
-    price: '$0',
-    cadence: 'forever',
-    features: [
-      '1 limited check every 24 hours',
-      'Headers and cookies modules',
-      '1 finding and 3 check results in the preview',
-      'No exports or API access',
-    ],
-    badge: '',
-    cta_label: 'Start a free check',
-    checkout_ready: false,
-    featured: false,
-  },
-  {
-    slug: 'business',
-    name: 'Business',
-    description: 'Full assessments for teams shipping production software.',
-    price: 'GH₵29',
-    cadence: '/ month',
-    features: [
-      'Full assessments without daily limits',
-      'All 27 modules and assessment profiles',
-      'Full findings, evidence and remediation',
-      'PDF and JSON report exports',
-      '10,000 API requests per month',
-      'MCP server for Claude Code',
-      'Email support',
-    ],
-    badge: 'Recommended',
-    cta_label: 'Choose Business',
-    checkout_ready: false,
-    featured: true,
-  },
-  {
-    slug: 'enterprise',
-    name: 'Enterprise',
-    description: 'Custom limits, workflows and commercial terms.',
-    price: 'Custom',
-    cadence: 'annual contract',
-    features: [
-      'Everything in Business',
-      'Custom API limits and target scope',
-      'Access review and onboarding',
-      'Priority support',
-      'Order form and invoicing',
-    ],
-    badge: '',
-    cta_label: 'Talk to sales',
-    checkout_ready: false,
-    featured: false,
-  },
-];
 
 const comparison = [
   ['Checks per day', '1 limited check', 'Unlimited', 'Unlimited'],
@@ -144,14 +77,7 @@ function Cell({ value }: { value: string }) {
 
 export function PricingPage() {
   const tracked = useRef(false);
-  const plansQuery = useQuery({
-    queryKey: ['plans'],
-    queryFn: api.plans,
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
-  const plans = plansQuery.data?.plans?.length ? plansQuery.data.plans : fallbackPlans;
-  const businessPlan = plans.find((plan) => plan.slug === 'business');
+  const { plans, business: businessPlan } = usePlans();
 
   useEffect(() => {
     if (tracked.current) return;
@@ -159,11 +85,6 @@ export function PricingPage() {
     api.track('pricing_view', '', '/pricing');
   }, []);
 
-  function planPath(plan: Plan) {
-    if (plan.slug === 'business') return '/checkout/business';
-    if (plan.slug === 'enterprise') return '/contact-sales';
-    return '/#scanner';
-  }
 
   return (
     <>
@@ -186,69 +107,9 @@ export function PricingPage() {
       <section className="py-8 sm:py-10">
         <Container>
           <div className="grid gap-4 lg:grid-cols-3">
-            {plans.map((plan) => {
-              return (
-                <article
-                  key={plan.slug}
-                  className={cn(
-                    'relative flex flex-col overflow-hidden rounded-md border bg-surface p-5',
-                    plan.featured ? 'border-brand-500 ring-1 ring-brand-500/20' : 'border-line',
-                  )}
-                >
-                  <div
-                    className={cn(
-                      '-mx-5 -mt-5 mb-5 border-b px-5 pb-3 pt-5',
-                      plan.featured
-                        ? 'border-brand-200 bg-brand-50/60 dark:border-brand-500/25 dark:bg-brand-500/[0.07]'
-                        : 'border-line bg-surface-soft/50',
-                    )}
-                  >
-                    <PlanPreview variant={previewVariant(plan.slug)} className="mx-auto max-w-[17rem]" />
-                  </div>
-                  <div>
-                    <div className="flex items-center justify-between gap-3">
-                      <h2 className="text-[0.875rem] font-semibold tracking-normal text-ink">
-                        {plan.name}
-                      </h2>
-                      {plan.badge ? (
-                        <span className="rounded-sm border border-brand-200 bg-brand-50 px-2 py-0.5 text-[0.6875rem] font-semibold text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300">
-                          {plan.badge}
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="mt-1.5 text-[0.78rem] leading-5 text-muted">
-                      {plan.description}
-                    </p>
-                  </div>
-                  <div className="mt-4 flex items-end gap-1">
-                    <span className="font-display text-[1.5rem] font-semibold leading-none tracking-tight text-ink">
-                      {plan.price}
-                    </span>
-                    <span className="pb-0.5 text-[0.75rem] font-medium text-muted">
-                      {plan.cadence}
-                    </span>
-                  </div>
-                  <ul className="mt-4 flex-1 space-y-2 border-t border-line pt-4 text-[0.78rem]">
-                    {plan.features.map((feature) => (
-                      <li key={feature} className="flex items-start gap-2 leading-5 text-muted">
-                        <IncludedMark included={!isExclusion(feature)} className="mt-0.5" />
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
-                  <ButtonLink
-                    to={planPath(plan)}
-                    variant={plan.featured ? 'primary' : 'secondary'}
-                    size="sm"
-                    className="mt-5 w-full"
-                    onClick={() => api.track('cta_click', plan.name, '/pricing')}
-                  >
-                    {plan.cta_label}
-                    
-                  </ButtonLink>
-                </article>
-              );
-            })}
+            {plans.map((plan) => (
+              <PlanCard key={plan.slug} plan={plan} onSelect={() => api.track('cta_click', plan.name, '/pricing')} />
+            ))}
           </div>
           <div className="mt-5 flex flex-col items-start justify-between gap-2 border border-line bg-surface px-4 py-3 sm:flex-row sm:items-center">
             <p className="text-[0.74rem] leading-5 text-muted">
@@ -282,7 +143,7 @@ export function PricingPage() {
                 <tr>
                   <th className="px-4 py-2">Feature</th>
                   <th className="px-4 py-2">Free</th>
-                  <th className="px-4 py-2 text-ink">Business · {businessPlan?.price ?? 'GH₵29'}</th>
+                  <th className="px-4 py-2 text-ink">Business, {businessPlan?.price ?? 'GH₵29'}</th>
                   <th className="px-4 py-2">Enterprise</th>
                 </tr>
               </thead>
@@ -323,17 +184,7 @@ export function PricingPage() {
               
             </ButtonLink>
           </div>
-          <div className="space-y-2">
-            {faqs.map((faq) => (
-              <details key={faq.question} className="group surface-card px-4 py-1">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3 text-[0.85rem] font-medium text-ink [&::-webkit-details-marker]:hidden">
-                  {faq.question}
-
-                </summary>
-                <p className="pb-3 text-[0.8rem] leading-5 text-muted">{faq.answer}</p>
-              </details>
-            ))}
-          </div>
+          <FaqList items={faqs} />
         </Container>
       </section>
 

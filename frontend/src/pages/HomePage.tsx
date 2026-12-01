@@ -1,8 +1,11 @@
+import { Notice } from '../components/ui/Notice';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
-import type { Plan } from '../lib/types';
 import { cn } from '../lib/utils';
+import { usePlans } from '../lib/plans';
+import { PlanCard } from '../components/PlanCard';
+import { FaqList } from '../components/FaqList';
 import { Container } from '../components/ui/Container';
 import { SectionHeading } from '../components/ui/SectionHeading';
 import { ButtonAnchor, ButtonLink } from '../components/ui/Button';
@@ -74,72 +77,6 @@ const homeFaqs = [
   },
 ];
 
-// Mirrors the live /api/plans payload verbatim so the homepage strip never
-// drifts from the pricing page when the API is briefly unreachable.
-function fallbackPlans(): Plan[] {
-  return [
-    {
-      slug: 'standard',
-      name: 'Free',
-      description: 'A limited daily check for a single external target.',
-      price: '$0',
-      cadence: 'forever',
-      features: [
-        '1 limited check every 24 hours',
-        '2 core modules: headers and cookies',
-        'Preview of 1 finding',
-        'No evidence, exports or API access',
-      ],
-      badge: '',
-      cta_label: 'Start free check',
-      checkout_ready: false,
-      api_access: false,
-      full_report: false,
-      featured: false,
-    },
-    {
-      slug: 'business',
-      name: 'Business',
-      description: 'Full assessments and API access for production teams.',
-      price: 'GH₵29',
-      cadence: '/ month',
-      features: [
-        'Full assessments without daily limits',
-        'All 27 modules and every profile',
-        'Full findings, evidence and remediation',
-        'PDF and JSON report exports',
-        '10,000 API requests per month',
-        'Email support',
-      ],
-      badge: 'Most popular',
-      cta_label: 'Choose Business',
-      checkout_ready: true,
-      api_access: true,
-      full_report: true,
-      featured: true,
-    },
-    {
-      slug: 'enterprise',
-      name: 'Enterprise',
-      description: 'Custom limits and commercial terms for larger security teams.',
-      price: 'Custom',
-      cadence: 'annual contract',
-      features: [
-        'Custom API limits and access review',
-        'Priority onboarding and support',
-        'Full reports, evidence and exports',
-        'Commercial terms by order form',
-      ],
-      badge: '',
-      cta_label: 'Talk to sales',
-      checkout_ready: false,
-      api_access: true,
-      full_report: true,
-      featured: false,
-    },
-  ];
-}
-
 export function HomePage() {
   const [scanning, setScanning] = useState(false);
 
@@ -154,25 +91,14 @@ export function HomePage() {
     queryFn: api.modules,
     staleTime: 5 * 60_000,
   });
-  const plansQuery = useQuery({
-    queryKey: ['plans'],
-    queryFn: api.plans,
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
+  const { plans, business } = usePlans();
 
   const modules = modulesQuery.data?.modules ?? [];
   const fullAccess = Boolean(sessionQuery.data?.entitlements?.full_report);
   const featuredModules = featuredModuleIds
     .map((id) => modules.find((module) => module.id === id))
     .filter((module): module is (typeof modules)[number] => Boolean(module));
-  const plans = plansQuery.data?.plans?.length ? plansQuery.data.plans : fallbackPlans();
 
-  function planPath(plan: Plan) {
-    if (plan.slug === 'business') return '/checkout/business';
-    if (plan.slug === 'enterprise') return '/contact-sales';
-    return '/#scanner';
-  }
 
   const coverageDescription = '27 modules across web, transport, exposure, edge, email and runtime layers.';
 
@@ -200,7 +126,7 @@ export function HomePage() {
             key={sessionQuery.data?.authenticated ? 'authenticated' : 'anonymous'}
             className="mt-6"
             fullAccess={fullAccess}
-            upgradePrice={plans.find((plan) => plan.slug === 'business')?.price}
+            upgradePrice={business?.price}
             onPhaseChange={(phase) => setScanning(phase !== 'idle')}
           />
           </div>
@@ -235,10 +161,7 @@ export function HomePage() {
                 />
               ))
             ) : modulesQuery.isError ? (
-              <div className="border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300 md:col-span-3">
-                The module catalog is temporarily unavailable. Refresh the page or open the module
-                page to retry.
-              </div>
+              <Notice tone="error">The module catalog is temporarily unavailable. Refresh the page or open the module page to retry.</Notice>
             ) : (
               featuredModules.map((module) => (
                 <article
@@ -309,50 +232,7 @@ export function HomePage() {
           />
           <div className="grid gap-4 md:grid-cols-3">
             {plans.map((plan) => (
-              <article
-                key={plan.slug}
-                className={cn(
-                  'flex flex-col p-4 border',
-                  plan.featured
-                    ? 'border-brand-500 bg-surface'
-                    : 'border-line bg-surface',
-                )}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="font-semibold text-[0.85rem] tracking-tight text-ink">
-                    {plan.name}
-                  </h3>
-                  {plan.badge ? (
-                    <span className="border border-brand-200 bg-brand-50 px-1.5 py-0.5 text-[0.6875rem] font-semibold text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300">
-                      {plan.badge}
-                    </span>
-                  ) : null}
-                </div>
-                <div className="mt-3 flex items-end gap-1">
-                  <span className="font-display text-[1.25rem] font-semibold leading-none tracking-tight text-ink">
-                    {plan.price}
-                  </span>
-                  <span className="pb-0.5 text-[0.75rem] font-medium text-muted">
-                    {plan.cadence}
-                  </span>
-                </div>
-                <ul className="mt-4 flex-1 space-y-2 border-t border-line pt-4 text-[0.78rem]">
-                  {plan.features.slice(0, 4).map((feature) => (
-                    <li key={feature} className="flex items-start gap-2 leading-5 text-muted">
-                      
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-                <ButtonLink
-                  to={planPath(plan)}
-                  variant={plan.featured ? 'primary' : 'secondary'}
-                  size="sm"
-                  className="mt-5 w-full"
-                >
-                  {plan.cta_label}
-                </ButtonLink>
-              </article>
+              <PlanCard key={plan.slug} plan={plan} compact />
             ))}
           </div>
         </Container>
@@ -374,20 +254,7 @@ export function HomePage() {
               
             </ButtonLink>
           </div>
-          <div className="space-y-2">
-            {homeFaqs.map((faq) => (
-              <details
-                key={faq.question}
-                className="group surface-card px-4 py-1"
-              >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3 text-[0.85rem] font-medium text-ink [&::-webkit-details-marker]:hidden">
-                  {faq.question}
-
-                </summary>
-                <p className="pb-3 text-[0.8rem] leading-5 text-muted">{faq.answer}</p>
-              </details>
-            ))}
-          </div>
+          <FaqList items={homeFaqs} />
         </Container>
       </section>
 

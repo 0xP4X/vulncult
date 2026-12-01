@@ -1,3 +1,4 @@
+import { Notice } from '../components/ui/Notice';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -68,9 +69,7 @@ export function DocsIndexPage() {
               ))}
             </div>
           ) : docs.isError ? (
-            <div className="rounded-md border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300">
-              Documentation could not be loaded. Refresh the page to try again.
-            </div>
+            <Notice tone="error">Documentation could not be loaded. Refresh the page to try again.</Notice>
           ) : documents.length ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {documents.map((doc) => (

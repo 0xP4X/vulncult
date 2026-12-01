@@ -1,3 +1,4 @@
+import { Notice } from '../components/ui/Notice';
 import { useDeferredValue, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -210,9 +211,7 @@ export function IntelligencePage() {
           </div>
 
           {advisories.isError ? (
-            <div className="mt-5 rounded-md border border-red-200 bg-red-50 p-6 text-sm font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300">
-              Could not load the advisory catalog. Refresh and try again.
-            </div>
+            <Notice tone="error">Could not load the advisory catalog. Refresh and try again.</Notice>
           ) : advisories.isLoading ? (
             <div className="mt-5 space-y-2 surface-card p-3">
               {Array.from({ length: 6 }).map((_, index) => (
