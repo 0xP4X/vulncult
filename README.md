@@ -5,13 +5,14 @@ infrastructure. It runs a bounded catalog of checks, attaches evidence to every
 result and produces a portable report with clear remediation guidance.
 
 PHP2Shell is one runtime module in the catalog. The platform also covers security
-headers, cookie policy, CORS, HTTP methods, server disclosure, directory listing,
-TLS and sensitive-file exposure.
+headers, cookie policy, CORS, HTTP methods, CSP, clickjacking, information leakage,
+TLS and redirects, sensitive files, API discovery, CDN/WAF detection and email
+authentication.
 
 ## What it does
 
-- **Assesses in layers.** Nine modules cover web policy, transport, exposure and
-  PHP runtime risk.
+- **Assesses in layers.** 27 external modules cover web policy, transport,
+  exposure, edge, email and PHP runtime risk.
 - **Requires authorization.** Every scan needs an explicit authorization flag and
   the target must resolve inside the configured allowlist.
 - **Records evidence.** Each finding includes what was observed, confidence,

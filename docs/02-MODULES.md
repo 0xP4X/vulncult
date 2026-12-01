@@ -1,17 +1,35 @@
 # Module reference
 
-VulnCult includes nine assessment modules. Each runs as part of a profile or can be selected directly through the API.
+VulnCult includes 27 external assessment modules across web policy, transport, exposure, edge, email and runtime. Each runs as part of a profile or can be selected directly through the API.
 
 | Module | ID | Category | Default severity |
 | --- | --- | --- | --- |
 | Security headers | `headers` | Web | Medium |
 | Cookie security | `cookies` | Web | Medium |
+| Cookie deep analysis | `cookies_deep` | Web | Medium |
 | CORS policy | `cors` | Web | High |
+| CORS deep analysis | `cors_deep` | Web | High |
 | HTTP methods | `methods` | Web | Low |
+| HTTP methods (deep) | `methods_deep` | Web | Medium |
 | Server disclosure | `disclosure` | Web | Low |
+| Technology fingerprint | `tech_fingerprint` | Web | Low |
 | Directory listing | `listing` | Web | Medium |
+| Information leakage | `infoleak` | Web | Medium |
+| Mixed content | `mixed_content` | Web | Medium |
+| CSP deep analysis | `csp_deep` | Web | Medium |
+| Clickjacking | `clickjacking` | Web | Medium |
+| Subresource integrity | `subresource` | Web | Medium |
+| JavaScript dependencies | `js_deps` | Web | Info |
+| Cache control | `cache_headers` | Web | Low |
 | TLS & transport | `tls` | Transport | High |
+| HSTS preload eligibility | `hsts_preload` | Transport | Low |
+| Redirect chain | `redirects` | Transport | Medium |
 | Sensitive files | `exposure` | Exposure | High |
+| security.txt | `securitytxt` | Exposure | Low |
+| robots.txt & sitemap | `robots` | Exposure | Low |
+| API discovery | `api_discovery` | Exposure | Medium |
+| CDN & WAF hints | `cdn_waf` | Edge | Info |
+| Email authentication | `email_auth` | Email | Medium |
 | PHP2Shell CVEs | `php2shell` | Runtime | Critical |
 
 ## Web modules
@@ -72,7 +90,65 @@ Usually low severity but can raise impact of another finding.
 
 Checks landing page and common upload, file, and backup paths for exposed directory index. Positive result confirms readable index; does not enumerate every file.
 
-## Transport module
+### Cookie deep analysis — `cookies_deep`
+
+Goes beyond the baseline flags to inspect:
+
+- `__Host-` and `__Secure-` cookie prefixes
+- Domain and path scope
+- Expiration
+- Cross-site leakage
+
+### CORS deep analysis — `cors_deep`
+
+Extends the CORS probe to:
+
+- `null` origin handling
+- Preflight responses
+- Credential-bearing origin reflection
+
+### HTTP methods (deep) — `methods_deep`
+
+Probes a wider method set and checks that `Allow` and `Access-Control-Allow-Methods` headers are consistent with observed behavior.
+
+### Technology fingerprint — `tech_fingerprint`
+
+Identifies frameworks, CMS platforms and libraries from headers, cookies and body markers.
+
+### Information leakage — `infoleak`
+
+Detects:
+
+- Published source maps
+- Revealing HTML comments
+- Debug output
+- Verbose error messages
+
+### Mixed content — `mixed_content`
+
+Detects HTTP subresources referenced from an HTTPS page.
+
+### CSP deep analysis — `csp_deep`
+
+Analyzes Content-Security-Policy directives for bypasses, missing defaults and unsafe sources.
+
+### Clickjacking — `clickjacking`
+
+Checks `frame-ancestors` and `X-Frame-Options` for framing protection.
+
+### Subresource integrity — `subresource`
+
+Verifies `integrity` attributes on externally loaded scripts and stylesheets.
+
+### JavaScript dependencies — `js_deps`
+
+Passively inventories client-side scripts and known library versions. Informational.
+
+### Cache control — `cache_headers`
+
+Detects sensitive responses that shared or browser caches may store.
+
+## Transport modules
 
 ### TLS & transport — `tls`
 
@@ -87,7 +163,15 @@ Evaluates scheme and transport policy:
 
 Bounded TLS handshakes only, no HTTP payloads. Plain HTTP targets = high severity (traffic interceptible). Redirect = warning, not failure.
 
-## Exposure module
+### HSTS preload eligibility — `hsts_preload`
+
+Checks whether the HSTS policy meets browser preload-list requirements.
+
+### Redirect chain — `redirects`
+
+Reviews redirect chains for open redirects, protocol downgrades and loops.
+
+## Exposure modules
 
 ### Sensitive files — `exposure`
 
@@ -100,6 +184,30 @@ Checks conservative high-signal paths across common stacks:
 - Common backup and application configuration paths
 
 Intentionally conservative. A `pass` means those paths were not exposed, not that no sensitive files exist.
+
+### security.txt — `securitytxt`
+
+Validates RFC 9116 `security.txt` presence, required fields and expiry.
+
+### robots.txt & sitemap — `robots`
+
+Parses `robots.txt` for disallowed paths and referenced sitemaps.
+
+### API discovery — `api_discovery`
+
+Looks for OpenAPI/Swagger documents, GraphQL endpoints and well-known API metadata.
+
+## Edge module
+
+### CDN & WAF hints — `cdn_waf`
+
+Identifies CDN, reverse proxy and WAF providers from response headers. Informational.
+
+## Email module
+
+### Email authentication — `email_auth`
+
+Checks SPF, DKIM and DMARC DNS records for the target domain.
 
 ## Runtime module
 
@@ -121,9 +229,14 @@ Version correlation records fixed releases, backport caveat, and residual sessio
 
 | Profile | Modules |
 | --- | --- |
-| `full` | All nine modules |
-| `web` | `headers`, `cookies`, `cors`, `methods`, `disclosure`, `listing` |
-| `infrastructure` | `tls`, `methods`, `disclosure`, `exposure` |
+| `free` | `headers`, `cookies` |
+| `full` | Every module in the catalog |
+| `web` | `headers`, `cookies`, `cookies_deep`, `cors`, `cors_deep`, `methods`, `methods_deep`, `disclosure`, `tech_fingerprint`, `listing`, `securitytxt`, `robots`, `api_discovery`, `infoleak`, `mixed_content`, `csp_deep`, `clickjacking`, `subresource`, `js_deps`, `cache_headers` |
+| `transport` | `tls`, `hsts_preload`, `redirects` |
+| `exposure` | `exposure`, `securitytxt`, `robots`, `api_discovery`, `infoleak`, `mixed_content` |
+| `email` | `email_auth` |
+| `edge` | `cdn_waf` |
+| `infrastructure` | `tls`, `methods`, `disclosure`, `exposure`, `cdn_waf` |
 | `php` | `php2shell` |
 
 Select a profile in the scanner or specify through the API. Unknown module IDs are rejected.

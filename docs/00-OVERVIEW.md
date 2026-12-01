@@ -4,7 +4,7 @@ VulnCult is a hosted vulnerability assessment platform for web applications and 
 
 ## What VulnCult does
 
-- **Assesses the external surface.** Nine modules cover security headers, cookie policy, CORS, HTTP methods, server disclosure, directory listing, TLS, sensitive-file exposure, and PHP2Shell runtime risk.
+- **Assesses the external surface.** 27 modules across web policy, transport, exposure, edge, email and runtime, from security headers, cookies, CORS and CSP to TLS, sensitive files, API discovery, email authentication and PHP2Shell runtime risk. See the [module reference](02-MODULES.md).
 - **Requires authorization.** Every assessment includes an explicit authorization attestation. Targets must resolve inside the approved scope before a request is sent.
 - **Records evidence.** Each result describes what was observed, confidence level, recommended action, and limits of the conclusion.
 - **Produces portable reports.** JSON output for ticketing, audit trails, and automation.
