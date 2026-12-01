@@ -149,3 +149,11 @@ export function hasBillingPlan(account: {
     account.subscription && ['active', 'trialing', 'past_due'].includes(account.subscription.status ?? ''),
   );
 }
+
+/** Server messages arrive in mixed casing and punctuation; show them as sentences. */
+export function asSentence(message: string) {
+  const text = message.trim();
+  if (!text) return text;
+  const capped = text[0].toUpperCase() + text.slice(1);
+  return /[.!?]$/.test(capped) ? capped : `${capped}.`;
+}

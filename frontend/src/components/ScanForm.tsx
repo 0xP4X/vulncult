@@ -115,6 +115,9 @@ export function ScanForm({ onRun, allowed, catalogProfiles, initialTarget = '', 
         ? `Run full assessment`
         : `Run ${profileMeta[profile].name.toLowerCase()} checks`;
 
+  // Paid accounts run full and focused profiles; the free check is the
+  // anonymous/free path, so it is not offered to them as a locked option.
+  const primary = allowed.includes('free') || !allowed.includes('full') ? primaryProfiles : (['full'] as ScanProfile[]);
   const focusedSelected = focusedProfiles.includes(profile);
 
   return (
@@ -172,8 +175,8 @@ export function ScanForm({ onRun, allowed, catalogProfiles, initialTarget = '', 
       {/* Profile */}
       <fieldset>
         <legend className="text-[0.8rem] font-medium text-ink">What to check</legend>
-        <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
-          {primaryProfiles.map((p) => (
+        <div className={cn('mt-1.5 grid gap-2', primary.length > 1 && 'sm:grid-cols-2')}>
+          {primary.map((p) => (
             <ProfileOption
               key={p}
               value={p}

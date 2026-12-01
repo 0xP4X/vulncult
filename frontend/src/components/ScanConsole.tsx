@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import type { ModuleInfo, ScanProfile } from '../lib/types';
 import { useAssessment, type AssessmentController } from '../lib/useAssessment';
-import { cn } from '../lib/utils';
+import { asSentence, cn } from '../lib/utils';
 import { ScanForm, profileMeta, parseTarget } from './ScanForm';
 import { ModuleRing, type RingNode } from './graphics/ModuleRing';
 import { Button, ButtonLink } from './ui/Button';
@@ -45,7 +45,7 @@ export function ScanConsole({ fullAccess, initialTarget, upgradePrice, className
           />
           {assessment.error ? (
             <div role="alert" className="mt-4 rounded-sm border border-[color-mix(in_srgb,var(--severity-critical)_35%,transparent)] bg-[color-mix(in_srgb,var(--severity-critical)_7%,var(--surface))] px-3.5 py-2.5 text-[0.8rem] leading-5 text-ink">
-              <span className="font-semibold">The assessment did not run.</span> {assessment.error}
+              <span className="font-semibold">The assessment did not run.</span> {asSentence(assessment.error)}
             </div>
           ) : null}
           {assessment.limitReached ? (
@@ -113,8 +113,14 @@ function LiveScan({
 
   const tracked = Boolean(job);
   const total = job?.total_modules || moduleIds.length;
-  const completed = Math.min(job?.modules_completed ?? 0, total);
   const progress = phase === 'finishing' ? 100 : Math.round(job?.progress ?? 0);
+  // The job API reports per-module counts on some deployments and only a
+  // stage + percentage on others. Use real counts when present; otherwise
+  // light the ring in proportion to the reported progress.
+  const hasModuleCounts = typeof job?.modules_completed === 'number' && Boolean(job?.total_modules);
+  const completed = hasModuleCounts
+    ? Math.min(job?.modules_completed ?? 0, total)
+    : Math.min(total, Math.floor((progress / 100) * total));
   const elapsed = useElapsed(assessment.startedAt, phase === 'running');
 
   // The free check returns in one response, so there is no per-module
@@ -130,7 +136,7 @@ function LiveScan({
   const currentIndex = tracked
     ? Math.max(
         0,
-        job?.current_module ? moduleIds.indexOf(job.current_module) : completed,
+        job?.current_module && moduleIds.includes(job.current_module) ? moduleIds.indexOf(job.current_module) : completed,
       )
     : tick % Math.max(moduleIds.length, 1);
 
@@ -154,8 +160,9 @@ function LiveScan({
   }));
 
   const currentId = moduleIds[currentIndex];
-  const currentName = currentId ? names.get(currentId) ?? currentId : null;
+  const currentName = hasModuleCounts && currentId ? names.get(currentId) ?? currentId : null;
   const queued = job?.status === 'queued';
+  const stage = job?.stage && !/^queued$/i.test(job.stage) ? job.stage : null;
 
   const headline =
     phase === 'finishing'
@@ -164,7 +171,7 @@ function LiveScan({
         ? 'Waiting for a scanner slot…'
         : currentName
           ? `Checking ${currentName.toLowerCase()}`
-          : 'Starting the assessment…';
+          : stage ?? (tracked ? 'Starting the assessment…' : 'Running the free check…');
 
   return (
     <div aria-live="polite" aria-busy={phase === 'running'}>
@@ -184,9 +191,7 @@ function LiveScan({
           {tracked ? (
             <>
               <div className="mt-3 flex items-baseline justify-between text-[0.75rem] text-muted">
-                <span>
-                  {completed} of {total} modules
-                </span>
+                <span>{hasModuleCounts ? `${completed} of ${total} modules` : `${total} modules in this profile`}</span>
                 <span className="tabular-nums">{progress}%</span>
               </div>
               <div

@@ -78,6 +78,15 @@ export function useAssessment({ fullAccess }: { fullAccess: boolean }) {
     },
   });
 
+  // A job id restored from a previous visit can be gone (expired, another
+  // account, cancelled elsewhere). Drop it rather than spinning forever.
+  useEffect(() => {
+    if (jobId && job.isError && !job.data) {
+      writeActiveJob('');
+      setJobId('');
+    }
+  }, [jobId, job.isError, job.data]);
+
   useEffect(() => {
     const data = job.data;
     if (!data) return;
