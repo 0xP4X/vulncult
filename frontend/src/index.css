@@ -573,3 +573,24 @@
   .trust-pipeline .tp-note-pass,
   .trust-pipeline .tp-note-reject { animation: none; opacity: 1; }
 }
+
+/* ── Documentation covers ─────────────────────────────────────────── */
+.doc-cover .dc-line { stroke: var(--line-strong); }
+.doc-cover .dc-accent { stroke: var(--brand-400); transition: stroke 200ms ease, fill 200ms ease; }
+.doc-cover .dc-fill { fill: var(--brand-100); }
+.doc-cover .dc-surface { fill: var(--surface); }
+.doc-cover .dc-dot { fill: var(--brand-400); stroke: none; transition: fill 200ms ease; }
+.doc-cover .dc-move { transition: transform 260ms ease; }
+.group:hover .doc-cover .dc-accent,
+.group:focus-visible .doc-cover .dc-accent { stroke: var(--brand-600); }
+.dark .group:hover .doc-cover .dc-accent,
+.dark .group:focus-visible .doc-cover .dc-accent { stroke: var(--brand-300); }
+.group:hover .doc-cover .dc-dot,
+.group:focus-visible .doc-cover .dc-dot { fill: var(--brand-600); }
+.group:hover .doc-cover .dc-move,
+.group:focus-visible .doc-cover .dc-move { transform: translateX(3px); }
+.group:hover .doc-cover .dc-blink { animation: am-blink 1s steps(1) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .doc-cover .dc-move { transition: none; transform: none !important; }
+  .group:hover .doc-cover .dc-blink { animation: none; }
+}
