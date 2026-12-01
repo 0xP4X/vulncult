@@ -1,188 +1,150 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Container } from '../components/ui/Container';
-import { SectionHeading } from '../components/ui/SectionHeading';
-import { PageHero } from '../components/ui/PageHero';
-import { ButtonLink, ButtonAnchor } from '../components/ui/Button';
+import { ButtonAnchor, ButtonLink } from '../components/ui/Button';
+import { CopyButton } from '../components/ui/CopyButton';
+import { TerminalWindow, type TerminalLine } from '../components/ui/TerminalWindow';
+import { cn } from '../lib/utils';
 
-const installCommands = [
-  { label: 'Cargo', cmd: 'cargo install --git https://github.com/vulncult/vulncult --locked vulncult-cli' },
-  { label: 'Linux', cmd: 'curl -L -o vulncult https://github.com/vulncult/vulncult/releases/latest/download/vulncult-linux-amd64 && chmod +x vulncult && sudo mv vulncult /usr/local/bin/' },
-  { label: 'Windows', cmd: 'scoop bucket add vulncult https://github.com/vulncult/scoop-bucket && scoop install vulncult' },
+const RELEASES = 'https://github.com/vulncult/vulncult/releases/latest';
+const REPO = 'https://github.com/vulncult/vulncult';
+
+type Platform = 'linux' | 'windows' | 'cargo';
+
+const installCommands: Record<Platform, { label: string; cmd: string; note: string }> = {
+  linux: {
+    label: 'Linux',
+    cmd: 'curl -L -o vulncult https://github.com/vulncult/vulncult/releases/latest/download/vulncult-linux-amd64 && chmod +x vulncult && sudo mv vulncult /usr/local/bin/',
+    note: 'x86-64 binary, installed to /usr/local/bin.',
+  },
+  windows: {
+    label: 'Windows',
+    cmd: 'scoop bucket add vulncult https://github.com/vulncult/scoop-bucket && scoop install vulncult',
+    note: 'Installs through Scoop and keeps the CLI on your PATH.',
+  },
+  cargo: {
+    label: 'Cargo',
+    cmd: 'cargo install --git https://github.com/vulncult/vulncult --locked vulncult-cli',
+    note: 'Builds from source with the Rust toolchain. Works on any platform Rust supports.',
+  },
+};
+
+function detectPlatform(): Platform {
+  if (typeof navigator === 'undefined') return 'linux';
+  return /win/i.test(navigator.userAgent) && !/darwin|mac/i.test(navigator.userAgent) ? 'windows' : 'linux';
+}
+
+const session: TerminalLine[] = [
+  { kind: 'command', text: 'vulncult auth login' },
+  { kind: 'ok', text: 'Signed in with API key vc_live_••••3f2a' },
+  { kind: 'command', text: 'vulncult scan ./my-app --push' },
+  { kind: 'output', text: '[1/5] Discovering files…   247 files' },
+  { kind: 'output', text: '[2/5] Parsing source…       1.2s' },
+  { kind: 'output', text: '[3/5] Running modules…      4.3s' },
+  { kind: 'output', text: '[4/5] Analyzing findings…   0.8s' },
+  { kind: 'output', text: '[5/5] Pushing to account…   done' },
+  { kind: 'warn', text: 'Findings: 3 medium, 2 low, 4 info' },
+  { kind: 'muted', text: 'Report: https://vulncult.com/runs/abc123' },
 ];
 
-const quickStartSteps = [
-  { title: 'Install', text: 'Pick your platform and run the command.' },
-  { title: 'Authenticate', text: 'Run `vulncult auth login` with your API key.' },
-  { title: 'Scan', text: 'Run `vulncult scan ./your-project`.' },
-  { title: 'Review', text: 'View locally or push with `--push`.' },
+const steps = [
+  { title: 'Install', body: 'Pick your platform above and run the command.' },
+  { title: 'Sign in', body: 'Create an API key in your account, then run', code: 'vulncult auth login' },
+  { title: 'Scan', body: 'Point it at a project directory:', code: 'vulncult scan ./your-project' },
+  { title: 'Review', body: 'Read results in the terminal, or add --push to save the report to your account.', code: '--push' },
 ];
 
 export function CLIPage() {
+  const [platform, setPlatform] = useState<Platform>(detectPlatform);
+  const install = installCommands[platform];
+
   return (
     <>
-      {/* Hero */}
-      <section id="cli" className="scroll-mt-24 border-b border-line bg-surface">
-        <Container className="grid gap-8 lg:grid-cols-[1.04fr_0.96fr] lg:items-center lg:gap-10 lg:py-12 py-10">
+      <section className="border-b border-line bg-surface">
+        <Container className="grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-center lg:py-14">
           <div>
-            <PageHero
-              eyebrow="CLI v0.1.0"
-              title="Local SAST scanner for your codebase."
-              description="Run security scans locally with full source context. Your code never leaves your machine."
-            />
-            <div className="flex flex-wrap gap-3 mt-6">
-              <ButtonAnchor
-                href="https://github.com/vulncult/vulncult/releases/latest"
-                variant="primary"
-                size="lg"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                
-                Download
-                
+            <p className="text-[0.75rem] font-semibold text-muted">VulnCult CLI, v0.1.0</p>
+            <h1 className="mt-3 max-w-xl text-balance font-display text-[1.75rem] font-semibold leading-[1.15] text-ink sm:text-[2.1rem]">
+              Scan your source code without it leaving your machine.
+            </h1>
+            <p className="mt-3 max-w-lg text-[0.92rem] leading-6 text-muted">
+              A single binary that runs static analysis locally with full source context, then optionally saves the
+              report to your VulnCult account.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2.5">
+              <ButtonAnchor href={RELEASES} target="_blank" rel="noopener noreferrer">
+                Download latest release
               </ButtonAnchor>
-              <ButtonAnchor
-                href="https://github.com/vulncult/vulncult"
-                variant="secondary"
-                size="lg"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                
-                GitHub
+              <ButtonAnchor href={REPO} variant="secondary" target="_blank" rel="noopener noreferrer">
+                View source on GitHub
               </ButtonAnchor>
             </div>
           </div>
+          <TerminalWindow title="~/my-app" lines={session} />
+        </Container>
+      </section>
 
-          <div>
-            <div className="rounded-xl border border-line bg-surface/50 p-6 lg:p-8 overflow-hidden">
-              <div className="flex items-center gap-3 mb-4 text-xs text-muted">
-                <span className="flex items-center gap-1.5 px-2 py-1 bg-surface-soft rounded">
-                  <span className="w-2 h-2 rounded-full bg-severity-critical" />
-                  <span className="w-2 h-2 rounded-full bg-severity-medium" />
-                  <span className="w-2 h-2 rounded-full bg-severity-low" />
-                </span>
-                <span className="font-mono">vulncult scan ./my-project --push</span>
+      <section id="install" className="scroll-mt-24 py-10 sm:py-12">
+        <Container className="max-w-4xl">
+          <h2 className="text-[1.15rem] font-semibold text-ink">Install</h2>
+          <p className="mt-1.5 text-[0.85rem] text-muted">One binary, no runtime dependencies.</p>
+
+          <div className="mt-5 overflow-hidden rounded-md border border-line bg-surface">
+            <div role="tablist" aria-label="Platform" className="flex border-b border-line bg-surface-soft/50 px-2">
+              {(Object.keys(installCommands) as Platform[]).map((key) => (
+                <button
+                  key={key}
+                  role="tab"
+                  type="button"
+                  aria-selected={platform === key}
+                  onClick={() => setPlatform(key)}
+                  className={cn(
+                    '-mb-px border-b-2 px-3.5 py-2.5 text-[0.8rem] font-semibold transition-colors',
+                    platform === key ? 'border-brand-500 text-ink' : 'border-transparent text-muted hover:text-ink',
+                  )}
+                >
+                  {installCommands[key].label}
+                </button>
+              ))}
+            </div>
+            <div role="tabpanel" className="p-4">
+              <div className="flex items-start gap-3">
+                <code className="block min-w-0 flex-1 break-all rounded-sm bg-surface-soft px-3 py-2.5 font-mono text-[0.78rem] leading-6 text-ink">
+                  {install.cmd}
+                </code>
+                <CopyButton text={install.cmd} className="mt-1.5" />
               </div>
-              <pre className="font-mono text-sm text-ink/90 leading-relaxed overflow-x-auto"><code>{`$ vulncult scan ./my-app --push --format sarif
-[1/5] Discovering files... 247 files
-[2/5] Parsing source... 1.2s
-[3/5] Running 27 modules... 4.3s
-[4/5] Analyzing findings... 0.8s
-[5/5] Pushing to account... done
-
-Findings: 3 medium, 2 low, 4 info
-Pushed to: https://vulncult.fly.dev/runs/abc123`}</code></pre>
+              <p className="mt-2.5 text-[0.75rem] text-muted">{install.note}</p>
             </div>
           </div>
         </Container>
       </section>
 
-      {/* Install */}
-      <section className="border-b border-line bg-surface py-10 sm:py-12">
-        <Container>
-          <SectionHeading
-            align="center"
-            eyebrow="Installation"
-            title="Install the CLI"
-            description="Single binary. No dependencies. Runs everywhere."
-          />
-          <div className="mt-8 overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left" role="table">
-              <thead>
-                <tr className="border-b border-line">
-                  <th className="pb-3 pr-4 text-[0.68rem] font-bold tracking-[0.04em] text-muted w-32">Platform</th>
-                  <th className="pb-3 pr-4 text-[0.68rem] font-bold tracking-[0.04em] text-muted">Command</th>
-                  <th className="pb-3 text-[0.68rem] font-bold tracking-[0.04em] text-muted"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {installCommands.map((item, i) => (
-                  <tr key={item.label} className="border-b border-line/70 last:border-0">
-                    <td className="py-4 pr-4 font-semibold text-ink whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        {item.label}
-                      </div>
-                    </td>
-                    <td className="py-4 pr-4 font-mono text-sm text-ink/90">
-                      <code className="bg-surface-soft px-3 py-1.5 rounded block whitespace-pre-wrap break-all">{item.cmd}</code>
-                    </td>
-                    <td className="py-4 text-right">
-                      <button
-                        onClick={() => navigator.clipboard.writeText(item.cmd)}
-                        className="p-1.5 rounded-lg bg-surface-soft hover:bg-surface-soft/80 transition-colors"
-                        aria-label={`Copy ${item.label} command`}
-                      >
-                        
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Container>
-      </section>
-
-      {/* Quick Start */}
       <section id="quickstart" className="scroll-mt-24 border-y border-line bg-surface py-10 sm:py-12">
-        <Container>
-          <SectionHeading
-            eyebrow="Quick start"
-            title="Install to first scan in 30 seconds."
-            description="Four steps. Zero configuration."
-          />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mt-12">
-            {quickStartSteps.map((step, index) => (
-              <article key={step.title} className="border border-line bg-surface p-5 sm:p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <span className="text-[0.68rem] font-bold tracking-[0.04em] text-brand-600 dark:text-brand-400">
-                    Step {String(index + 1).padStart(2, '0')}
-                  </span>
-                </div>
-                <h3 className="font-semibold text-[0.9rem] leading-5 tracking-tight text-ink mb-2">{step.title}</h3>
-                <p className="text-[0.76rem] leading-5 text-muted">{step.text}</p>
-              </article>
+        <Container className="max-w-4xl">
+          <h2 className="text-[1.15rem] font-semibold text-ink">From install to first report</h2>
+          <ol className="mt-6 grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
+            {steps.map((step, index) => (
+              <li key={step.title} className="bg-surface p-5">
+                <span className="flex size-6 items-center justify-center rounded-full border border-line-strong text-[0.72rem] font-semibold text-muted-strong">
+                  {index + 1}
+                </span>
+                <h3 className="mt-3 text-[0.9rem] font-semibold text-ink">{step.title}</h3>
+                <p className="mt-1 text-[0.78rem] leading-5 text-muted">{step.body}</p>
+                {step.code ? (
+                  <code className="mt-2 inline-block rounded-sm bg-surface-soft px-2 py-1 font-mono text-[0.72rem] text-ink">{step.code}</code>
+                ) : null}
+              </li>
             ))}
-          </div>
-        </Container>
-      </section>
-
-      {/* CTA */}
-      <section className="border-t border-line bg-surface py-10 sm:py-12">
-        <Container>
-          <div className="max-w-2xl mx-auto text-center">
-            <h2 className="font-display text-3xl lg:text-4xl font-bold tracking-tight text-ink mb-4">
-              Ready to scan?
-            </h2>
-            <p className="text-lg text-muted mb-8 max-w-xl mx-auto">
-              Install the CLI, authenticate, run your first scan in under a minute.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <ButtonLink to="/account/api" variant="primary" size="lg">
-                Get API Key
-                
-              </ButtonLink>
-              <ButtonAnchor
-                href="https://github.com/vulncult/vulncult/releases/latest"
-                variant="secondary"
-                size="lg"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                
-                Download CLI
-              </ButtonAnchor>
-            </div>
-            <p className="mt-8 text-[0.82rem] text-muted">
-              Need more details? <Link to="/docs/cli-reference" className="font-semibold text-brand-600 hover:text-brand-700 underline underline-offset-2">Read the full CLI documentation</Link>
-              
-            </p>
+          </ol>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            <ButtonLink to="/account/api">Create an API key</ButtonLink>
+            <Link to="/docs/cli-reference" className="text-[0.8rem] font-semibold text-brand-600 hover:underline dark:text-brand-400">
+              Read the CLI reference
+            </Link>
           </div>
         </Container>
       </section>
     </>
   );
 }
-
-export default CLIPage;

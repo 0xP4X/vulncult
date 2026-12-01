@@ -4,6 +4,7 @@ import { Header } from './Header';
 import { Footer } from './Footer';
 import { CookieConsent } from '../CookieConsent';
 import { RouteProgress } from '../ui/PageLoader';
+import { RouteErrorBoundary } from '../ui/RouteErrorBoundary';
 
 function ScrollManager() {
   const location = useLocation();
@@ -39,9 +40,11 @@ export function Layout() {
       <ScrollManager />
       <Header />
       <main id="main-content" className="flex-1" tabIndex={-1}>
-        <Suspense fallback={<RouteProgress />}>
-          <Outlet />
-        </Suspense>
+        <RouteErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<RouteProgress />}>
+            <Outlet />
+          </Suspense>
+        </RouteErrorBoundary>
       </main>
       {!isAccountPage && <Footer />}
       <CookieConsent />

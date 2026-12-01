@@ -610,3 +610,29 @@
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
 }
+
+/* ── Terminal window (CLI + MCP pages) ─────────────────────────────── */
+.terminal-window {
+  --term-bg: #121a23;
+  --term-line: #263241;
+  --term-ink: #e6edf3;
+  --term-muted: #a9b6c3;
+  --term-dim: #6e7d8c;
+  --term-ok: #7dba9a;
+  --term-warn: #d4b15a;
+  --term-accent: #9bb8c8;
+  background: var(--term-bg);
+  border-color: var(--term-line);
+}
+.terminal-caret {
+  display: inline-block;
+  width: 0.5em;
+  height: 1.05em;
+  margin-left: 1px;
+  vertical-align: -0.18em;
+  background: var(--term-accent);
+  animation: am-blink 1s steps(1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .terminal-caret { animation: none; }
+}
