@@ -21,7 +21,7 @@
           "type": "list",
           "ordered": false,
           "items": [
-            "<strong>Assesses the external surface.</strong> Nine modules cover security headers, cookie policy, CORS, HTTP methods, server disclosure, directory listing, TLS, sensitive-file exposure and the PHP2Shell runtime issue.",
+            "<strong>Assesses the external surface.</strong> 27 modules across web policy, transport, exposure, edge, email and runtime, from security headers, cookies, CORS and CSP to TLS, sensitive files, API discovery, email authentication and the PHP2Shell runtime issue. See the <a href=\"/docs/module-reference\">module reference</a>.",
             "<strong>Requires authorization.</strong> Every assessment includes an explicit authorization attestation. Targets must resolve inside the service's approved assessment scope before a request is sent.",
             "<strong>Records evidence.</strong> Each result describes what was observed, how confident the check is, the recommended action and the limits of the conclusion.",
             "<strong>Produces portable reports.</strong> Reports are available as JSON for ticketing, audit trails and downstream automation.",

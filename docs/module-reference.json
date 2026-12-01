@@ -3,14 +3,14 @@
   "title": "Module reference",
   "category": "Product",
   "order": 30,
-  "summary": "VulnCult includes nine assessment modules. Each module can run as part of a profile or be selected directly through the API.",
+  "summary": "VulnCult includes 27 external assessment modules across web policy, transport, exposure, edge, email and runtime. Each module can run as part of a profile or be selected directly through the API.",
   "sections": [
     {
       "heading": null,
       "blocks": [
         {
           "type": "paragraph",
-          "html": "VulnCult includes nine assessment modules. Each module can run as part of a profile or be selected directly through the API."
+          "html": "VulnCult includes 27 external assessment modules across web policy, transport, exposure, edge, email and runtime. Each module can run as part of a profile or be selected directly through the API."
         },
         {
           "type": "table",
@@ -34,8 +34,20 @@
               "Medium"
             ],
             [
+              "Cookie deep analysis",
+              "<code>cookies_deep</code>",
+              "Web",
+              "Medium"
+            ],
+            [
               "CORS policy",
               "<code>cors</code>",
+              "Web",
+              "High"
+            ],
+            [
+              "CORS deep analysis",
+              "<code>cors_deep</code>",
               "Web",
               "High"
             ],
@@ -46,8 +58,20 @@
               "Low"
             ],
             [
+              "HTTP methods (deep)",
+              "<code>methods_deep</code>",
+              "Web",
+              "Medium"
+            ],
+            [
               "Server disclosure",
               "<code>disclosure</code>",
+              "Web",
+              "Low"
+            ],
+            [
+              "Technology fingerprint",
+              "<code>tech_fingerprint</code>",
               "Web",
               "Low"
             ],
@@ -58,16 +82,100 @@
               "Medium"
             ],
             [
+              "Information leakage",
+              "<code>infoleak</code>",
+              "Web",
+              "Medium"
+            ],
+            [
+              "Mixed content",
+              "<code>mixed_content</code>",
+              "Web",
+              "Medium"
+            ],
+            [
+              "CSP deep analysis",
+              "<code>csp_deep</code>",
+              "Web",
+              "Medium"
+            ],
+            [
+              "Clickjacking",
+              "<code>clickjacking</code>",
+              "Web",
+              "Medium"
+            ],
+            [
+              "Subresource integrity",
+              "<code>subresource</code>",
+              "Web",
+              "Medium"
+            ],
+            [
+              "JavaScript dependencies",
+              "<code>js_deps</code>",
+              "Web",
+              "Info"
+            ],
+            [
+              "Cache control",
+              "<code>cache_headers</code>",
+              "Web",
+              "Low"
+            ],
+            [
               "TLS &amp; transport",
               "<code>tls</code>",
               "Transport",
               "High"
             ],
             [
+              "HSTS preload eligibility",
+              "<code>hsts_preload</code>",
+              "Transport",
+              "Low"
+            ],
+            [
+              "Redirect chain",
+              "<code>redirects</code>",
+              "Transport",
+              "Medium"
+            ],
+            [
               "Sensitive files",
               "<code>exposure</code>",
               "Exposure",
               "High"
+            ],
+            [
+              "security.txt",
+              "<code>securitytxt</code>",
+              "Exposure",
+              "Low"
+            ],
+            [
+              "robots.txt &amp; sitemap",
+              "<code>robots</code>",
+              "Exposure",
+              "Low"
+            ],
+            [
+              "API discovery",
+              "<code>api_discovery</code>",
+              "Exposure",
+              "Medium"
+            ],
+            [
+              "CDN &amp; WAF hints",
+              "<code>cdn_waf</code>",
+              "Edge",
+              "Info"
+            ],
+            [
+              "Email authentication",
+              "<code>email_auth</code>",
+              "Email",
+              "Medium"
             ],
             [
               "PHP2Shell CVEs",
@@ -196,11 +304,128 @@
         {
           "type": "paragraph",
           "html": "Checks the landing page and common upload, file and backup paths for an exposed directory index. A positive result confirms that the directory index is readable; it does not enumerate every file."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Cookie deep analysis — <code>cookies_deep</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Goes beyond the baseline flags to inspect:"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "<code>__Host-</code> and <code>__Secure-</code> cookie prefixes",
+            "Domain and path scope",
+            "Expiration",
+            "Cross-site leakage"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>CORS deep analysis — <code>cors_deep</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Extends the CORS probe to:"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "<code>null</code> origin handling",
+            "Preflight responses",
+            "Credential-bearing origin reflection"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>HTTP methods (deep) — <code>methods_deep</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Probes a wider method set and checks that <code>Allow</code> and <code>Access-Control-Allow-Methods</code> headers are consistent with observed behavior."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Technology fingerprint — <code>tech_fingerprint</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Identifies frameworks, CMS platforms and libraries from headers, cookies and body markers."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Information leakage — <code>infoleak</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Detects:"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Published source maps",
+            "Revealing HTML comments",
+            "Debug output",
+            "Verbose error messages"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Mixed content — <code>mixed_content</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Detects HTTP subresources referenced from an HTTPS page."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>CSP deep analysis — <code>csp_deep</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Analyzes Content-Security-Policy directives for bypasses, missing defaults and unsafe sources."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Clickjacking — <code>clickjacking</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Checks <code>frame-ancestors</code> and <code>X-Frame-Options</code> for framing protection."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Subresource integrity — <code>subresource</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Verifies <code>integrity</code> attributes on externally loaded scripts and stylesheets."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>JavaScript dependencies — <code>js_deps</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Passively inventories client-side scripts and known library versions. Informational."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Cache control — <code>cache_headers</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Detects sensitive responses that shared or browser caches may store."
         }
       ]
     },
     {
-      "heading": "Transport module",
+      "heading": "Transport modules",
       "blocks": [
         {
           "type": "paragraph",
@@ -225,11 +450,27 @@
         {
           "type": "paragraph",
           "html": "The protocol matrix uses bounded TLS handshakes only and sends no HTTP payloads. Plain HTTP targets are reported as high severity because traffic can be intercepted or modified. A redirect is reported as a warning rather than a failure."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>HSTS preload eligibility — <code>hsts_preload</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Checks whether the HSTS policy meets browser preload-list requirements."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Redirect chain — <code>redirects</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Reviews redirect chains for open redirects, protocol downgrades and loops."
         }
       ]
     },
     {
-      "heading": "Exposure module",
+      "heading": "Exposure modules",
       "blocks": [
         {
           "type": "paragraph",
@@ -253,6 +494,56 @@
         {
           "type": "paragraph",
           "html": "The list is intentionally conservative. A <code>pass</code> means those paths were not exposed, not that the target has no sensitive files."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>security.txt — <code>securitytxt</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Validates RFC 9116 <code>security.txt</code> presence, required fields and expiry."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>robots.txt &amp; sitemap — <code>robots</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Parses <code>robots.txt</code> for disallowed paths and referenced sitemaps."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>API discovery — <code>api_discovery</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Looks for OpenAPI/Swagger documents, GraphQL endpoints and well-known API metadata."
+        }
+      ]
+    },
+    {
+      "heading": "Edge module",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "<strong>CDN &amp; WAF hints — <code>cdn_waf</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Identifies CDN, reverse proxy and WAF providers from response headers. Informational."
+        }
+      ]
+    },
+    {
+      "heading": "Email module",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "<strong>Email authentication — <code>email_auth</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Checks SPF, DKIM and DMARC DNS records for the target domain."
         }
       ]
     },
@@ -303,16 +594,36 @@
           ],
           "rows": [
             [
+              "<code>free</code>",
+              "<code>headers</code>, <code>cookies</code>"
+            ],
+            [
               "<code>full</code>",
-              "All nine modules"
+              "Every module in the catalog"
             ],
             [
               "<code>web</code>",
-              "<code>headers</code>, <code>cookies</code>, <code>cors</code>, <code>methods</code>, <code>disclosure</code>, <code>listing</code>"
+              "<code>headers</code>, <code>cookies</code>, <code>cookies_deep</code>, <code>cors</code>, <code>cors_deep</code>, <code>methods</code>, <code>methods_deep</code>, <code>disclosure</code>, <code>tech_fingerprint</code>, <code>listing</code>, <code>securitytxt</code>, <code>robots</code>, <code>api_discovery</code>, <code>infoleak</code>, <code>mixed_content</code>, <code>csp_deep</code>, <code>clickjacking</code>, <code>subresource</code>, <code>js_deps</code>, <code>cache_headers</code>"
+            ],
+            [
+              "<code>transport</code>",
+              "<code>tls</code>, <code>hsts_preload</code>, <code>redirects</code>"
+            ],
+            [
+              "<code>exposure</code>",
+              "<code>exposure</code>, <code>securitytxt</code>, <code>robots</code>, <code>api_discovery</code>, <code>infoleak</code>, <code>mixed_content</code>"
+            ],
+            [
+              "<code>email</code>",
+              "<code>email_auth</code>"
+            ],
+            [
+              "<code>edge</code>",
+              "<code>cdn_waf</code>"
             ],
             [
               "<code>infrastructure</code>",
-              "<code>tls</code>, <code>methods</code>, <code>disclosure</code>, <code>exposure</code>"
+              "<code>tls</code>, <code>methods</code>, <code>disclosure</code>, <code>exposure</code>, <code>cdn_waf</code>"
             ],
             [
               "<code>php</code>",
