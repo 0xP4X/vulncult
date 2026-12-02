@@ -16,7 +16,8 @@ import { cn, getPlanName } from '../../lib/utils';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { Container } from '../../components/ui/Container';
 import { AuthPanel } from '../../components/auth/AuthPanel';
-import { DashboardIcon, type DashboardIconName } from '../../components/account/DashboardIcon';
+import { DashboardIcon } from '../../components/account/DashboardIcon';
+import { getNavigation } from './navigation';
 
 export interface AccountContextValue {
   account: AccountResponse;
@@ -27,43 +28,6 @@ export function useAccount() {
   return useOutletContext<AccountContextValue>();
 }
 
-function getNavigation(hasOrganization: boolean) {
-  return [
-    {
-      label: 'Workspace',
-      items: [
-        { label: 'Overview', to: '/account', end: true, icon: 'Gauge' as DashboardIconName },
-        { label: 'New assessment', to: '/account/new', icon: 'Plus' as DashboardIconName },
-        { label: 'Reports', to: '/account/reports', icon: 'Files' as DashboardIconName },
-        { label: 'Findings', to: '/account/findings', icon: 'Bug' as DashboardIconName },
-        { label: 'Assets', to: '/account/assets', icon: 'Globe' as DashboardIconName },
-        { label: 'Exceptions', to: '/account/exceptions', icon: 'SealCheck' as DashboardIconName },
-        { label: 'Scheduled scans', to: '/account/schedules', icon: 'CalendarCheck' as DashboardIconName },
-      ],
-    },
-    {
-      label: 'Team',
-      items: hasOrganization
-        ? [
-            { label: 'Team members', to: '/account/team', icon: 'Users' as DashboardIconName },
-            { label: 'Organization', to: '/account/organization', icon: 'Buildings' as DashboardIconName },
-          ]
-        : [{ label: 'Create organization', to: '/account/organization', icon: 'Users' as DashboardIconName }],
-    },
-    {
-      label: 'Integration',
-      items: [{ label: 'API access', to: '/account/api', icon: 'Plugs' as DashboardIconName }],
-    },
-    {
-      label: 'Account',
-      items: [
-        { label: 'Billing', to: '/account/billing', icon: 'CreditCard' as DashboardIconName },
-        { label: 'Audit log', to: '/account/audit', icon: 'Scroll' as DashboardIconName },
-        { label: 'Settings', to: '/account/settings', icon: 'Gear' as DashboardIconName },
-      ],
-    },
-  ];
-}
 
 function AccountSkeleton() {
   // Mirrors the signed-in shell so the page settles in place instead of
@@ -182,19 +146,33 @@ export function AccountLayout() {
         <div className="grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-8">
           <aside className="min-w-0">
             <div className="space-y-4 lg:sticky lg:top-24">
-              <div className="rounded-sm border border-line bg-surface px-3 py-2.5">
-                <p className="truncate text-[0.8rem] font-semibold text-ink">{data.user.name}</p>
-                <p className="truncate text-[0.74rem] text-muted">{data.user.email}</p>
-                <div className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2">
-                  <span className="text-[0.74rem] text-muted">Plan</span>
-                  <span className="text-[0.74rem] font-semibold text-ink">{planName}</span>
+              <div className="flex items-center gap-3 rounded-md border border-line bg-surface p-3">
+                <span
+                  className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-500 text-[0.85rem] font-semibold text-white dark:bg-brand-400 dark:text-[var(--navy-900)]"
+                  aria-hidden="true"
+                >
+                  {(data.user.name || data.user.email).trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('')}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[0.82rem] font-semibold text-ink">{data.user.name || data.user.email}</p>
+                  <p className="truncate text-[0.72rem] text-muted">{data.user.email}</p>
+                  <span
+                    className={cn(
+                      'mt-1.5 inline-flex rounded-sm px-1.5 py-0.5 text-[0.66rem] font-semibold',
+                      isFreePreview
+                        ? 'bg-surface-soft text-muted-strong'
+                        : 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
+                    )}
+                  >
+                    {planName}
+                  </span>
                 </div>
               </div>
 
               <nav className="hidden lg:block" aria-label="Account">
                 {navigation.map((group, groupIndex) => (
                   <div key={group.label} className={groupIndex ? 'mt-4' : ''}>
-                    <p className="mb-1 px-3 text-[0.68rem] font-semibold text-muted">{group.label}</p>
+                    <p className="mb-1.5 px-3 text-[0.7rem] font-semibold text-muted">{group.label}</p>
                     <div className="space-y-0.5">
                       {group.items.map((item) => (
                         <NavLink
@@ -203,9 +181,9 @@ export function AccountLayout() {
                           end={'end' in item ? item.end : undefined}
                           className={({ isActive }) =>
                             cn(
-                              'flex items-center gap-2.5 rounded-sm px-3 py-1.5 text-[0.78rem] font-medium transition-colors',
+                              'relative flex items-center gap-2.5 rounded-sm px-3 py-1.5 text-[0.8rem] font-medium transition-colors',
                               isActive
-                                ? 'bg-brand-50 text-brand-700 dark:bg-white/[0.06] dark:text-brand-300'
+                                ? 'bg-brand-50 text-brand-700 before:absolute before:inset-y-1.5 before:-left-px before:w-[3px] before:rounded-full before:bg-brand-500 dark:bg-white/[0.06] dark:text-brand-300 dark:before:bg-brand-400'
                                 : 'text-muted hover:bg-surface-soft hover:text-ink',
                             )
                           }

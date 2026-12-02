@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../lib/api';
 import type { Severity } from '../../lib/types';
 import { cn, formatRelative } from '../../lib/utils';
@@ -23,7 +23,8 @@ const chipClass = (active: boolean) =>
 export function AssetsPage() {
   const { account } = useAccount();
   const queryClient = useQueryClient();
-  const [query, setQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const [query, setQuery] = useState(() => searchParams.get('q') ?? '');
   const [risk, setRisk] = useState<'all' | Severity>('all');
 
   const assetsQuery = useQuery({
@@ -210,7 +211,7 @@ export function AssetsPage() {
             ))}
           </div>
         ) : assets.length ? (
-          <EmptyState title="No assets match those filters" body="Try a different hostname or risk level." />
+          <EmptyState art="search" title="No assets match those filters" body="Try a different hostname or risk level." />
         ) : (
           <EmptyState title="No assets yet" body="Run an assessment while signed in to start tracking targets.">
             <ButtonLink to="/account/new" size="sm">

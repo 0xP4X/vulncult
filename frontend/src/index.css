@@ -636,3 +636,11 @@
 @media (prefers-reduced-motion: reduce) {
   .terminal-caret { animation: none; }
 }
+
+/* ── Posture dial ─────────────────────────────────────────────────── */
+.posture-sweep { animation: posture-sweep 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.posture-marker { animation: am-pop 300ms ease-out 0.9s both; }
+@keyframes posture-sweep { from { stroke-dashoffset: var(--sweep-from); } }
+@media (prefers-reduced-motion: reduce) {
+  .posture-sweep, .posture-marker { animation: none; }
+}

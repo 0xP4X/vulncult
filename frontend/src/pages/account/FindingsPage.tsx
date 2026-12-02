@@ -218,6 +218,7 @@ export function FindingsPage() {
           </div>
         ) : findings.length ? (
           <EmptyState
+            art="search"
             title="No findings match those filters"
             body="Clear the search or choose a different severity or module."
           />

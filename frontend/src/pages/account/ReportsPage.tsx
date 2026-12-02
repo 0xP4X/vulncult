@@ -307,6 +307,7 @@ export function AccountReportsPage() {
           </>
         ) : (
           <EmptyState
+            art={account.reports_total ? 'search' : 'report'}
             title={account.reports_total ? 'No reports match those filters' : 'No saved reports yet'}
             body={
               account.reports_total

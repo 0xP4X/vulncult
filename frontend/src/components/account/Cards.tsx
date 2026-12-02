@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { navItemFor } from '../../pages/account/navigation';
+import { EmptyArt, artForPath, type EmptyArtName } from '../graphics/EmptyArt';
 import { cn } from '../../lib/utils';
 import { DashboardIcon, type DashboardIconName } from './DashboardIcon';
 
@@ -17,19 +19,24 @@ export function PageHeader({
   description?: string;
   actions?: ReactNode;
 }) {
+  const { pathname } = useLocation();
+  const icon = navItemFor(pathname)?.icon;
   return (
-    <div className="flex flex-col gap-2 border-b border-line pb-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        <h1 className="text-[1.1rem] font-semibold leading-tight tracking-normal text-ink">
-          {title}
-        </h1>
-        {description ? (
-          <p className="mt-1.5 max-w-2xl text-[0.8rem] leading-5 text-muted">{description}</p>
+    <div className="flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex min-w-0 items-start gap-3">
+        {icon ? (
+          <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md border border-brand-200 bg-brand-50 text-brand-600 dark:border-brand-500/25 dark:bg-brand-500/10 dark:text-brand-300">
+            <DashboardIcon name={icon} className="h-[18px] w-[18px]" />
+          </span>
         ) : null}
+        <div className="min-w-0">
+          <h1 className="text-[1.15rem] font-semibold leading-tight text-ink">{title}</h1>
+          {description ? (
+            <p className="mt-1 max-w-2xl text-[0.8rem] leading-5 text-muted">{description}</p>
+          ) : null}
+        </div>
       </div>
-      {actions ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
-      ) : null}
+      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );
 }
@@ -248,20 +255,25 @@ export function EmptyState({
   tone = 'default',
   title,
   body,
+  art,
   children,
 }: {
   icon?: unknown;
   tone?: 'default' | 'success';
   title: string;
   body: string;
+  /** Illustration; defaults to the one for the current account page. */
+  art?: EmptyArtName;
   children?: ReactNode;
 }) {
+  const { pathname } = useLocation();
+  const name = art ?? (tone === 'success' ? 'clear' : artForPath(pathname));
   return (
     <div className="px-5 py-12 text-center">
-      <p className="text-[0.85rem] font-semibold text-ink">{title}</p>
+      <EmptyArt name={name} className="mx-auto h-16 w-auto" />
+      <p className="mt-4 text-[0.88rem] font-semibold text-ink">{title}</p>
       <p className="mx-auto mt-1.5 max-w-sm text-[0.8rem] leading-5 text-muted">{body}</p>
-      {children ? <div className="mt-5">{children}</div> : null}
-      {tone === 'success' ? <span className="sr-only">No issues</span> : null}
+      {children ? <div className="mt-5 flex flex-wrap justify-center gap-2">{children}</div> : null}
     </div>
   );
 }
