@@ -1661,12 +1661,15 @@ def _get_header(headers: dict[str, str], name: str) -> str:
 
 
 RESTRICTED_STATUSES = {401, 403, 407, 429, 502, 503, 504}
-CHALLENGE_HEADERS = ("cf-mitigated", "x-sucuri-id", "x-akamai-transformed")
+CHALLENGE_HEADERS = ("cf-mitigated", "x-sucuri-id", "x-akamai-transformed", "x-vercel-mitigated", "x-amzn-waf-action")
 CHALLENGE_MARKERS = (
     "just a moment",
     "attention required! | cloudflare",
     "request unsuccessful. incapsula",
     "_cf_chl_opt",
+    "vercel security checkpoint",
+    "ddos-guard",
+    "sucuri website firewall",
 )
 
 
@@ -1684,6 +1687,94 @@ def _restricted_reason(status: Any, headers: dict[str, str] | None = None, body:
     if any(marker in text for marker in CHALLENGE_MARKERS):
         return "challenge page"
     return ""
+
+
+# ---------------------------------------------------------------------------
+# "Does this path really exist?"  Many sites answer every unknown URL with the
+# same page (SPA fallback, custom 404 with HTTP 200, WAF challenge). Checks that
+# probe for files or endpoints compare each answer with what this site returns
+# for a path that cannot exist, so look-alike answers are not reported.
+# ---------------------------------------------------------------------------
+
+_MISSING_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+
+
+def _page_title(body: str) -> str:
+    match = _TITLE_RE.search(body or "")
+    return re.sub(r"\s+", " ", match.group(1)).strip().lower()[:200] if match else ""
+
+
+def missing_fingerprint(target: Target) -> dict[str, Any]:
+    """How this site answers a URL that cannot exist (cached briefly per site)."""
+    key = target.base_url
+    cached = _MISSING_CACHE.get(key)
+    if cached and time.monotonic() - cached[0] < 300:
+        return cached[1]
+    probes = []
+    for suffix in ("", ".json"):
+        resp = request_once(
+            "GET",
+            f"{target.base_url}/vv-missing-{secrets.token_hex(6)}{suffix}",
+            timeout=4.0,
+            verify_tls=target.verify_tls,
+        )
+        body = resp.get("body") or ""
+        probes.append({"status": resp.get("status"), "length": len(body), "title": _page_title(body)})
+    _MISSING_CACHE[key] = (time.monotonic(), {"probes": probes})
+    return {"probes": probes}
+
+
+def looks_missing(target: Target, resp: dict[str, Any]) -> bool:
+    """True when a response is a not-found, a challenge, or the site's catch-all page."""
+    if not resp.get("ok"):
+        return True
+    status = int(resp.get("status") or 0)
+    body = resp.get("body") or ""
+    if status in (404, 410) or status >= 500:
+        return True
+    if _restricted_reason(status, resp.get("headers"), body[:4000]):
+        return True
+    title = _page_title(body)
+    for probe in missing_fingerprint(target)["probes"]:
+        if probe["status"] != status:
+            continue
+        if title and title == probe["title"]:
+            return True
+        longest = max(probe["length"], len(body), 1)
+        if abs(probe["length"] - len(body)) / longest < 0.08:
+            return True
+    return False
+
+
+def looks_like_html(resp: dict[str, Any]) -> bool:
+    content_type = (_get_header(resp.get("headers") or {}, "Content-Type") or "").lower()
+    head = (resp.get("body") or "")[:400].lstrip().lower()
+    return "text/html" in content_type or head.startswith("<!doctype html") or head.startswith("<html")
+
+
+def _mask_secret(value: str) -> str:
+    value = value.strip()
+    if len(value) <= 10:
+        return value[:2] + "…"
+    return f"{value[:6]}…{value[-4:]}"
+
+
+def _redirect_elsewhere(target: Target, meta: dict[str, Any]) -> str:
+    """The origin a redirect sends visitors to, when it is a different host."""
+    try:
+        status = int(meta.get("status") or 0)
+    except (TypeError, ValueError):
+        return ""
+    if status not in {301, 302, 303, 307, 308}:
+        return ""
+    location = _get_header(meta.get("headers") or {}, "Location")
+    if not location:
+        return ""
+    destination = urlsplit(urljoin(str(meta.get("url") or ""), location))
+    if not destination.hostname or destination.hostname.lower() == (target.host or "").lower():
+        return ""
+    return f"{destination.scheme}://{destination.netloc}"
 
 
 def _https_redirect(meta: dict[str, Any]) -> str:
@@ -3740,16 +3831,30 @@ def check_email_authentication(target: Target) -> Check:
             records.append(text.decode("utf-8", "replace") if text else str(answer))
         return records
 
+    def mx(name: str) -> list[str]:
+        try:
+            return [str(r.exchange).rstrip(".") for r in dns.resolver.resolve(name, "MX", lifetime=5.0)]
+        except Exception:
+            return []
+
+    labels = host.split(".")
+    # Organisational domain: the last two labels, or three for second-level ccTLDs (com.gh, co.uk).
+    org = ".".join(labels[-3:]) if len(labels) >= 3 and labels[-2] in {"com", "co", "org", "net", "gov", "edu", "ac"} and len(labels[-1]) == 2 else ".".join(labels[-2:])
+    is_subdomain = host != org
+
     root_records = lookup(host)
     spf = [record for record in root_records if record.lower().startswith("v=spf1")]
-    dmarc = lookup(f"_dmarc.{host}")
-    dmarc = [record for record in dmarc if "v=dmarc1" in record.lower()]
-    dkim_selectors = ("default", "google", "selector1", "selector2", "k1", "s1")
-    dkim_found: list[str] = []
-    for selector in dkim_selectors:
-        records = lookup(f"{selector}._domainkey.{host}")
-        if any("v=dkim1" in record.lower() or "p=" in record.lower() for record in records):
-            dkim_found.append(selector)
+    mail_hosts = mx(host)
+    dmarc = [r for r in lookup(f"_dmarc.{host}") if "v=dmarc1" in r.lower()]
+    dmarc_source = host if dmarc else ""
+    if not dmarc and is_subdomain:
+        dmarc = [r for r in lookup(f"_dmarc.{org}") if "v=dmarc1" in r.lower()]
+        dmarc_source = org if dmarc else ""
+    dkim_selectors = ("default", "google", "selector1", "selector2", "k1", "s1", "mail", "dkim")
+    dkim_found = [
+        sel for sel in dkim_selectors
+        if any("v=dkim1" in r.lower() or "p=" in r.lower() for r in lookup(f"{sel}._domainkey.{host}"))
+    ]
     duration = int((time.monotonic() - started) * 1000)
     spf_all = ""
     if spf:
@@ -3757,49 +3862,65 @@ def check_email_authentication(target: Target) -> Check:
         spf_all = match.group(1) if match else ""
     dmarc_policy = ""
     if dmarc:
-        match = re.search(r"\bp\s*=\s*(none|quarantine|reject)", dmarc[0], re.IGNORECASE)
+        # A subdomain inherits sp= (or p=) from the organisational record.
+        key = "sp" if dmarc_source == org and is_subdomain and re.search(r"\bsp\s*=", dmarc[0]) else "p"
+        match = re.search(rf"\b{key}\s*=\s*(none|quarantine|reject)", dmarc[0], re.IGNORECASE)
         dmarc_policy = match.group(1).lower() if match else ""
+    sends_mail = bool(mail_hosts or spf)
     evidence = {
         "host": host,
+        "organisational_domain": org,
+        "mx": mail_hosts,
         "spf": spf,
         "dmarc": dmarc,
+        "dmarc_found_at": dmarc_source,
         "dmarc_policy": dmarc_policy,
         "dkim_selectors_found": dkim_found,
         "dkim_selectors_tested": list(dkim_selectors),
     }
     problems: list[str] = []
-    if not spf:
+    if sends_mail and not spf:
         problems.append("no SPF record")
     elif spf_all.lower() in {"+all", "?all"}:
-        problems.append(f"SPF ends with {spf_all}, which authorizes any sender")
+        problems.append(f"SPF ends with {spf_all}, which lets anyone send as this domain")
     if not dmarc:
-        problems.append("no DMARC record")
+        problems.append(f"no DMARC record on {host}" + (f" or {org}" if is_subdomain else ""))
     elif dmarc_policy == "none":
-        problems.append("DMARC policy is p=none (monitor only)")
-    if not dkim_found:
-        problems.append("no DKIM record found for common selectors")
+        where = f" (inherited from {org})" if dmarc_source == org and is_subdomain else ""
+        problems.append(f"DMARC is p=none{where}, so spoofed mail is reported but still delivered")
+    if not sends_mail and dmarc and dmarc_policy in {"quarantine", "reject"}:
+        problems = []
     if problems:
-        severity = "high" if (not spf and not dmarc) else "medium"
+        severity = "high" if (sends_mail and not spf and not dmarc) else "medium"
+        note = "" if sends_mail else f" {host} does not receive mail, but anyone can still send mail claiming to be it."
         return Check(
             id="email_authentication",
-            title="Email authentication records",
+            title="Email spoofing protection",
             status="warn",
             severity=severity,
-            summary="Email authentication gaps: " + "; ".join(problems) + ".",
+            summary="Email authentication gaps: " + "; ".join(problems) + "." + note,
             evidence=evidence,
-            recommendation="Publish SPF, DKIM, and a DMARC policy of quarantine or reject with reporting enabled.",
+            recommendation=(
+                "Publish SPF ending in -all or ~all, and a DMARC record moving to p=quarantine then p=reject "
+                "once reports show legitimate mail passes."
+                + ("" if sends_mail else " For domains that never send mail: v=spf1 -all and p=reject.")
+            ),
             duration_ms=duration,
         )
     return Check(
         id="email_authentication",
-        title="Email authentication records",
+        title="Email spoofing protection",
         status="pass",
         severity="info",
-        summary=f"SPF, DKIM ({', '.join(dkim_found)}) and DMARC ({dmarc_policy}) are published.",
+        summary=(
+            f"SPF and DMARC ({dmarc_policy}) protect this domain"
+            + (f"; DKIM found for {', '.join(dkim_found)}." if dkim_found else "; DKIM selectors can't be listed from outside, so DKIM was not judged.")
+        ),
         evidence=evidence,
-        recommendation="Keep records current and monitor DMARC aggregate reports.",
+        recommendation="Keep records current and read DMARC aggregate reports.",
         duration_ms=duration,
     )
+
 
 def lab_proof(target: Target, session_paths: list[str]) -> Check:
     if not target.is_loopback:
@@ -3902,74 +4023,91 @@ def lab_proof(target: Target, session_paths: list[str]) -> Check:
 
 
 def check_port_scan(target: Target) -> Check:
-    """TCP port scan - scans top 1000 common ports."""
-    started = time.monotonic()
-    import asyncio
-    import socket
-
-    async def scan_port(host: str, port: int, timeout: float = 2.0) -> dict:
-        try:
-            sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            sock.settimeout(timeout)
-            result = sock.connect_ex((host, port))
-            sock.close()
-            if result == 0:
-                # Try to grab banner
-                try:
-                    banner_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-                    banner_sock.settimeout(1.5)
-                    banner_sock.connect((host, port))
-                    banner_sock.send(b"HEAD / HTTP/1.0\r\n\r\n")
-                    banner = banner_sock.recv(1024).decode("utf-8", "ignore").strip()
-                    banner_sock.close()
-                except Exception:
-                    banner = ""
-                return {"port": port, "status": "open", "banner": banner}
-            return {"port": port, "status": "closed"}
-        except Exception:
-            return {"port": port, "status": "error"}
-
+    host = target.host
     top_ports = [
         21, 22, 23, 25, 53, 80, 110, 111, 135, 139, 143, 443, 445, 465, 587,
         631, 993, 995, 1433, 1521, 1723, 2049, 2375, 2376, 3306, 3389, 5432,
-        5900, 6379, 8080, 8081, 8443, 8888, 9000, 9090, 9200, 11211, 27017
+        5900, 6379, 8080, 8081, 8443, 8888, 9000, 9090, 9200, 11211, 27017,
     ]
+    # Ports a public website is expected to expose.
+    expected = {80, 443}
+    # Services that should almost never face the internet.
+    risky = {
+        23: "Telnet", 21: "FTP", 135: "MS RPC", 139: "NetBIOS", 445: "SMB", 111: "RPC portmapper",
+        1433: "SQL Server", 1521: "Oracle DB", 2049: "NFS", 2375: "Docker API (unencrypted)",
+        2376: "Docker API", 3306: "MySQL", 3389: "Remote Desktop", 5432: "PostgreSQL",
+        5900: "VNC", 6379: "Redis", 9200: "Elasticsearch", 11211: "Memcached", 27017: "MongoDB",
+    }
+    started = time.monotonic()
+    import socket
+    from concurrent.futures import ThreadPoolExecutor
 
-    host = target.host
-    open_ports = []
+    address = target.ips[0] if target.ips else host
 
-    # Run scans with controlled concurrency
-    for port in top_ports:
-        if target.port and port != target.port:
-            continue
+    def probe(port: int) -> dict[str, Any] | None:
         try:
-            result = asyncio.run(scan_port(host, port, timeout=2.0))
-            if result.get("status") == "open":
-                open_ports.append(result)
+            # Connect to the address that passed the scope check (never re-resolve).
+            with socket.create_connection((address, port), timeout=1.0) as sock:
+                result: dict[str, Any] = {"port": port, "status": "open"}
+                if port not in (80, 443, 8080, 8443):
+                    try:
+                        sock.settimeout(0.8)
+                        banner = sock.recv(120)
+                        if banner:
+                            result["banner"] = banner.decode("utf-8", "replace").strip()[:120]
+                    except Exception:
+                        pass
+                return result
         except Exception:
-            continue
+            return None
 
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        open_ports = [r for r in pool.map(probe, top_ports) if r]
     duration = int((time.monotonic() - started) * 1000)
-    if open_ports:
+    exposed = [dict(p, service=risky[p["port"]]) for p in open_ports if p["port"] in risky]
+    review = [p for p in open_ports if p["port"] not in risky and p["port"] not in expected]
+    evidence = {"host": host, "open_ports": open_ports, "scanned_ports": top_ports}
+    if exposed:
+        names = ", ".join(f"{p['service']} ({p['port']})" for p in exposed)
         return Check(
             id="port_scan_tcp",
-            title="TCP port scan",
+            title="Internet-facing services",
             status="fail",
             severity="high",
-            summary=f"Found {len(open_ports)} open TCP port(s) on {host}.",
-            evidence={"host": host, "open_ports": open_ports, "scanned_ports": top_ports},
-            recommendation="Review exposed services. Close or firewall ports not required for operation.",
+            summary=(
+                f"Sensitive services answer at {host}: {names}."
+                if target.is_loopback
+                else f"Sensitive services are reachable from the internet: {names}."
+            ),
+            evidence={**evidence, "sensitive": exposed},
+            recommendation="Close these ports at the firewall or restrict them to known addresses or a VPN.",
             duration_ms=duration,
+            module="port_scan",
         )
+    if review:
+        ports = ", ".join(str(p["port"]) for p in review)
+        return Check(
+            id="port_scan_tcp",
+            title="Internet-facing services",
+            status="warn",
+            severity="low",
+            summary=f"Besides the website, these ports answer: {ports}. Confirm each one is meant to be public.",
+            evidence=evidence,
+            recommendation="Close ports that are not needed; keep the rest patched and authenticated.",
+            duration_ms=duration,
+            module="port_scan",
+        )
+    web = ", ".join(str(p["port"]) for p in open_ports) or "none"
     return Check(
         id="port_scan_tcp",
-        title="TCP port scan",
+        title="Internet-facing services",
         status="pass",
         severity="info",
-        summary=f"No open ports found in top {len(top_ports)} common ports on {host}.",
-        evidence={"host": host, "scanned_ports": top_ports},
-        recommendation="Maintain minimal attack surface.",
+        summary=f"Only web ports answer ({web}). No database, remote-access or file-sharing service is exposed.",
+        evidence=evidence,
+        recommendation="Keep non-web services off the public internet.",
         duration_ms=duration,
+        module="port_scan",
     )
 
 
@@ -4952,154 +5090,175 @@ def sanitize_report(report: dict[str, Any]) -> dict[str, Any]:
 
 
 def check_secrets_exposure(target: Target) -> Check:
-    """Detect hardcoded secrets, API keys, and credentials in client-accessible files."""
+    """Find live credentials in what the site ships to browsers.
+
+    Reads the home page, the scripts it loads from the same site, and common
+    config file paths. Provider keys with a recognisable format (OpenAI,
+    Anthropic, Google, AWS, Stripe, GitHub, Slack) are reported as critical;
+    generic `apiKey = "..."` assignments only when the value looks real.
+    """
     started = time.monotonic()
-    secret_patterns = [
-        (r"(?i)(api[_-]?key|apikey)\s*[:=]\s*['\"][a-zA-Z0-9_\-]{20,}['\"]", "API Key"),
-        (r"(?i)(secret[_-]?key|secretkey)\s*[:=]\s*['\"][a-zA-Z0-9_\-]{20,}['\"]", "Secret Key"),
-        (r"(?i)(access[_-]?token|accesstoken)\s*[:=]\s*['\"][a-zA-Z0-9_\-]{20,}['\"]", "Access Token"),
-        (r"(?i)(aws[_-]?access[_-]?key|aws_access_key)\s*[:=]\s*['\"][A-Z0-9]{20}['\"]", "AWS Access Key"),
-        (r"(?i)(aws[_-]?secret[_-]?key|aws_secret_key)\s*[:=]\s*['\"][A-Za-z0-9/+=]{40}['\"]", "AWS Secret Key"),
-        (r"(?i)(github[_-]?token|gh[_-]?token)\s*[:=]\s*['\"]gh[ps]_[a-zA-Z0-9]{36}['\"]", "GitHub Token"),
-        (r"(?i)(slack[_-]?token|slack[_-]?bot[_-]?token)\s*[:=]\s*['\"]xox[baprs]-[a-zA-Z0-9-]{10,}['\"]", "Slack Token"),
-        (r"(?i)(stripe[_-]?key|stripe[_-]?secret)\s*[:=]\s*['\"]sk_(test|live)_[a-zA-Z0-9]{24,}['\"]", "Stripe Key"),
-        (r"(?i)(jwt[_-]?secret|jwt_secret)\s*[:=]\s*['\"][a-zA-Z0-9_\-]{16,}['\"]", "JWT Secret"),
-        (r"(?i)(database[_-]?url|db[_-]?url)\s*[:=]\s*['\"][a-zA-Z0-9]+://[^'\"]+['\"]", "Database URL"),
-        (r"(?i)(private[_-]?key|privatekey)\s*[:=]\s*['\"]-----BEGIN (RSA |EC )?PRIVATE KEY-----", "Private Key"),
-        (r"(?i)(connection[_-]?string|conn[_-]?str)\s*[:=]\s*['\"][^'\"]*password[^'\"]*['\"]", "Connection String"),
+    provider_patterns = [
+        (r"sk-ant-(?:api|admin)\d{2}-[A-Za-z0-9_\-]{80,}", "Anthropic API key"),
+        (r"sk-(?:proj|svcacct|admin)-[A-Za-z0-9_\-]{40,}", "OpenAI API key"),
+        (r"\bsk-[A-Za-z0-9]{48}\b", "OpenAI API key"),
+        (r"\bAIza[0-9A-Za-z_\-]{35}\b", "Google API key"),
+        (r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b", "AWS access key ID"),
+        (r"\bsk_live_[0-9a-f]{40}\b", "Paystack live secret key"),
+        (r"\bsk_live_[0-9A-Za-z]{24,}\b", "Stripe live secret key"),
+        (r"\brk_live_[0-9A-Za-z]{24,}\b", "Stripe restricted key"),
+        (r"\bgh[pousr]_[A-Za-z0-9]{36,}\b", "GitHub token"),
+        (r"\bxox[baprs]-[A-Za-z0-9-]{20,}\b", "Slack token"),
+        (r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----", "Private key"),
     ]
-    urls_to_check = [
-        target.base_url + "/",
-        target.base_url + "/main.js",
-        target.base_url + "/bundle.js",
-        target.base_url + "/app.js",
-        target.base_url + "/vendor.js",
-        target.base_url + "/webpack.config.js",
-        target.base_url + "/.env",
-        target.base_url + "/.env.local",
-        target.base_url + "/.env.production",
-        target.base_url + "/config.js",
-        target.base_url + "/settings.js",
-        target.base_url + "/manifest.json",
-    ]
+    generic = re.compile(
+        r"(?i)\b(api[_-]?key|secret[_-]?key|client[_-]?secret|access[_-]?token|jwt[_-]?secret)\b"
+        r"\s*[:=]\s*['\"]([^'\"\s]{20,})['\"]"
+    )
+    placeholder = re.compile(
+        r"(?i)(placeholder|example|sample|dummy|changeme|change_me|your[_-]|xxxx|unused|redacted|"
+        r"insert|replace|todo|test[_-]?key|<|\$\{|process\.env|import\.meta|\*\*\*)"
+    )
+
+    def entropy(value: str) -> float:
+        from math import log2
+        counts = {ch: value.count(ch) for ch in set(value)}
+        return -sum(c / len(value) * log2(c / len(value)) for c in counts.values())
+
+    urls = [target.base_url + "/"]
+    home = request_once("GET", urls[0], timeout=6.0, verify_tls=target.verify_tls)
+    for src in re.findall(r"<script[^>]+src=['\"]([^'\"]+)['\"]", home.get("body") or "", re.IGNORECASE)[:15]:
+        absolute = urljoin(urls[0], src)
+        if urlsplit(absolute).netloc == urlsplit(target.base_url).netloc:
+            urls.append(absolute)
+    for path in ("/.env", "/.env.local", "/.env.production", "/config.js", "/env.js", "/settings.js"):
+        urls.append(target.base_url + path)
+
     hits: list[dict[str, Any]] = []
-    for url in urls_to_check:
-        timeout = _budget_timeout(5.0)
+    seen: set[str] = set()
+    checked = 0
+    for url in dict.fromkeys(urls):
+        timeout = _budget_timeout(6.0)
         if timeout is None:
             break
-        response = request_once("GET", url, timeout=timeout, verify_tls=target.verify_tls)
-        body = response["body"] or ""
-        if not body or len(body) > 2_000_000:
+        resp = home if url == urls[0] else request_once("GET", url, timeout=timeout, verify_tls=target.verify_tls, max_body=2_000_000)
+        if url != urls[0] and looks_missing(target, resp):
             continue
-        for pattern, label in secret_patterns:
-            matches = re.finditer(pattern, body)
-            for m in matches:
-                snippet = body[max(0, m.start() - 40) : m.end() + 40].replace("\n", " ")
-                hits.append({"url": url, "type": label, "snippet": snippet})
+        body = resp.get("body") or ""
+        if not body:
+            continue
+        checked += 1
+        for pattern, label in provider_patterns:
+            for m in re.finditer(pattern, body):
+                value = m.group(0)
+                if value in seen or placeholder.search(body[max(0, m.start() - 30): m.end() + 10]):
+                    continue
+                seen.add(value)
+                hits.append({"url": url, "type": label, "value": _mask_secret(value), "confidence": "high"})
+        for m in generic.finditer(body):
+            value = m.group(2)
+            if value in seen or placeholder.search(value) or entropy(value) < 3.5:
+                continue
+            seen.add(value)
+            hits.append({"url": url, "type": m.group(1), "value": _mask_secret(value), "confidence": "medium"})
     duration = int((time.monotonic() - started) * 1000)
+    evidence = {"hits": hits[:10], "files_checked": checked}
+    strong = [h for h in hits if h["confidence"] == "high"]
     if hits:
+        kinds = ", ".join(sorted({h["type"] for h in hits}))
         return Check(
             id="secrets_exposure",
-            title="Secrets exposure in client-accessible files",
-            status="fail",
-            severity="critical",
-            summary=f"Found {len(hits)} potential secret(s) in accessible resources.",
-            evidence={"hits": hits[:10]},
+            title="Secrets in client-side code",
+            status="fail" if strong else "warn",
+            severity="critical" if strong else "medium",
+            summary=(
+                f"Live-looking credentials are shipped to every visitor: {kinds}."
+                if strong
+                else f"Values that look like credentials are shipped to browsers ({kinds}). Confirm they are public keys."
+            ),
+            evidence=evidence,
             recommendation=(
-                "Never commit secrets to repositories. Use environment variables, "
-                "secret managers, or build-time injection. Rotate all exposed keys immediately."
+                "Rotate the key now, then move the call that needs it behind your server. "
+                "Browser code can never keep a secret."
             ),
             duration_ms=duration,
             module="secrets_exposure",
         )
     return Check(
         id="secrets_exposure",
-        title="Secrets exposure in client-accessible files",
+        title="Secrets in client-side code",
         status="pass",
         severity="info",
-        summary="No obvious secrets detected in common client-accessible files.",
-        evidence={"checked": len(urls_to_check)},
-        recommendation="Continue using secret scanning in CI/CD pipelines.",
+        summary=f"No credentials found in the page, its {max(0, checked - 1)} same-site script(s) or common config paths.",
+        evidence=evidence,
+        recommendation="Keep secret scanning in CI so keys never reach a build.",
         duration_ms=duration,
         module="secrets_exposure",
     )
 
 
 def check_insecure_auth_patterns(target: Target, meta: dict[str, Any]) -> Check:
-    """Detect weak authentication patterns common in AI-generated code."""
+    """Weak authentication patterns visible from outside."""
     started = time.monotonic()
-    evidence = {"issues": []}
+    issues: list[tuple[str, str]] = []  # (severity, text)
     body = meta.get("body_head") or ""
     headers = meta.get("headers") or {}
     cookies = meta.get("set_cookie") or []
-    # Check for basic auth over HTTP
-    if target.scheme == "http":
-        auth_header = _get_header(headers, "WWW-Authenticate") or ""
-        if "basic" in auth_header.lower():
-            evidence["issues"].append(
-                "Basic authentication over plain HTTP exposes credentials in transit."
-            )
-    # Check for missing Secure/HttpOnly on auth cookies
+    if target.scheme == "http" and "basic" in (_get_header(headers, "WWW-Authenticate") or "").lower():
+        issues.append(("high", "Basic authentication over plain HTTP exposes passwords in transit."))
     for cookie in cookies:
-        if any(k in cookie.lower() for k in ("session", "auth", "token", "jwt")):
-            if "secure" not in cookie.lower():
-                evidence["issues"].append("Auth cookie missing Secure flag.")
-            if "httponly" not in cookie.lower():
-                evidence["issues"].append("Auth cookie missing HttpOnly flag.")
-            if "samesite" not in cookie.lower():
-                evidence["issues"].append("Auth cookie missing SameSite attribute.")
-    # Check for JWT in URL or localStorage patterns in body
-    if "localStorage" in body and ("jwt" in body.lower() or "token" in body.lower()):
-        evidence["issues"].append("JWT stored in localStorage (accessible to XSS).")
-    if "sessionStorage" in body and ("jwt" in body.lower() or "token" in body.lower()):
-        evidence["issues"].append("JWT stored in sessionStorage (accessible to XSS).")
-    # Check for weak password requirements hints
-    if any(kw in body.lower() for kw in ("password", "passwd")):
-        if "minlength" not in body.lower() and "min-length" not in body.lower():
-            evidence["issues"].append("No visible minimum password length enforcement.")
-    # Check for missing rate limiting on auth endpoints
-    auth_paths = [
-        "/login", "/signin", "/auth",
-        "/api/login", "/api/auth", "/api/auth/login", "/api/auth/register",
-        "/api/auth/password-reset", "/oauth/token"
-    ]
-    rate_limit_hints = False
-    for p in auth_paths:
-        resp = request_once("POST", target.base_url + p, timeout=2.0, verify_tls=target.verify_tls)
-        if resp["status"] == 429 or "rate" in str(resp.get("headers", {})).lower():
-            rate_limit_hints = True
+        name = cookie.split("=", 1)[0].strip().lower()
+        if not any(k in name for k in ("session", "auth", "token", "jwt", "sid")):
+            continue
+        attrs = cookie.lower()
+        missing = [flag for flag in ("secure", "httponly", "samesite") if flag not in attrs]
+        if missing:
+            issues.append(("medium", f"Session cookie '{name}' is missing: {', '.join(missing)}."))
+    if re.search(r"localStorage\.setItem\(\s*['\"][^'\"]*(jwt|token)[^'\"]*['\"]", body, re.IGNORECASE):
+        issues.append(("low", "A token is stored in localStorage, where any injected script can read it."))
+    # Rate limiting can only be judged where a sign-in endpoint really exists,
+    # and one request cannot prove it is absent, so this is a note, not a finding.
+    found_endpoint = ""
+    for path in ("/login", "/signin", "/api/login", "/api/auth/login", "/auth/login", "/api/auth/signin"):
+        timeout = _budget_timeout(3.0)
+        if timeout is None:
             break
-        # Also check if endpoint exists (not 404) and has rate limit headers
-        if resp["status"] not in (404, 405) and "rate" in str(resp.get("headers", {})).lower():
-            rate_limit_hints = True
-            break
-    if not rate_limit_hints:
-        evidence["issues"].append("No visible rate limiting on authentication endpoints.")
+        resp = request_once("POST", target.base_url + path, timeout=timeout, verify_tls=target.verify_tls, data="{}",
+                            headers={"Content-Type": "application/json"})
+        if looks_missing(target, resp):
+            continue
+        found_endpoint = path
+        hdrs = {k.lower() for k in (resp.get("headers") or {})}
+        if not any(h.startswith(("ratelimit", "x-ratelimit", "retry-after")) for h in hdrs):
+            issues.append(("info", f"No rate-limit headers on {path}. Confirm repeated failed sign-ins are slowed or blocked."))
+        break
     duration = int((time.monotonic() - started) * 1000)
-    if evidence["issues"]:
+    evidence = {"issues": [text for _, text in issues], "sign_in_endpoint": found_endpoint}
+    order = ["info", "low", "medium", "high"]
+    worst = max((sev for sev, _ in issues), key=order.index, default="info")
+    if worst != "info":
         return Check(
             id="insecure_auth_patterns",
-            title="Insecure authentication patterns",
+            title="Authentication weaknesses",
             status="warn",
-            severity="high",
-            summary=f"Found {len(evidence['issues'])} weak auth pattern(s).",
+            severity=worst,
+            summary=" ".join(text for sev, text in issues if sev != "info"),
             evidence=evidence,
             recommendation=(
-                "Enforce HTTPS for all auth flows. Set Secure, HttpOnly, SameSite=Lax/Strict on auth cookies. "
-                "Store JWTs in HttpOnly cookies, not localStorage. Implement rate limiting on auth endpoints. "
-                "Enforce strong password policies server-side."
+                "Mark session cookies Secure, HttpOnly and SameSite; keep tokens out of localStorage; "
+                "never send Basic auth over HTTP; throttle failed sign-ins."
             ),
             duration_ms=duration,
             module="insecure_auth_patterns",
         )
     return Check(
         id="insecure_auth_patterns",
-        title="Insecure authentication patterns",
-        status="pass",
+        title="Authentication weaknesses",
+        status="pass" if not issues else "info",
         severity="info",
-        summary="No obvious weak authentication patterns detected.",
+        summary=issues[0][1] if issues else "No authentication weaknesses visible from outside.",
         evidence=evidence,
-        recommendation="Continue testing authenticated flows with dedicated auth reviews.",
+        recommendation="Throttle failed sign-ins and keep session cookies locked down.",
         duration_ms=duration,
         module="insecure_auth_patterns",
     )
@@ -5336,208 +5495,142 @@ def check_jwt_issues(target: Target, meta: dict[str, Any]) -> Check:
 
 
 def check_ai_feature_risks(target: Target, meta: dict[str, Any]) -> Check:
-    """Detect AI/LLM feature attack surfaces (prompt injection, RAG, model endpoints)."""
+    """Find AI/LLM endpoints that answer without authentication.
+
+    A path only counts when the site answers it differently from a URL that
+    cannot exist, so catch-all pages, 404s and WAF challenges are ignored.
+    """
     started = time.monotonic()
-    evidence = {"endpoints": [], "issues": []}
-    body = meta.get("body_head") or ""
-
-    # First, fetch baseline to detect SPA fallback
-    baseline_resp = None
-    try:
-        baseline_resp = request_once("GET", target.base_url + "/", timeout=2.0, verify_tls=target.verify_tls)
-    except Exception:
-        pass
-
-    baseline_is_spa = (
-        baseline_resp and baseline_resp["ok"]
-        and baseline_resp["status"] == 200
-        and "<div id=\"root\"></div>" in (baseline_resp.get("body") or "")
-    )
-    baseline_len = len(baseline_resp.get("body") or "") if baseline_resp else 0
-
-    # Check for common AI feature endpoints
     ai_paths = [
-        "/api/chat",
-        "/api/complete",
-        "/api/generate",
-        "/api/embedding",
-        "/api/embeddings",
-        "/api/rag",
-        "/api/retrieve",
-        "/api/vector",
-        "/api/search",
-        "/api/llm",
-        "/api/ai",
-        "/api/prompt",
-        "/api/anthropic",
-        "/api/openai",
-        "/v1/chat",
-        "/v1/completions",
-        "/v1/embeddings",
-        "/chat",
-        "/complete",
-        "/generate",
+        "/api/chat", "/api/completion", "/api/completions", "/api/generate", "/api/embeddings",
+        "/api/rag", "/api/llm", "/api/ai", "/api/prompt", "/api/openai", "/api/anthropic",
+        "/api/gemini", "/v1/chat/completions", "/v1/completions", "/v1/embeddings", "/v1/messages",
     ]
+    open_endpoints: list[dict[str, Any]] = []
+    protected: list[dict[str, Any]] = []
     for path in ai_paths:
-        resp = request_once("GET", target.base_url + path, timeout=2.0, verify_tls=target.verify_tls)
-        if resp["ok"] and resp["status"] < 500:
-            # Check if this is just SPA fallback
-            resp_body = resp.get("body") or ""
-            is_spa_fallback = (
-                baseline_is_spa
-                and resp["status"] == 200
-                and abs(len(resp_body) - baseline_len) < 200
-                and "<div id=\"root\"></div>" in resp_body
-            )
-            if not is_spa_fallback:
-                evidence["endpoints"].append({"path": path, "status": resp["status"]})
-    # Check for prompt injection indicators in client code
-    injection_patterns = [
-        "system_prompt",
-        "system message",
-        "you are a",
-        "ignore previous",
-        "forget instructions",
-        "prompt template",
-        "prompt_template",
-        "user_prompt",
-        "assistant_prompt",
+        timeout = _budget_timeout(3.0)
+        if timeout is None:
+            break
+        resp = request_once("GET", target.base_url + path, timeout=timeout, verify_tls=target.verify_tls)
+        if looks_missing(target, resp):
+            continue
+        status = int(resp.get("status") or 0)
+        entry = {"path": path, "status": status}
+        if status in (401, 403):
+            protected.append(entry)
+        elif status in (200, 400, 405, 415, 422):
+            # 400/405/415/422 mean the route exists and wants a different request.
+            open_endpoints.append(entry)
+    body = (meta.get("body_head") or "").lower()
+    leaks = [
+        marker
+        for marker in ("system_prompt", "systemprompt", "prompt_template", "ignore previous instructions")
+        if marker in body
     ]
-    for pattern in injection_patterns:
-        if pattern in body.lower():
-            evidence["issues"].append(f"Client-side prompt template exposure: '{pattern}'")
-    # Check for RAG data exposure
-    rag_indicators = ["vector store", "embedding", "pinecone", "weaviate", "chroma", "faiss", "qdrant"]
-    for indicator in rag_indicators:
-        if indicator in body.lower():
-            evidence["issues"].append(f"Potential RAG architecture exposure: '{indicator}'")
-    # Check for model info leakage
-    model_indicators = ["gpt-", "claude-", "llama", "mistral", "gemini", "model:", "temperature", "max_tokens"]
-    for indicator in model_indicators:
-        if indicator in body.lower():
-            evidence["issues"].append(f"Model configuration leakage: '{indicator}'")
+    evidence = {"open_endpoints": open_endpoints, "protected_endpoints": protected, "page_markers": leaks}
     duration = int((time.monotonic() - started) * 1000)
-    if evidence["endpoints"] or evidence["issues"]:
-        severity = "high" if evidence["endpoints"] else "medium"
+    if open_endpoints:
+        paths = ", ".join(e["path"] for e in open_endpoints)
         return Check(
             id="ai_feature_risks",
-            title="AI/LLM feature attack surface",
-            status="warn" if evidence["endpoints"] else "info",
-            severity=severity,
-            summary=(
-                f"Found {len(evidence['endpoints'])} AI endpoint(s) and "
-                f"{len(evidence['issues'])} potential leakage indicator(s)."
-            ),
+            title="AI/LLM endpoints",
+            status="warn",
+            severity="medium",
+            summary=f"AI endpoints answer without signing in: {paths}. Anyone can call them and spend your model budget.",
             evidence=evidence,
             recommendation=(
-                "Authenticate and rate-limit all AI endpoints. "
-                "Never expose system prompts or prompt templates client-side. "
-                "Implement input validation and output sanitization for LLM interactions. "
-                "Use structured outputs and guardrails. Monitor for prompt injection attempts."
+                "Require authentication and per-user rate limits on AI endpoints, cap tokens per request, "
+                "and keep system prompts on the server."
             ),
+            duration_ms=duration,
+            module="ai_feature_risks",
+        )
+    if leaks:
+        return Check(
+            id="ai_feature_risks",
+            title="AI/LLM endpoints",
+            status="warn",
+            severity="low",
+            summary="The page source mentions prompt configuration (" + ", ".join(leaks) + "). Check that no system prompt is shipped to browsers.",
+            evidence=evidence,
+            recommendation="Keep system prompts and prompt templates on the server.",
             duration_ms=duration,
             module="ai_feature_risks",
         )
     return Check(
         id="ai_feature_risks",
-        title="AI/LLM feature attack surface",
+        title="AI/LLM endpoints",
         status="pass",
         severity="info",
-        summary="No obvious AI/LLM feature endpoints or leakage detected.",
+        summary=(
+            f"{len(protected)} AI endpoint(s) found, all requiring sign-in."
+            if protected
+            else "No AI endpoints answer at the usual paths."
+        ),
         evidence=evidence,
-        recommendation="If adding AI features, secure endpoints from day one.",
+        recommendation="Keep AI endpoints authenticated and rate-limited.",
         duration_ms=duration,
         module="ai_feature_risks",
     )
 
 
 def check_supply_chain_risks(target: Target) -> Check:
-    """Detect supply chain risks from AI-suggested packages and dependencies."""
+    """Dependency manifests or lockfiles that are publicly downloadable.
+
+    An exposed lockfile lists exact package versions, which lets anyone match
+    the site to known vulnerabilities. Files only count when the response is
+    the real file, not the site's catch-all page or a challenge.
+    """
     started = time.monotonic()
-    evidence = {"issues": [], "files_checked": 0}
-    # Check package.json and lockfiles for suspicious patterns
-    dep_urls = [
-        target.base_url + "/package.json",
-        target.base_url + "/package-lock.json",
-        target.base_url + "/yarn.lock",
-        target.base_url + "/pnpm-lock.yaml",
-        target.base_url + "/requirements.txt",
-        target.base_url + "/requirements.lock",
-        target.base_url + "/Pipfile.lock",
-        target.base_url + "/poetry.lock",
-        target.base_url + "/composer.json",
-        target.base_url + "/composer.lock",
-        target.base_url + "/go.mod",
-        target.base_url + "/go.sum",
-        target.base_url + "/Cargo.toml",
-        target.base_url + "/Cargo.lock",
-        target.base_url + "/pom.xml",
-        target.base_url + "/build.gradle",
+    paths = [
+        "/package.json", "/package-lock.json", "/yarn.lock", "/pnpm-lock.yaml", "/requirements.txt",
+        "/Pipfile.lock", "/poetry.lock", "/composer.json", "/composer.lock", "/go.mod", "/go.sum",
+        "/Gemfile.lock", "/Cargo.lock", "/pom.xml", "/build.gradle",
     ]
-    suspicious_patterns = [
-        (r"(?i)ai|gpt|llm|openai|anthropic|langchain|llamaindex|transformers", "AI/ML dependency"),
-        (r"(?i)eval|exec|Function\(|new Function", "Dynamic code execution"),
-        (r"(?i)child_process|subprocess|shell", "Shell execution"),
-        (r"(?i)webpack|vite|rollup|esbuild", "Bundler (check for malicious plugins)"),
-    ]
-    for url in dep_urls:
+    exposed: list[dict[str, Any]] = []
+    for path in paths:
         timeout = _budget_timeout(3.0)
         if timeout is None:
             break
-        response = request_once("GET", url, timeout=timeout, verify_tls=target.verify_tls)
-        body = response["body"] or ""
-        if not body or len(body) > 1_000_000:
+        resp = request_once("GET", target.base_url + path, timeout=timeout, verify_tls=target.verify_tls)
+        if looks_missing(target, resp) or looks_like_html(resp) or int(resp.get("status") or 0) != 200:
             continue
-        evidence["files_checked"] += 1
-        for pattern, label in suspicious_patterns:
-            if re.search(pattern, body):
-                evidence["issues"].append(f"File {url}: {label} pattern detected")
-    # Check for known vulnerable package patterns (typosquatting targets)
-    typosquat_targets = [
-        "request", "requests", "urllib", "urllib3", "axios", "fetch",
-        "lodash", "underscore", "jquery", "react", "vue", "angular",
-        "express", "fastapi", "django", "flask", "spring",
-        "crypto", "bcrypt", "passport", "jsonwebtoken", "jwt",
-    ]
-    for url in dep_urls:
-        timeout = _budget_timeout(3.0)
-        if timeout is None:
-            break
-        response = request_once("GET", url, timeout=timeout, verify_tls=target.verify_tls)
-        body = response["body"] or ""
-        if not body:
-            continue
-        for pkg in typosquat_targets:
-            # Look for slight variations (common typosquatting)
-            if re.search(rf"['\"]?{pkg}[a-z]{{1,3}}['\"]?", body, re.IGNORECASE):
-                evidence["issues"].append(f"File {url}: possible typosquat of '{pkg}'")
+        body = resp.get("body") or ""
+        if path.endswith(".json"):
+            try:
+                data = json.loads(body)
+            except ValueError:
+                continue
+            if not isinstance(data, dict):
+                continue
+            count = sum(len(data.get(k) or {}) for k in ("dependencies", "devDependencies", "packages", "require"))
+        else:
+            count = sum(1 for line in body.splitlines() if line.strip() and not line.lstrip().startswith("#"))
+        exposed.append({"path": path, "entries": count, "bytes": len(body)})
     duration = int((time.monotonic() - started) * 1000)
-    if evidence["issues"]:
+    if exposed:
+        files = ", ".join(e["path"] for e in exposed)
+        lock = any(e["path"].endswith((".lock", "-lock.json", ".sum", "lock.yaml")) for e in exposed)
         return Check(
             id="supply_chain_risks",
-            title="Supply chain risk indicators",
+            title="Dependency files exposed",
             status="warn",
-            severity="medium",
-            summary=f"Found {len(evidence['issues'])} supply chain risk indicator(s) in {evidence['files_checked']} file(s).",
-            evidence=evidence,
-            recommendation=(
-                "Pin all dependencies to exact versions. Use lockfiles and verify integrity hashes. "
-                "Run 'npm audit' / 'pip-audit' / 'cargo audit' in CI. "
-                "Enable Dependabot/Renovate for automated updates. "
-                "Review AI-suggested packages before adding — check download counts, maintenance, and provenance. "
-                "Use SBOM (Software Bill of Materials) tooling."
-            ),
+            severity="medium" if lock else "low",
+            summary=f"Anyone can download {files}, which list the exact packages and versions this site runs.",
+            evidence={"exposed": exposed},
+            recommendation="Stop serving dependency files from the web root, and run a dependency audit (npm audit, pip-audit) in CI.",
             duration_ms=duration,
             module="supply_chain_risks",
         )
     return Check(
         id="supply_chain_risks",
-        title="Supply chain risk indicators",
+        title="Dependency files exposed",
         status="pass",
         severity="info",
-        summary="No obvious supply chain risk patterns in accessible dependency files.",
-        evidence=evidence,
-        recommendation="Continue using dependency scanning in CI/CD pipelines.",
+        summary="No dependency manifests or lockfiles are publicly downloadable.",
+        evidence={"paths_checked": len(paths)},
+        recommendation="Keep build files out of the web root.",
         duration_ms=duration,
         module="supply_chain_risks",
     )
@@ -5613,70 +5706,46 @@ def check_client_side_validation(target: Target, meta: dict[str, Any]) -> Check:
 
 
 def check_crypto_weaknesses(target: Target, meta: dict[str, Any]) -> Check:
-    """Detect weak cryptographic practices common in AI-generated code."""
+    """Weak cryptography visible in the page's own scripts.
+
+    Only code-shaped uses count (for example ``CryptoJS.MD5(`` or
+    ``createCipheriv('des``); the word "md5" in page text does not. Transport
+    settings such as HSTS are reported by the TLS module, not here.
+    """
     started = time.monotonic()
-    evidence = {"issues": []}
     body = meta.get("body_head") or ""
-    headers = meta.get("headers") or {}
-    # Check for weak TLS config (already covered by tls module, but check for hints)
-    # Check for crypto in client code
-    # Use word boundaries to avoid false positives like "description" containing "des"
-    weak_crypto_patterns = [
-        (r"\bmd5\b", "MD5 (cryptographically broken)"),
-        (r"\bsha1\b", "SHA-1 (cryptographically weak)"),
-        (r"\brc4\b", "RC4 (broken stream cipher)"),
-        (r"\bdes\b", "DES (obsolete block cipher)"),
-        (r"\b3des\b", "3DES (deprecated)"),
-        (r"\becb\b", "ECB mode (no IV, pattern leakage)"),
-        (r"\bpkcs1v15\b", "PKCS#1 v1.5 padding (Bleichenbacher)"),
-        (r"math\.random", "Math.random() for crypto (not CSPRNG)"),
-        (r"crypto\.randombytes", "crypto.randomBytes (Node, check usage)"),
-        (r"secrets\.token", "secrets.token_* (Python, good if used correctly)"),
-        (r"getrandombytes", "getRandomValues (Web Crypto API, good)"),
+    patterns = [
+        (r"CryptoJS\.(MD5|SHA1|RC4|DES|TripleDES)\s*\(", "{0} through CryptoJS"),
+        (r"createCipheriv\(\s*['\"](des|rc4|bf|aes-\d+-ecb)", "{0} cipher in Node crypto"),
+        (r"mode\s*:\s*CryptoJS\.mode\.ECB", "ECB mode"),
+        (r"\b(?:key|iv|secret|salt)\s*[:=]\s*['\"][a-fA-F0-9]{32,}['\"]", "a hard-coded key or IV"),
     ]
-    for pattern, label in weak_crypto_patterns:
-        if re.search(pattern, body, re.IGNORECASE):
-            evidence["issues"].append(f"Weak crypto primitive: {label}")
-    # Check for hardcoded keys/IVs
-    key_patterns = [
-        r"(?i)(key|iv|secret|salt)\s*[:=]\s*['\"][a-fA-F0-9]{32,}['\"]",
-        r"(?i)(aes|des|rsa)\s*[:=]\s*['\"][a-fA-F0-9]{16,}['\"]",
-    ]
-    for pattern in key_patterns:
-        if re.search(pattern, body):
-            evidence["issues"].append("Potential hardcoded cryptographic key/IV")
-            break
-    # Check for missing HSTS (covered elsewhere but good to correlate)
-    hsts = _get_header(headers, "Strict-Transport-Security")
-    if not hsts and target.scheme == "https":
-        evidence["issues"].append("Missing HSTS header (transport crypto not enforced)")
+    issues = []
+    for pattern, label in patterns:
+        m = re.search(pattern, body, re.IGNORECASE)
+        if m:
+            issues.append(label.format(m.group(1).upper() if m.groups() else ""))
     duration = int((time.monotonic() - started) * 1000)
-    if evidence["issues"]:
+    if issues:
         return Check(
             id="crypto_weaknesses",
-            title="Weak cryptographic practices",
+            title="Weak cryptography in page code",
             status="warn",
-            severity="high",
-            summary=f"Found {len(evidence['issues'])} crypto weakness indicator(s).",
-            evidence=evidence,
-            recommendation=(
-                "Use TLS 1.2+ with modern cipher suites (enforced by HSTS). "
-                "For application crypto: AES-GCM, ChaCha20-Poly1305, or RSA-OAEP/ECDSA. "
-                "Never use MD5, SHA-1, RC4, DES, or ECB mode. "
-                "Use CSPRNG (Web Crypto API, secrets module, /dev/urandom) for keys/IVs/nonces. "
-                "Rotate keys regularly. Use established libraries (libsodium, Web Crypto API), not custom crypto."
-            ),
+            severity="medium",
+            summary="The page's code uses " + ", ".join(issues) + ".",
+            evidence={"issues": issues},
+            recommendation="Use AES-GCM or ChaCha20-Poly1305 through Web Crypto, never ship keys to the browser, and drop MD5, SHA-1, DES, RC4 and ECB.",
             duration_ms=duration,
             module="crypto_weaknesses",
         )
     return Check(
         id="crypto_weaknesses",
-        title="Weak cryptographic practices",
+        title="Weak cryptography in page code",
         status="pass",
         severity="info",
-        summary="No obvious weak cryptographic patterns detected in client code.",
-        evidence=evidence,
-        recommendation="Audit server-side crypto implementation separately.",
+        summary="No weak cryptography found in the page's code.",
+        evidence={"issues": []},
+        recommendation="Audit server-side cryptography separately.",
         duration_ms=duration,
         module="crypto_weaknesses",
     )
@@ -5811,7 +5880,26 @@ def _run_scan(
         restricted = _restricted_reason(
             meta.get("status"), meta.get("headers"), meta.get("body_head") or ""
         )
-        if restricted:
+        moved_to = _redirect_elsewhere(target, meta)
+        if moved_to and not restricted:
+            # The address only forwards visitors (e.g. apex -> www). Its own
+            # headers say nothing about the site people actually see.
+            restricted = f"redirects to {moved_to}"
+            checks.append(
+                Check(
+                    id="redirect_elsewhere",
+                    title="Address forwards to another host",
+                    status="info",
+                    severity="info",
+                    summary=(
+                        f"This address forwards visitors to {moved_to}. Transport, DNS and email checks below are "
+                        f"for this address; scan {moved_to} to assess the site's pages and headers."
+                    ),
+                    evidence={"url": meta.get("url", ""), "status": meta.get("status"), "location": moved_to},
+                    recommendation=f"Run the assessment on {moved_to}.",
+                )
+            )
+        elif restricted:
             checks.append(
                 Check(
                     id="access_control",
@@ -5837,7 +5925,9 @@ def _run_scan(
             requested = _ReportingModules(requested, on_module)
         if "tls" in requested:
             checks.append(check_tls(target, meta))
-            checks.append(check_hsts(target, meta))
+            # HSTS is a response header, so a challenge page can't be judged for it.
+            if not restricted or restricted.startswith("redirects to"):
+                checks.append(check_hsts(target, meta))
             checks.append(check_tls_certificate(target))
             checks.append(check_tls_protocols(target))
         if not restricted and "headers" in requested:
@@ -5882,7 +5972,7 @@ def _run_scan(
             checks.append(check_cache_control(target, meta))
         if not restricted and "redirects" in requested:
             checks.append(check_redirect_chain(target, path))
-        if "hsts_preload" in requested:
+        if "hsts_preload" in requested and (not restricted or restricted.startswith("redirects to")):
             checks.append(check_hsts_preload(target, meta))
         if not restricted and "cdn_waf" in requested:
             checks.append(check_cdn_waf(target, meta))
