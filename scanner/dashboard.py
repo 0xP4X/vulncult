@@ -10,12 +10,12 @@ from django.utils import timezone
 from .models import AdminChatMessage, Advisory, Run
 
 SEVERITY_COLORS = {
-    "critical": "#dc2626",
-    "high": "#ea580c",
-    "medium": "#d97706",
-    "low": "#0284c7",
-    "info": "#64748b",
-    "unknown": "#94a3b8",
+    "critical": "#b23b34",
+    "high": "#c2652a",
+    "medium": "#a07a22",
+    "low": "#3d7a58",
+    "info": "#5b6675",
+    "unknown": "#9aa7b8",
 }
 
 SEVERITY_ORDER = ["critical", "high", "medium", "low", "info", "unknown"]

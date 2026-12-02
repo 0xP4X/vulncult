@@ -2417,3 +2417,11 @@ html[data-theme="dark"] .vc-badge--info { color: #c9dbe5; background: rgba(155, 
 .vc-meter { display: inline-block; vertical-align: middle; width: 64px; height: 6px; border-radius: 3px; background: var(--darkened-bg); overflow: hidden; }
 .vc-meter > span { display: block; height: 100%; background: var(--primary); border-radius: 3px; }
 #result_list td, #result_list th { vertical-align: middle; }
+
+/* ── Empty charts ─────────────────────────────────────────────────── */
+.vc-chart { position: relative; }
+.vc-chart--empty svg { opacity: 0.35; }
+.vc-chart-empty {
+    position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center;
+    padding: 0 2rem; text-align: center; font-size: 0.85rem; color: var(--body-quiet-color); z-index: 1;
+}

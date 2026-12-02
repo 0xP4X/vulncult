@@ -12,14 +12,15 @@ from scanner.models import (
 )
 from scanner.account_insights import _hostname
 
+# Product palette: brand blues first, then the status hues used elsewhere.
 PLAN_COLORS = (
-    "#22d3ee",
-    "#2563eb",
-    "#a855f7",
-    "#f59e0b",
-    "#10b981",
-    "#ef4444",
-    "#64748b",
+    "#35586f",
+    "#5b839a",
+    "#89acbd",
+    "#2f7a5a",
+    "#a07a22",
+    "#c2652a",
+    "#5b6675",
 )
 
 
@@ -248,6 +249,9 @@ def business_snapshot() -> dict:
         "lead_conversion": lead_conversion,
         "lead_stages": lead_stages,
         "monthly": monthly,
+        "has_monthly_activity": any(
+            (month.get("revenue") or 0) or (month.get("leads") or 0) for month in monthly
+        ),
         "lead_max": lead_max,
         "lead_line_path": lead_line_path,
         "plan_rows": plan_rows,

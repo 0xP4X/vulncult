@@ -36,7 +36,8 @@
         <div><h2 id="vc-revenue-title">Collected revenue</h2><p>Paid billing records over the last 12 months</p></div>
         <span class="vc-metric">${{ business.revenue_total_12m|floatformat:0|intcomma }} in 12m</span>
       </header>
-      <div class="vc-chart vc-revenue-chart">
+      <div class="vc-chart vc-revenue-chart{% if not business.has_monthly_activity %} vc-chart--empty{% endif %}">
+        {% if not business.has_monthly_activity %}<p class="vc-chart-empty">No paid invoices or leads in the last 12 months yet. Bars appear here as payments and leads arrive.</p>{% endif %}
         <svg viewBox="0 0 660 210" role="img" aria-label="Monthly collected revenue">
           <g class="vc-grid-lines" aria-hidden="true">
             <line x1="38" y1="32" x2="648" y2="32"/><line x1="38" y1="72" x2="648" y2="72"/>
