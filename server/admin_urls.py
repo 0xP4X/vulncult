@@ -36,6 +36,12 @@ urlpatterns = [
         name="admin-phosphor-asset",
     ),
     re_path(
+        r"^static/admin/fonts/(?P<path>[A-Za-z0-9._-]+\.woff2)$",
+        static_serve,
+        {"document_root": CUSTOM_ADMIN_STATIC_ROOT / "fonts"},
+        name="admin-font-asset",
+    ),
+    re_path(
         r"^static/admin/(?P<path>.*)$",
         static_serve,
         {"document_root": ADMIN_STATIC_ROOT},

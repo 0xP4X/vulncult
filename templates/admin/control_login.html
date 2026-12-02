@@ -34,7 +34,7 @@
 
 {% block extrahead %}
   {{ block.super }}
-  <script>
+  <script nonce="{{ request.csp_nonce }}">
     // Set default theme to light for login page
     if (!localStorage.getItem('theme')) {
       document.documentElement.dataset.theme = 'light';
@@ -43,57 +43,85 @@
 {% endblock %}
 
 {% block content %}
-  <div class="vc-login-panel">
-    <a class="vc-login-logo" href="{% url 'admin:login' %}" aria-label="VulnCult Control">
-      <svg viewBox="0 0 256 256" role="img" aria-hidden="true" focusable="false">
-        <g transform="translate(128 128)">
-          <path d="M-92-70 H82 L22 42 L-2 82 L-36 18" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="square" stroke-linejoin="miter"/>
+  <div class="vc-signin">
+    <aside class="vc-signin-aside" aria-hidden="true">
+      <div class="vc-signin-mark">
+        <svg viewBox="0 0 256 256" focusable="false">
+          <g transform="translate(128 128)">
+            <path d="M-92-70 H82 L22 42 L-2 82 L-36 18" fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="square" stroke-linejoin="miter"/>
+          </g>
+        </svg>
+        <span>VulnCult</span>
+        <em>Control</em>
+      </div>
+      <svg class="vc-signin-ring" viewBox="0 0 320 320" fill="none" focusable="false">
+        <circle cx="160" cy="160" r="140" stroke="currentColor" stroke-dasharray="2 6"/>
+        <circle cx="160" cy="160" r="104" stroke="currentColor"/>
+        <circle cx="160" cy="160" r="56" stroke="currentColor" stroke-dasharray="2 6"/>
+        <circle cx="160" cy="160" r="28" stroke="currentColor"/>
+        <g class="vc-signin-nodes">
+          <circle cx="160" cy="56" r="9"/><circle cx="250" cy="108" r="9"/><circle cx="250" cy="212" r="9"/>
+          <circle cx="160" cy="264" r="9"/><circle cx="70" cy="212" r="9"/><circle cx="70" cy="108" r="9"/>
         </g>
       </svg>
-      <span>VulnCult Control</span>
-    </a>
+      <p class="vc-signin-lede">Operations for customers, billing, assessments and intelligence.</p>
+      <ul class="vc-signin-points">
+        <li>Staff accounts only</li>
+        <li>Changes are recorded in the admin history</li>
+        <li>Customer evidence stays read-only</li>
+      </ul>
+    </aside>
 
-    {% if form.errors and not form.non_field_errors %}
-      <p class="errornote">
-        {% blocktranslate count counter=form.errors.items|length %}
-          Please correct the error below.
-        {% plural %}
-          Please correct the errors below.
-        {% endblocktranslate %}
-      </p>
-    {% endif %}
+    <div class="vc-signin-main">
+      <h1 class="vc-signin-title">Sign in to Control</h1>
+      <p class="vc-signin-sub">Use your VulnCult staff account.</p>
 
-    {% if form.non_field_errors %}
+      {% if form.errors and not form.non_field_errors %}
+        <p class="errornote">Check the highlighted field and try again.</p>
+      {% endif %}
       {% for error in form.non_field_errors %}
         <p class="errornote">{{ error }}</p>
       {% endfor %}
-    {% endif %}
-
-    <div id="content-main">
       {% if user.is_authenticated %}
         <p class="errornote">
-          {% blocktranslate trimmed %}
-            You are authenticated as {{ username }}, but are not authorized to
-            access this page. Would you like to sign in to a different account?
-          {% endblocktranslate %}
+          You are signed in as {{ username }}, which is not a staff account. Sign in with a staff account to continue.
         </p>
       {% endif %}
 
-      <form action="{{ app_path }}" method="post" id="login-form">
+      <form action="{{ app_path }}" method="post" id="login-form" class="vc-signin-form">
         {% csrf_token %}
-        <div class="form-row">
+        <div class="vc-signin-field">
+          <label for="{{ form.username.id_for_label }}">Staff email or username</label>
+          {{ form.username }}
           {{ form.username.errors }}
-          {{ form.username.label_tag }} {{ form.username }}
         </div>
-        <div class="form-row">
+        <div class="vc-signin-field">
+          <label for="{{ form.password.id_for_label }}">Password</label>
+          <div class="vc-signin-password">
+            {{ form.password }}
+            <button type="button" class="vc-signin-reveal" aria-pressed="false" aria-controls="{{ form.password.id_for_label }}">Show</button>
+          </div>
           {{ form.password.errors }}
-          {{ form.password.label_tag }} {{ form.password }}
-          <input type="hidden" name="next" value="{{ next }}">
         </div>
-        <div class="submit-row">
-          <input type="submit" value="{% translate 'Sign in' %}">
-        </div>
+        <input type="hidden" name="next" value="{{ next }}">
+        <button type="submit" class="vc-signin-submit">Sign in</button>
       </form>
+      <p class="vc-signin-foot"><a href="{{ portal_url|default:'/' }}">Back to the public site</a></p>
     </div>
   </div>
+  <script nonce="{{ request.csp_nonce }}">
+    (function () {
+      var btn = document.querySelector('.vc-signin-reveal');
+      var input = document.getElementById('{{ form.password.id_for_label }}');
+      if (!btn || !input) return;
+      btn.addEventListener('click', function () {
+        var show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.textContent = show ? 'Hide' : 'Show';
+        btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+      });
+      var user = document.getElementById('{{ form.username.id_for_label }}');
+      if (user && !user.value) user.focus();
+    })();
+  </script>
 {% endblock %}
