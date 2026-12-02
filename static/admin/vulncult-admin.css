@@ -3122,3 +3122,14 @@ html[data-theme="dark"] .vcd-heat--4 { --vcd-heat-ink: #16202c; }
     .vcd-period-label { display: none; }
     .vcd-period-options a { flex: 1; text-align: center; padding: 6px 4px; }
 }
+
+.vc-c360-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--vc-accent) !important;
+}
+.vc-c360-add:hover { text-decoration: underline; }

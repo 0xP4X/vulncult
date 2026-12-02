@@ -32,6 +32,9 @@
             <span class="vc-c360-plan-name">Free</span>
             <span class="vc-c360-meta">{% if customer.organization %}<a href="{{ customer.organization_url }}">{{ customer.organization.name }}</a>{% else %}No organization{% endif %}</span>
           {% endif %}
+          {% if not customer.subscription or customer.subscription.status == 'canceled' or customer.subscription.status == 'paused' %}
+            <a class="vc-c360-add" href="{% url 'admin:scanner_subscription_add' %}?customer={{ original.pk }}"><i class="ph ph-plus-circle" aria-hidden="true"></i>Add subscription</a>
+          {% endif %}
         </div>
       </div>
 

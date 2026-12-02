@@ -169,3 +169,65 @@ class AdminActionTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "vc-c360")
         self.assertContains(response, "Open findings")
+
+
+class SubscriptionAddFormTests(TestCase):
+    """Staff add a plan by picking a customer and a plan; everything else is filled in."""
+
+    def setUp(self):
+        self.staff = User.objects.create_superuser("ops@vulncult.test", "ops@vulncult.test", "x" * 16)
+        self.client.force_login(self.staff)
+        self.customer = User.objects.create_user("cust@vulncult.test", "cust@vulncult.test", "y" * 16)
+        self.customer.first_name = "Cara"
+        self.customer.save()
+        self.plan = Plan.objects.get(slug="business")
+        self.url = reverse("admin:scanner_subscription_add")
+
+    def post(self, **extra):
+        data = {
+            "customer": self.customer.pk,
+            "plan": self.plan.pk,
+            "status": "active",
+            "started_on": "2026-01-31",
+            "billing_period": "1",
+            "notes": "",
+            **extra,
+        }
+        return self.client.post(self.url, data, follow=True)
+
+    def test_add_page_is_short(self):
+        response = self.client.get(self.url + f"?customer={self.customer.pk}")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Customer account")
+        self.assertNotContains(response, "provider_subscription_id")
+        self.assertNotContains(response, 'name="monthly_amount"')
+
+    def test_customer_and_plan_is_enough(self):
+        response = self.post()
+        self.assertEqual(response.status_code, 200)
+        sub = Subscription.objects.get()
+        self.assertEqual(sub.organization.owner, self.customer)
+        self.assertEqual(sub.monthly_amount, self.plan.monthly_price)
+        self.assertEqual(sub.currency, self.plan.currency)
+        self.assertEqual(sub.contact_email, "cust@vulncult.test")
+        self.assertEqual(str(sub.current_period_end), "2026-02-28")
+        self.assertEqual(sub.provider, "manual")
+        self.assertTrue(AuditLog.objects.filter(action=AuditLog.Action.SUBSCRIPTION_CHANGED, resource_id=str(sub.pk)).exists())
+        self.assertContains(response, "now has Business")
+
+    def test_price_override_and_custom_end(self):
+        self.post(price_override="0", billing_period="custom", custom_end="2026-12-31")
+        sub = Subscription.objects.get()
+        self.assertEqual(sub.monthly_amount, 0)
+        self.assertEqual(str(sub.current_period_end), "2026-12-31")
+
+    def test_needs_customer_or_organization(self):
+        response = self.post(customer="")
+        self.assertContains(response, "Choose a customer account or an existing organization.")
+        self.assertFalse(Subscription.objects.exists())
+
+    def test_refuses_a_second_open_subscription(self):
+        subscribe(self.customer)
+        response = self.post()
+        self.assertContains(response, "already has a")
+        self.assertEqual(Subscription.objects.count(), 1)

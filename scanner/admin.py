@@ -577,6 +577,72 @@ class SubscriptionAdmin(admin.ModelAdmin):
         extend_subscription_period,
     )
 
+    add_fieldsets = (
+        ("Who", {"fields": ("customer", "organization")}),
+        ("Plan", {"fields": ("plan", "status", "price_override")}),
+        ("Period", {"fields": ("started_on", "billing_period", "custom_end")}),
+        ("Notes", {"fields": ("notes",)}),
+    )
+
+    def get_fieldsets(self, request, obj=None):
+        return self.add_fieldsets if obj is None else super().get_fieldsets(request, obj)
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        if obj is not None:
+            return super().get_form(request, obj, change=change, **kwargs)
+        from .admin_forms import SubscriptionAddForm
+
+        kwargs["form"] = SubscriptionAddForm
+        base = super().get_form(request, obj, change=change, **kwargs)
+        site = self.admin_site
+
+        class Form(base):
+            def __init__(self, *args, **kw):
+                super().__init__(*args, admin_site=site, **kw)
+
+        return Form
+
+    def get_readonly_fields(self, request, obj=None):
+        return () if obj is None else super().get_readonly_fields(request, obj)
+
+    def save_model(self, request, obj, form, change):
+        if change:
+            return super().save_model(request, obj, form, change)
+        from .organizations import ensure_owned_organization
+
+        data = form.cleaned_data
+        customer = data.get("customer")
+        org = data.get("organization") or ensure_owned_organization(customer)
+        contact = customer or org.owner
+        plan = data["plan"]
+        price = data.get("price_override")
+        obj.organization = org
+        obj.contact_name = (contact.get_full_name() or "")[:150]
+        obj.contact_email = (contact.email or "")[:254]
+        obj.monthly_amount = plan.monthly_price if price is None else price
+        obj.currency = plan.currency
+        obj.seats = 1
+        obj.provider = obj.provider or "manual"
+        obj.current_period_end = data.get("period_end")
+        super().save_model(request, obj, form, change)
+        log_audit(
+            AuditLog.Action.SUBSCRIPTION_CHANGED,
+            resource_type=AuditLog.ResourceType.SUBSCRIPTION,
+            resource_id=str(obj.pk),
+            actor=request.user,
+            request=request,
+            metadata={"to": obj.status, "plan": plan.slug, "organization": org.name, "created_by_staff": True},
+        )
+
+    def response_add(self, request, obj, post_url_continue=None):
+        self.message_user(
+            request,
+            f"{obj.organization.name} now has {obj.plan.name} until {obj.current_period_end:%d %b %Y}. "
+            "Everyone in the organization gets it.",
+            messages.SUCCESS,
+        )
+        return super().response_add(request, obj, post_url_continue)
+
     @admin.display(boolean=True, description="Current")
     def is_current_display(self, obj):
         return obj.is_current
@@ -586,16 +652,18 @@ class SubscriptionAdmin(admin.ModelAdmin):
         return obj.has_access
     fieldsets = (
         ("Customer", {"fields": ("organization", "contact_name", "contact_email")}),
-        ("Plan", {"fields": ("plan", "status", "seats", "monthly_amount", "currency")}),
+        ("Plan", {"fields": ("plan", "status", "monthly_amount", "currency")}),
         (
-            "Provider",
+            "Payment provider",
             {
+                "classes": ("collapse",),
+                "description": "Filled in automatically by Paystack. Leave these alone for plans added by staff.",
                 "fields": (
                     "provider",
                     "provider_customer_id",
                     "provider_subscription_id",
                     "provider_email_token",
-                )
+                ),
             },
         ),
         (
