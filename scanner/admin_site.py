@@ -9,6 +9,53 @@ from .admin_analytics import activity_feed, business_snapshot, traffic_snapshot
 from .dashboard import dashboard_context
 
 
+# Navigation grouped by what staff are doing, not by Django app. Labels are
+# display-only (model verbose names are untouched, so no migrations).
+# Unlisted models fall into "Other" so nothing disappears from the menu.
+NAV_SECTIONS: list[tuple[str, str, list[tuple[str, str, str]]]] = [
+    ("Customers", "ph-users", [
+        ("User", "Accounts", "ph-user-circle"),
+        ("CustomerProfile", "Customer profiles", "ph-identification-card"),
+        ("Organization", "Organizations", "ph-buildings"),
+        ("OrganizationMembership", "Team memberships", "ph-users-three"),
+        ("Lead", "Sales leads", "ph-envelope-simple-open"),
+        ("ConsentRecord", "Consent records", "ph-check-square"),
+    ]),
+    ("Billing", "ph-receipt", [
+        ("Plan", "Plans", "ph-tag"),
+        ("Subscription", "Subscriptions", "ph-arrows-clockwise"),
+        ("BillingRecord", "Invoices and payments", "ph-receipt"),
+        ("CheckoutIntent", "Checkout attempts", "ph-shopping-cart"),
+        ("PaymentEvent", "Payment webhooks", "ph-plugs"),
+    ]),
+    ("Assessments", "ph-crosshair", [
+        ("Run", "Reports", "ph-clipboard-text"),
+        ("AssessmentJob", "Scan queue", "ph-queue"),
+        ("Finding", "Findings", "ph-shield-warning"),
+        ("CheckResult", "Check results", "ph-list-checks"),
+        ("ScanSchedule", "Schedules", "ph-calendar-dots"),
+        ("Asset", "Assets", "ph-crosshair"),
+        ("FindingException", "Exceptions", "ph-shield-slash"),
+    ]),
+    ("Intelligence", "ph-book-open-text", [
+        ("Advisory", "Advisories", "ph-book-open-text"),
+    ]),
+    ("API and integrations", "ph-plugs-connected", [
+        ("ApiKey", "API keys", "ph-key"),
+        ("ApiRequest", "API requests", "ph-arrows-left-right"),
+        ("WebhookSubscription", "Webhooks", "ph-webhooks-logo"),
+        ("WebhookDelivery", "Webhook deliveries", "ph-paper-plane-tilt"),
+        ("SsoConnection", "SSO connections", "ph-lock-key"),
+    ]),
+    ("Security and audit", "ph-clock-counter-clockwise", [
+        ("AuditLog", "Audit log", "ph-clock-counter-clockwise"),
+        ("Group", "Staff roles", "ph-user-gear"),
+        ("TrafficEvent", "Traffic events", "ph-chart-line"),
+        ("AdminChatMessage", "Ops chat history", "ph-chats-circle"),
+    ]),
+]
+
+
 class VulnCultAdminSite(AdminSite):
     site_header = "VulnCult Control"
     site_title = "VulnCult Control"
@@ -60,6 +107,46 @@ class VulnCultAdminSite(AdminSite):
             **(extra_context or {}),
         }
         return self._render(request, "admin/traffic.html", "Traffic", **context)
+
+    def get_app_list(self, request, app_label=None):
+        apps = super().get_app_list(request, app_label)
+        if app_label:
+            return apps
+        models = {model["object_name"]: model for app in apps for model in app["models"]}
+        grouped = []
+        used: set[str] = set()
+        for title, icon, entries in NAV_SECTIONS:
+            items = []
+            for object_name, label, model_icon in entries:
+                model = models.get(object_name)
+                if not model:
+                    continue
+                used.add(object_name)
+                items.append({**model, "name": label, "vc_icon": model_icon})
+            if items:
+                grouped.append({
+                    "name": title,
+                    "app_label": title.lower().replace(" ", "-"),
+                    "app_url": items[0]["admin_url"],
+                    "has_module_perms": True,
+                    "models": items,
+                    "vc_icon": icon,
+                })
+        leftovers = [
+            {**model, "vc_icon": "ph-squares-four"}
+            for name, model in models.items()
+            if name not in used
+        ]
+        if leftovers:
+            grouped.append({
+                "name": "Other",
+                "app_label": "other",
+                "app_url": leftovers[0]["admin_url"],
+                "has_module_perms": True,
+                "models": sorted(leftovers, key=lambda m: str(m["name"])),
+                "vc_icon": "ph-squares-four",
+            })
+        return grouped
 
     def get_urls(self):
         urls = super().get_urls()

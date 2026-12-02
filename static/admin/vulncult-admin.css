@@ -2365,3 +2365,25 @@ body.vc-control-login .main { display: block !important; width: 100% !important;
 body.vc-control-login #content { width: 100% !important; flex: 1 1 auto; }
 body.vc-control-login .vc-signin { width: 100%; }
 body.vc-control-login main.content { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+
+/* ── Grouped navigation ───────────────────────────────────────────── */
+#nav-sidebar .vc-nav-section { margin-bottom: 0.85rem; border: 0; background: transparent; }
+#nav-sidebar .vc-nav-section caption {
+    padding: 0.4rem 0.75rem 0.3rem; background: transparent; border: 0;
+    font-size: 0.7rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--body-quiet-color);
+}
+#nav-sidebar .vc-nav-section-title { display: inline-flex; align-items: center; gap: 0.4rem; }
+#nav-sidebar .vc-nav-section-title .ph { font-size: 0.9rem; }
+#nav-sidebar .vc-nav-section th, #nav-sidebar .vc-nav-section td { border: 0; padding: 0; background: transparent; }
+#nav-sidebar .vc-nav-section th a {
+    position: relative; display: flex; align-items: center; gap: 0.55rem;
+    margin: 1px 0.4rem; padding: 0.38rem 0.6rem; border-radius: 4px;
+    font-size: 0.82rem; font-weight: 500; color: var(--body-medium-color); text-decoration: none;
+}
+#nav-sidebar .vc-nav-section th a:hover { background: var(--darkened-bg); color: var(--body-loud-color); }
+#nav-sidebar .vc-nav-icon { font-size: 1rem; color: var(--body-quiet-color); flex-shrink: 0; }
+#nav-sidebar tr.current-model th a { background: var(--selected-bg); color: var(--link-fg); font-weight: 600; }
+#nav-sidebar tr.current-model th a::before {
+    content: ""; position: absolute; left: -0.4rem; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--primary);
+}
+#nav-sidebar tr.current-model .vc-nav-icon { color: var(--link-fg); }
