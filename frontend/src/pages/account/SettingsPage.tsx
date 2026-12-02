@@ -5,7 +5,6 @@ import { api } from '../../lib/api';
 import { formatDay } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { Button } from '../../components/ui/Button';
-import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { Card } from '../../components/account/Cards';
 
 const fieldClass =
@@ -91,7 +90,6 @@ export function SettingsPage() {
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_320px]">
       <div className="space-y-6">
-        <Breadcrumb items={[{ label: 'Settings', current: true }]} />
         <Card className="p-5 sm:p-6">
           <h2 className="text-[1.1rem] font-semibold text-ink">Profile</h2>
           <p className="mt-1.5 text-[0.8rem] leading-5 text-muted">How your account appears across VulnCult.</p>

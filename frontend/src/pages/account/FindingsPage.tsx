@@ -7,7 +7,6 @@ import { cn, formatRelative } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { ButtonLink } from '../../components/ui/Button';
 import { SeverityBadge } from '../../components/ui/Badge';
-import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { Card, EmptyState, PageHeader } from '../../components/account/Cards';
 import { Container } from '../../components/ui/Container';
 import { AccountLoading } from './AccountLoading';
@@ -67,7 +66,6 @@ export function FindingsPage() {
 
   return (
     <div className="space-y-5">
-      <Breadcrumb items={[{ label: 'Findings', current: true }]} />
       <PageHeader
         title="Findings"
         description="Active findings from the latest scan of each target."

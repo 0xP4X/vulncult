@@ -4,7 +4,6 @@ import type { Severity } from '../../lib/types';
 import { useAccount } from './AccountLayout';
 import { ButtonLink } from '../../components/ui/Button';
 import { RiskBadge } from '../../components/ui/Badge';
-import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { Card, EmptyState, LockedNotice, PageHeader } from '../../components/account/Cards';
 import { Container } from '../../components/ui/Container';
 import { formatDate, targetHostname } from '../../lib/utils';
@@ -87,7 +86,6 @@ export function AccountReportsPage() {
 
   return (
     <div className="space-y-5">
-      <Breadcrumb items={[{ label: 'Reports', current: true }]} />
       <PageHeader
         title="Reports"
         description={`${account.reports_total.toLocaleString()} saved assessment${

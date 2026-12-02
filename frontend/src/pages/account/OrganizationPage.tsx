@@ -4,7 +4,6 @@ import { api } from '../../lib/api';
 import type { Organization } from '../../lib/types';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { PageHeader } from '../../components/account/Cards';
-import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { useAccount } from './AccountLayout';
 import { AccountLoading } from './AccountLoading';
 
@@ -156,12 +155,6 @@ export function OrganizationPage({ organization, currentUserId }: OrganizationPa
 
   return (
     <>
-        <Breadcrumb
-          items={[
-            { label: 'Settings', href: '/account/organization' },
-            { label: 'Organization', current: true },
-          ]}
-        />
         <PageHeader title="Organization" description="Manage your organization's settings, billing, and members." />
 
         <div className="mt-6 space-y-6">

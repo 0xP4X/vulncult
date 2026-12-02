@@ -7,7 +7,6 @@ import { cn, formatRelative } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { RiskBadge } from '../../components/ui/Badge';
-import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { Card, EmptyState, PageHeader, StatCard } from '../../components/account/Cards';
 import { Container } from '../../components/ui/Container';
 import { AccountLoading } from './AccountLoading';
@@ -67,7 +66,6 @@ export function AssetsPage() {
 
   return (
     <div className="space-y-5">
-      <Breadcrumb items={[{ label: 'Assets', current: true }]} />
       <PageHeader
         title="Assets"
         description="Tracked hostnames with their latest assessment risk."
@@ -119,93 +117,74 @@ export function AssetsPage() {
             {filtered.map((asset) => (
               <article
                 key={asset.id}
-                className="flex flex-col rounded-sm border border-line bg-surface p-4 transition hover:border-brand-200"
+                className="flex flex-col rounded-md border border-line bg-surface p-4 transition hover:border-brand-300"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-surface-soft text-[0.8125rem] font-semibold text-muted">
-                      {asset.hostname.charAt(0).toUpperCase()}
-                    </span>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <AssetMark risk={asset.latest_risk} />
                     <div className="min-w-0">
                       <Link
-                        to={`/runs/${asset.latest_run_id}`}
-                        className="block truncate text-[0.8125rem] font-medium text-ink hover:text-brand-600"
+                        to={asset.latest_run_id ? `/runs/${asset.latest_run_id}` : `/account/new?target=${encodeURIComponent(asset.target)}`}
+                        className="block truncate font-mono text-[0.82rem] font-medium text-ink hover:text-brand-600"
                       >
                         {asset.hostname}
                       </Link>
-                      <p className="mt-0.5 truncate text-[0.8125rem] text-muted">{asset.target}</p>
+                      <p className="mt-0.5 truncate text-[0.76rem] text-muted">{asset.label || asset.target}</p>
                     </div>
                   </div>
                   <RiskBadge risk={asset.latest_risk} className="shrink-0 px-2 py-1 text-[0.6875rem]" />
                 </div>
 
-                <div className="mt-4 grid grid-cols-3 gap-2 rounded-sm border border-line bg-surface-soft/40 p-3">
-                  <div>
-                    <p className="text-[0.75rem] text-muted">Scans</p>
-                    <p className="mt-0.5 text-[0.9375rem] font-semibold text-ink">{asset.scan_count}</p>
+                <dl className="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-sm border border-line bg-line text-[0.75rem]">
+                  <div className="bg-surface-soft/40 px-3 py-2.5">
+                    <dt className="text-muted">Scans</dt>
+                    <dd className="mt-0.5 text-[0.9rem] font-semibold tabular-nums text-ink">{asset.scan_count}</dd>
                   </div>
-                  <div>
-                    <p className="text-[0.75rem] text-muted">Last scanned</p>
-                    <p className="mt-0.5 text-[0.9375rem] font-semibold text-ink">
-                      {asset.last_scanned_at ? formatRelative(asset.last_scanned_at) : '—'}
-                    </p>
+                  <div className="bg-surface-soft/40 px-3 py-2.5">
+                    <dt className="text-muted">Last scan</dt>
+                    <dd className="mt-0.5 text-[0.9rem] font-semibold text-ink">
+                      {asset.last_scanned_at ? formatRelative(asset.last_scanned_at) : 'Never'}
+                    </dd>
                   </div>
-                  <div>
-                    <p className="text-[0.75rem] text-muted">Status</p>
-                    <p className="mt-0.5 text-[0.9375rem] font-semibold text-ink">
-                      {asset.authorized ? 'Authorized' : 'Unauthorized'}
-                    </p>
+                  <div className="bg-surface-soft/40 px-3 py-2.5">
+                    <dt className="text-muted">Authorization</dt>
+                    <dd className={cn('mt-0.5 text-[0.9rem] font-semibold', asset.authorized ? 'text-[var(--status-pass)]' : 'text-muted-strong')}>
+                      {asset.authorized ? 'Attested' : 'Not on file'}
+                    </dd>
                   </div>
-                </div>
+                </dl>
 
-                <div className="mt-3">
-                  <div className="flex items-center justify-between gap-2 text-[0.8125rem] text-muted">
-                    <span className="flex flex-wrap gap-1.5">
-                      {asset.tags.length > 0
-                        ? asset.tags.map((t) => (
-                            <span key={t} className="rounded-sm bg-surface-soft px-1.5 py-0.5 text-[0.62rem] text-muted">
-                              {t}
-                            </span>
-                          ))
-                        : '—'}
-                    </span>
-                    <span>{asset.last_seen_at ? formatRelative(asset.last_seen_at) : 'Never'}</span>
+                {asset.tags.length ? (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {asset.tags.map((t) => (
+                      <span key={t} className="rounded-sm bg-surface-soft px-1.5 py-0.5 text-[0.68rem] text-muted-strong">
+                        {t}
+                      </span>
+                    ))}
                   </div>
-                </div>
+                ) : null}
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+                <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-line pt-3 [margin-top:1rem]">
+                  <ButtonLink to={`/account/new?target=${encodeURIComponent(asset.target)}`} size="sm">
+                    {asset.latest_run_id ? 'Re-test' : 'Assess now'}
+                  </ButtonLink>
                   {asset.latest_run_id ? (
-                    <Link
-                      to={`/runs/${asset.latest_run_id}`}
-                      className="text-[0.8125rem] font-medium text-brand-600 dark:text-brand-400"
-                    >
+                    <ButtonLink to={`/runs/${asset.latest_run_id}`} variant="secondary" size="sm">
                       Latest report
-                    </Link>
-                  ) : (
-                    <span className="text-[0.8125rem] text-muted">No scan yet</span>
-                  )}
-                  {asset.latest_run_id ? (
-                    <ButtonLink
-                      to={`/account/new?target=${encodeURIComponent(asset.target)}`}
-                      variant="secondary"
-                      size="sm"
-                      className="h-8 text-[0.8125rem]"
-                    >
-                      Re-test
                     </ButtonLink>
                   ) : null}
-                  <Button
-                    variant="secondary"
-                    size="sm"
+                  <button
+                    type="button"
                     disabled={deleteAsset.isPending}
                     onClick={() => {
-                      if (window.confirm('Remove this asset from your inventory? This does not delete scan reports.')) {
+                      if (window.confirm(`Remove ${asset.hostname} from your inventory? Its scan reports are kept.`)) {
                         deleteAsset.mutate(asset.id);
                       }
                     }}
+                    className="ml-auto text-[0.76rem] font-medium text-muted hover:text-[var(--severity-critical)]"
                   >
                     Remove
-                  </Button>
+                  </button>
                 </div>
               </article>
             ))}
@@ -221,5 +200,25 @@ export function AssetsPage() {
         )}
       </Card>
     </div>
+  );
+}
+
+const markColor: Record<string, string> = {
+  critical: 'var(--severity-critical)',
+  high: 'var(--severity-high)',
+  medium: 'var(--severity-medium)',
+  low: 'var(--severity-low)',
+  info: 'var(--status-pass)',
+};
+
+/** A small target glyph ringed in the asset's latest risk colour. */
+function AssetMark({ risk }: { risk?: string | null }) {
+  const color = (risk && markColor[risk]) || 'var(--line-strong)';
+  return (
+    <svg viewBox="0 0 36 36" className="size-9 shrink-0" aria-hidden="true">
+      <circle cx="18" cy="18" r="16" fill={`color-mix(in srgb, ${color} 12%, var(--surface))`} stroke={color} strokeWidth="1.5" />
+      <circle cx="18" cy="18" r="9" fill="none" stroke={color} strokeOpacity="0.55" strokeDasharray="1.5 2.5" />
+      <circle cx="18" cy="18" r="3" fill={color} />
+    </svg>
   );
 }

@@ -5,7 +5,6 @@ import type { OrganizationMember } from '../../lib/types';
 import { cn } from '../../lib/utils';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { PageHeader } from '../../components/account/Cards';
-import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { useAccount } from './AccountLayout';
 import { AccountLoading } from './AccountLoading';
 
@@ -87,12 +86,6 @@ export function TeamPage({ organization, memberships, currentUserId, currentUser
 
   return (
     <>
-        <Breadcrumb
-          items={[
-            { label: 'Settings', href: '/account/team' },
-            { label: 'Team members', current: true },
-          ]}
-        />
         <PageHeader title="Team members" description="Manage who has access to your organization and their permissions." />
 
         <div className="mt-6 rounded-sm border border-line bg-surface p-6">

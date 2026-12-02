@@ -5,10 +5,11 @@ import type { ScheduleFrequency, ScheduleStatus } from '../../lib/types';
 import { cn, formatRelative } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { Button, ButtonLink } from '../../components/ui/Button';
-import { Breadcrumb } from '../../components/ui/Breadcrumb';
 import { Card, EmptyState, PageHeader } from '../../components/account/Cards';
 import { Container } from '../../components/ui/Container';
 import { AccountLoading } from './AccountLoading';
+import { ScheduleStrip } from '../../components/account/ScheduleStrip';
+import { Notice } from '../../components/ui/Notice';
 
 const frequencyOptions: ScheduleFrequency[] = ['daily', 'weekly', 'monthly'];
 const profileOptions = ['full', 'web', 'infrastructure', 'php'] as const;
@@ -112,11 +113,16 @@ export function SchedulesPage() {
 
   return (
     <div className="space-y-5">
-      <Breadcrumb items={[{ label: 'Scheduled scans', current: true }]} />
       <PageHeader
         title="Scheduled scans"
         description="Recurring assessments that run through the same pipeline as manual scans."
       />
+
+      {schedules.some((schedule) => schedule.status === 'active') ? (
+        <Card className="p-5">
+          <ScheduleStrip schedules={schedules} />
+        </Card>
+      ) : null}
 
       <Card>
         <form
@@ -179,9 +185,9 @@ export function SchedulesPage() {
           </Button>
         </form>
         {createError ? (
-          <p className="border-t border-red-200 bg-red-50 px-4 py-2.5 text-[0.78rem] font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300">
+          <Notice tone="error" className="m-4">
             {createError}
-          </p>
+          </Notice>
         ) : null}
 
         {schedules.length ? (
