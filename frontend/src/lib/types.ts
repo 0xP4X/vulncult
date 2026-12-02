@@ -237,6 +237,8 @@ export interface AdvisoryDetail extends AdvisorySummary {
   required_action: string;
   kev_due_date: string | null;
   notes: string;
+  epss_score?: string | null;
+  epss_percentile?: string | null;
 }
 
 export interface AdvisoryStats {

@@ -1,4 +1,6 @@
-import { MagnifyingGlass } from '@phosphor-icons/react';
+import { ArrowCounterClockwise, CaretRight, Fire, Info } from '@phosphor-icons/react';
+import { SearchInput } from '../components/SearchInput';
+import { EmptyArt } from '../components/graphics/EmptyArt';
 import { Notice } from '../components/ui/Notice';
 import { useDeferredValue, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -102,14 +104,37 @@ export function IntelligencePage() {
       />
 
       <section className="border-b border-line bg-surface">
-        <Container className="grid overflow-hidden rounded-sm border border-line bg-surface sm:grid-cols-2 sm:divide-x lg:grid-cols-4">
-          {statCards.map((card) => (
-            <div key={card.label} className="bg-surface px-4 py-3">
-              <p className="font-mono text-[1.05rem] font-medium leading-none text-ink">{card.value}</p>
-              <p className="mt-1 text-[0.78rem] font-semibold text-muted-strong">{card.label}</p>
-              <p className="mt-0.5 text-[0.7rem] text-muted">{card.detail}</p>
-            </div>
-          ))}
+        <Container className="grid gap-6 py-6 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-center">
+          <CoverageLadder
+            total={stats?.total ?? 0}
+            withChecks={stats?.with_checks ?? 0}
+            verified={stats?.lab_verified ?? 0}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setKnownExploited((value) => !value);
+              setLimit(pageSize);
+            }}
+            aria-pressed={knownExploited}
+            className={cn(
+              'flex items-center gap-3 rounded-md border p-4 text-left transition',
+              knownExploited ? 'border-[var(--severity-critical)]' : 'border-line hover:border-line-strong',
+            )}
+            style={{ background: 'color-mix(in srgb, var(--severity-critical) 6%, var(--surface))' }}
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full text-[var(--severity-critical)]" style={{ background: 'color-mix(in srgb, var(--severity-critical) 14%, var(--surface))' }}>
+              <Fire size={20} weight="duotone" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[1.3rem] font-semibold leading-none tabular-nums text-ink">
+                {stats ? stats.known_exploited.toLocaleString() : '—'}
+              </span>
+              <span className="mt-1 block text-[0.75rem] text-muted-strong">
+                {knownExploited ? 'Showing known exploited only' : 'Known exploited (CISA KEV)'}
+              </span>
+            </span>
+          </button>
         </Container>
       </section>
 
@@ -117,40 +142,40 @@ export function IntelligencePage() {
         <Container>
           <div className="surface-card p-3 sm:p-4">
             <div className="flex flex-col gap-2.5 xl:flex-row xl:items-center">
-              <label className="relative min-w-0 flex-1">
-                <span className="sr-only">Search advisories</span>
-                
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(event) => {
-                    setQuery(event.target.value);
-                    setLimit(pageSize);
-                  }}
-                  placeholder="Search CVE, product or description"
-                  className="h-10 w-full rounded-sm border border-line bg-canvas pl-10 pr-3 text-[0.8rem] font-medium text-ink outline-none transition placeholder:text-muted/70 focus:border-brand-400 focus:ring-2 focus:ring-brand-100 dark:bg-white/[0.03] dark:focus:border-brand-500/60 dark:focus:ring-brand-500/20"
-                />
-              </label>
+              <SearchInput
+                className="max-w-none flex-1"
+                value={query}
+                onChange={(value) => {
+                  setQuery(value);
+                  setLimit(pageSize);
+                }}
+                placeholder="Search CVE, product or description"
+                label="Search advisories"
+              />
 
               <div className="flex flex-wrap items-center gap-2">
-                <label className="relative">
-                  <span className="sr-only">Filter by severity</span>
-                  
-                  <select
-                    value={severity}
-                    onChange={(event) => {
-                      setSeverity(event.target.value);
-                      setLimit(pageSize);
-                    }}
-                    className="h-10 appearance-none rounded-sm border border-line bg-surface pl-9 pr-8 text-[0.78rem] font-medium text-muted-strong outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-100 dark:bg-white/[0.03] dark:focus:border-brand-500/60 dark:focus:ring-brand-500/20"
-                  >
-                    {severityOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="flex flex-wrap gap-1" role="group" aria-label="Filter by severity">
+                  {severityOptions.map((option) => (
+                    <button
+                      key={option.value || 'all'}
+                      type="button"
+                      aria-pressed={severity === option.value}
+                      onClick={() => {
+                        setSeverity(option.value);
+                        setLimit(pageSize);
+                      }}
+                      className={cn(
+                        'inline-flex h-9 items-center gap-1.5 rounded-sm px-2.5 text-[0.76rem] font-medium transition',
+                        severity === option.value ? 'bg-brand-500 text-white' : 'bg-surface-soft text-muted-strong hover:text-ink',
+                      )}
+                    >
+                      {option.value && option.value !== 'unknown' ? (
+                        <span className="size-1.5 rounded-full" style={{ background: severity === option.value ? '#fff' : `var(--severity-${option.value})` }} aria-hidden="true" />
+                      ) : null}
+                      {option.value ? option.label : 'All'}
+                    </button>
+                  ))}
+                </div>
 
                 <label>
                   <span className="sr-only">Filter by workflow state</span>
@@ -160,7 +185,7 @@ export function IntelligencePage() {
                       setStatus(event.target.value);
                       setLimit(pageSize);
                     }}
-                    className="h-10 appearance-none rounded-sm border border-line bg-surface px-3 pr-8 text-[0.78rem] font-medium text-muted-strong outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-100 dark:bg-white/[0.03] dark:focus:border-brand-500/60 dark:focus:ring-brand-500/20"
+                    className="h-9 appearance-none rounded-sm border border-line bg-surface px-3 pr-8 text-[0.78rem] font-medium text-muted-strong outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-100 dark:bg-white/[0.03] dark:focus:border-brand-500/60 dark:focus:ring-brand-500/20"
                   >
                     {statusOptions.map((option) => (
                       <option key={option.value} value={option.value}>
@@ -170,31 +195,14 @@ export function IntelligencePage() {
                   </select>
                 </label>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setKnownExploited((value) => !value);
-                    setLimit(pageSize);
-                  }}
-                  aria-pressed={knownExploited}
-                  className={cn(
-                    'inline-flex h-10 items-center gap-2 rounded-sm border px-3 text-[0.78rem] font-medium transition',
-                    knownExploited
-                      ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300'
-                      : 'border-line bg-surface text-muted-strong hover:bg-surface-soft',
-                  )}
-                >
-                  
-                  Known exploited
-                </button>
 
                 {hasFilters ? (
                   <button
                     type="button"
                     onClick={resetFilters}
-                    className="inline-flex h-10 items-center gap-2 rounded-sm px-2.5 text-[0.78rem] font-medium text-muted transition hover:text-ink"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-sm px-2.5 text-[0.78rem] font-medium text-muted transition hover:text-ink"
                   >
-                    
+                    <ArrowCounterClockwise size={14} aria-hidden="true" />
                     Reset
                   </button>
                 ) : null}
@@ -246,9 +254,7 @@ export function IntelligencePage() {
             </>
           ) : (
             <div className="mt-5 flex flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line-strong bg-surface px-6 py-14 text-center">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-soft text-muted">
-          <MagnifyingGlass size={22} aria-hidden="true" />
-        </span>
+              <EmptyArt name="search" className="h-16 w-auto" />
               <p className="text-[0.875rem] font-semibold text-ink">No advisories match these filters</p>
               <p className="max-w-sm text-[0.82rem] leading-6 text-muted">
                 Try a broader search, or import additional records with the catalog commands.
@@ -262,7 +268,7 @@ export function IntelligencePage() {
           )}
 
           <p className="mt-6 flex items-start gap-2 text-[0.8rem] leading-5 text-muted">
-            
+            <Info size={16} weight="duotone" className="mt-0.5 shrink-0 text-brand-500" aria-hidden="true" />
             <span>
               Imported advisories describe known vulnerabilities. A detection check is only
               marked ready after implementation, and lab verified after a controlled proof.
@@ -280,7 +286,7 @@ function AdvisoryTable({ advisories }: { advisories: AdvisorySummary[] }) {
       <div className="hidden grid-cols-[minmax(0,2.15fr)_minmax(0,1.25fr)_0.6fr_0.85fr_0.65fr_auto] gap-4 border-b border-line bg-surface-soft/60 px-4 py-2 text-[0.7rem] font-semibold tracking-normal text-muted lg:grid">
         <span>Advisory</span>
         <span>Products</span>
-        <span>Severity</span>
+        <span>CVSS</span>
         <span>Workflow</span>
         <span>Published</span>
         <span className="w-5" />
@@ -314,7 +320,7 @@ function AdvisoryTable({ advisories }: { advisories: AdvisorySummary[] }) {
               {advisory.products.length ? (
                 <>
                   <span className="line-clamp-1 font-medium text-muted-strong">
-                    {advisory.products[0]}
+                    {productName(advisory.products[0])}
                   </span>
                   {advisory.products.length > 1 ? (
                     <span className="text-[0.68rem] text-muted">
@@ -328,7 +334,7 @@ function AdvisoryTable({ advisories }: { advisories: AdvisorySummary[] }) {
             </div>
 
             <div className="hidden lg:block">
-              <AdvisorySeverityBadge severity={advisory.severity} score={advisory.cvss_score} />
+              <CvssMeter score={advisory.cvss_score} severity={advisory.severity} />
             </div>
             <div className="hidden lg:block">
               <AdvisoryStatusBadge status={advisory.status} />
@@ -340,11 +346,82 @@ function AdvisoryTable({ advisories }: { advisories: AdvisorySummary[] }) {
               <span className="text-[0.72rem] font-medium text-muted lg:hidden">
                 {formatDay(advisory.published)}
               </span>
-              
+              <CaretRight size={14} className="text-muted transition group-hover:translate-x-0.5 group-hover:text-ink" aria-hidden="true" />
             </div>
           </Link>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** "vendor:product" → "product (vendor)" */
+function productName(raw: string) {
+  const [vendor, product] = raw.includes(':') ? raw.split(':', 2) : ['', raw];
+  const tidy = (v: string) => v.replace(/_/g, ' ');
+  return vendor && vendor !== product ? `${tidy(product)} (${tidy(vendor)})` : tidy(product);
+}
+
+const cvssColor: Record<string, string> = {
+  critical: 'var(--severity-critical)',
+  high: 'var(--severity-high)',
+  medium: 'var(--severity-medium)',
+  low: 'var(--severity-low)',
+};
+
+/** CVSS as ten segments filled to the score, in the severity colour. */
+function CvssMeter({ score, severity }: { score: number | string | null; severity: string }) {
+  const value = score === null || score === '' ? null : Number(score);
+  const color = cvssColor[severity] ?? 'var(--line-strong)';
+  if (value === null || Number.isNaN(value)) {
+    return <span className="text-[0.75rem] text-muted">Not scored</span>;
+  }
+  return (
+    <span className="flex items-center gap-2" title={`CVSS ${value.toFixed(1)}, ${severity}`}>
+      <span className="w-7 text-[0.8rem] font-semibold tabular-nums text-ink">{value.toFixed(1)}</span>
+      <span className="flex gap-[2px]" aria-hidden="true">
+        {Array.from({ length: 10 }, (_, i) => (
+          <span
+            key={i}
+            className="h-3 w-[4px] rounded-[1px]"
+            style={{ background: i < Math.round(value) ? color : 'var(--surface-soft)' }}
+          />
+        ))}
+      </span>
+    </span>
+  );
+}
+
+/** Catalogued → has a detection check → verified in the lab. */
+function CoverageLadder({ total, withChecks, verified }: { total: number; withChecks: number; verified: number }) {
+  const rungs = [
+    { label: 'Catalogued', detail: 'NVD metadata, EPSS and KEV enrichment', value: total },
+    { label: 'Has a detection check', detail: 'VulnCult can test for it', value: withChecks },
+    { label: 'Lab verified', detail: 'Proven against a controlled target', value: verified },
+  ];
+  return (
+    <div>
+      <p className="text-[0.85rem] font-semibold text-ink">From intelligence to evidence</p>
+      <ol className="mt-3 space-y-2.5">
+        {rungs.map((rung, i) => {
+          const pct = total ? (rung.value / total) * 100 : 0;
+          return (
+            <li key={rung.label} className="grid grid-cols-[minmax(0,11rem)_minmax(0,1fr)_3.5rem] items-center gap-3">
+              <span className="min-w-0">
+                <span className="block truncate text-[0.78rem] font-medium text-ink">{rung.label}</span>
+                <span className="block truncate text-[0.7rem] text-muted">{rung.detail}</span>
+              </span>
+              <span className="h-2.5 overflow-hidden rounded-full bg-surface-soft">
+                <span
+                  className="block h-full rounded-full"
+                  style={{ width: `${Math.max(rung.value ? 1.5 : 0, pct)}%`, background: ['var(--brand-300)', 'var(--brand-400)', 'var(--brand-600)'][i] }}
+                />
+              </span>
+              <span className="text-right text-[0.8rem] font-semibold tabular-nums text-ink">{rung.value.toLocaleString()}</span>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
