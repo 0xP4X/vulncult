@@ -6,7 +6,9 @@ import { formatRelative } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { ScanConsole } from '../../components/ScanConsole';
 import { Container } from '../../components/ui/Container';
-import { DashboardIcon } from '../../components/account/DashboardIcon';
+import { DashboardIcon, type DashboardIconName } from '../../components/account/DashboardIcon';
+import { Card, CardHeader, PageHeader } from '../../components/account/Cards';
+import { RiskMark } from '../../components/account/RiskMark';
 import { AccountLoading } from './AccountLoading';
 
 export function NewAssessmentPage() {
@@ -38,65 +40,71 @@ export function NewAssessmentPage() {
   const targets = analytics.data?.targets ?? [];
 
   return (
-    <div className="space-y-6">
-      <section id="assessment-form" className="scroll-mt-24 rounded-sm border border-line bg-surface">
-        <div className="flex flex-col gap-1 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <DashboardIcon name="Plus" className="h-4 w-4 text-muted" />
-              <h1 className="text-[1.1rem] font-semibold text-ink">New assessment</h1>
-            </div>
-            <p className="mt-1.5 text-[0.8rem] text-muted">
-              {fullAccess ? 'Run a bounded assessment on an authorized target.' : 'One limited check every 24 hours.'}
-            </p>
-          </div>
-          <span className="text-[0.75rem] font-medium text-muted">
-            {fullAccess ? 'Full access' : 'Free preview'}
-          </span>
-        </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="New assessment"
+        description={
+          fullAccess
+            ? 'Run a bounded, non-destructive assessment on a site you are authorized to test.'
+            : 'Free preview: one limited check every 24 hours.'
+        }
+      />
 
-        <ScanConsole
-          key={`${scanKey}-${selectedTarget}`}
-          className="rounded-none border-0 border-t-0 shadow-none"
-          fullAccess={fullAccess}
-          initialTarget={selectedTarget}
-          upgradePrice={account.checkout.price || undefined}
-        />
-      </section>
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]">
+        <section id="assessment-form" className="scroll-mt-24 min-w-0">
+          <ScanConsole
+            key={`${scanKey}-${selectedTarget}`}
+            fullAccess={fullAccess}
+            initialTarget={selectedTarget}
+            upgradePrice={account.checkout.price || undefined}
+          />
+        </section>
 
-      <section className="rounded-sm border border-line bg-surface">
-        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-          <div className="flex items-center gap-2">
-            <DashboardIcon name="Globe" className="h-4 w-4 text-muted" />
-            <h2 className="text-[0.9rem] font-semibold text-ink">Recent targets</h2>
-          </div>
-          <span className="text-[0.75rem] text-muted">{targets.length}</span>
-        </div>
-        {targets.length ? (
-          <div className="divide-y divide-line">
-            {targets.slice(0, 5).map((target) => (
-              <button
-                key={target.host}
-                type="button"
-                onClick={() => useTarget(target.target)}
-                className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition hover:bg-surface-soft"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-[0.85rem] font-medium text-ink">{target.host}</p>
-                  <p className="mt-0.5 text-[0.75rem] text-muted">
-                    {target.findings} findings · {formatRelative(target.last_scan)}
-                  </p>
-                </div>
-                <DashboardIcon name="CaretRight" className="h-4 w-4 text-muted" />
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="px-5 py-4 text-[0.8rem] text-muted">
-            Targets you scan will appear here for quick re-tests.
-          </p>
-        )}
-      </section>
+        <aside className="space-y-5">
+          <Card>
+            <CardHeader title="Recent targets" description="Select one to re-test" />
+            {targets.length ? (
+              <ul className="divide-y divide-line">
+                {targets.slice(0, 6).map((target) => (
+                  <li key={target.host}>
+                    <button
+                      type="button"
+                      onClick={() => useTarget(target.target)}
+                      className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-surface-soft/60"
+                    >
+                      <RiskMark risk={target.risk} size={28} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-mono text-[0.8rem] font-medium text-ink">{target.host}</span>
+                        <span className="text-[0.72rem] text-muted">
+                          {target.findings} {target.findings === 1 ? 'finding' : 'findings'}, {formatRelative(target.last_scan)}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-4 py-4 text-[0.78rem] leading-5 text-muted">Targets you assess appear here for one-click re-tests.</p>
+            )}
+          </Card>
+
+          <Card className="p-4">
+            <p className="text-[0.82rem] font-semibold text-ink">Before you scan</p>
+            <ul className="mt-3 space-y-2.5 text-[0.76rem] leading-5 text-muted">
+              {[
+                ['LockKey', 'You own the site or have written permission to test it.'],
+                ['Crosshair', 'Scope is checked before any request is sent.'],
+                ['ShieldCheck', 'Checks observe only: no payloads, no writes.'],
+              ].map(([icon, text]) => (
+                <li key={text} className="flex gap-2.5">
+                  <DashboardIcon name={icon as DashboardIconName} weight="duotone" className="mt-0.5 h-4 w-4 text-brand-500" />
+                  {text}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </aside>
+      </div>
     </div>
   );
 }
