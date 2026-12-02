@@ -10,6 +10,7 @@ import { SeverityBadge } from '../../components/ui/Badge';
 import { Card, EmptyState, PageHeader } from '../../components/account/Cards';
 import { Container } from '../../components/ui/Container';
 import { AccountLoading } from './AccountLoading';
+import { SearchInput } from '../../components/SearchInput';
 
 const filterOptions: Array<'all' | Severity> = ['all', 'critical', 'high', 'medium', 'low', 'info'];
 
@@ -76,23 +77,41 @@ export function FindingsPage() {
         }
       />
 
+      {(counts.all ?? 0) > 0 ? (
+        <Card className="p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-[0.85rem] font-semibold text-ink">
+              {counts.all} open {counts.all === 1 ? 'finding' : 'findings'}
+            </p>
+            <p className="text-[0.75rem] text-muted">Select a segment to filter</p>
+          </div>
+          <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-surface-soft">
+            {(['critical', 'high', 'medium', 'low', 'info'] as const).map((level) =>
+              counts[level] ? (
+                <button
+                  key={level}
+                  type="button"
+                  onClick={() => setSeverity(severity === level ? 'all' : level)}
+                  aria-label={`Show ${counts[level]} ${level} findings`}
+                  className={cn('h-full transition-opacity', severity !== 'all' && severity !== level && 'opacity-30')}
+                  style={{ width: `${(counts[level] / (counts.all || 1)) * 100}%`, background: `var(--severity-${level})` }}
+                />
+              ) : null,
+            )}
+          </div>
+        </Card>
+      ) : null}
+
       <Card>
         <div className="flex flex-col gap-3 border-b border-line p-4 lg:flex-row lg:items-center lg:justify-between">
-          <label className="block min-w-0 flex-1 lg:max-w-xs">
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search findings or assets"
-              aria-label="Search findings"
-              className="h-9 w-full rounded-sm border border-line bg-surface px-3 text-[0.8125rem] text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15"
-            />
-          </label>
+          <SearchInput className="lg:max-w-xs" value={query} onChange={setQuery} placeholder="Search findings or assets" label="Search findings" />
           <div className="flex flex-wrap items-center gap-1.5">
             {filterOptions.map((option) => (
               <button
                 key={option}
                 type="button"
                 onClick={() => setSeverity(option)}
+                aria-pressed={severity === option}
                 className={cn(
                   'rounded-sm px-2.5 py-1.5 text-[0.8125rem] font-medium capitalize transition',
                   severity === option
@@ -100,6 +119,13 @@ export function FindingsPage() {
                     : 'bg-surface-soft text-muted hover:text-ink dark:bg-white/5 dark:hover:text-ink',
                 )}
               >
+                {option === 'all' ? null : (
+                  <span
+                    className="mr-1.5 inline-block size-1.5 rounded-full align-middle"
+                    style={{ background: severity === option ? '#fff' : `var(--severity-${option})` }}
+                    aria-hidden="true"
+                  />
+                )}
                 {option === 'all' ? 'All' : option}
                 <span className={cn('ml-1.5 tabular-nums', severity === option ? 'text-white/70' : 'text-muted/80')}>
                   {counts[option] ?? 0}

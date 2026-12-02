@@ -26,7 +26,7 @@ export function PageHeader({
       <div className="flex min-w-0 items-start gap-3">
         {icon ? (
           <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md border border-brand-200 bg-brand-50 text-brand-600 dark:border-brand-500/25 dark:bg-brand-500/10 dark:text-brand-300">
-            <DashboardIcon name={icon} className="h-[18px] w-[18px]" />
+            <DashboardIcon name={icon} weight="duotone" className="h-[18px] w-[18px]" />
           </span>
         ) : null}
         <div className="min-w-0">

@@ -10,6 +10,7 @@ import { RiskBadge } from '../../components/ui/Badge';
 import { Card, EmptyState, PageHeader, StatCard } from '../../components/account/Cards';
 import { Container } from '../../components/ui/Container';
 import { AccountLoading } from './AccountLoading';
+import { RiskMark } from '../../components/account/RiskMark';
 
 const riskOptions: Array<'all' | Severity> = ['all', 'critical', 'high', 'medium', 'low', 'info'];
 
@@ -121,7 +122,7 @@ export function AssetsPage() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <AssetMark risk={asset.latest_risk} />
+                    <RiskMark risk={asset.latest_risk} />
                     <div className="min-w-0">
                       <Link
                         to={asset.latest_run_id ? `/runs/${asset.latest_run_id}` : `/account/new?target=${encodeURIComponent(asset.target)}`}
@@ -203,22 +204,3 @@ export function AssetsPage() {
   );
 }
 
-const markColor: Record<string, string> = {
-  critical: 'var(--severity-critical)',
-  high: 'var(--severity-high)',
-  medium: 'var(--severity-medium)',
-  low: 'var(--severity-low)',
-  info: 'var(--status-pass)',
-};
-
-/** A small target glyph ringed in the asset's latest risk colour. */
-function AssetMark({ risk }: { risk?: string | null }) {
-  const color = (risk && markColor[risk]) || 'var(--line-strong)';
-  return (
-    <svg viewBox="0 0 36 36" className="size-9 shrink-0" aria-hidden="true">
-      <circle cx="18" cy="18" r="16" fill={`color-mix(in srgb, ${color} 12%, var(--surface))`} stroke={color} strokeWidth="1.5" />
-      <circle cx="18" cy="18" r="9" fill="none" stroke={color} strokeOpacity="0.55" strokeDasharray="1.5 2.5" />
-      <circle cx="18" cy="18" r="3" fill={color} />
-    </svg>
-  );
-}

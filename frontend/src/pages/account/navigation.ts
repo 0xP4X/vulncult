@@ -14,33 +14,33 @@ export function getNavigation(hasOrganization: boolean): { label: string; items:
       label: 'Workspace',
       items: [
         { label: 'Overview', to: '/account', end: true, icon: 'Gauge' as DashboardIconName },
-        { label: 'New assessment', to: '/account/new', icon: 'Plus' as DashboardIconName },
-        { label: 'Reports', to: '/account/reports', icon: 'Files' as DashboardIconName },
-        { label: 'Findings', to: '/account/findings', icon: 'Bug' as DashboardIconName },
-        { label: 'Assets', to: '/account/assets', icon: 'Globe' as DashboardIconName },
-        { label: 'Exceptions', to: '/account/exceptions', icon: 'SealCheck' as DashboardIconName },
-        { label: 'Scheduled scans', to: '/account/schedules', icon: 'CalendarCheck' as DashboardIconName },
+        { label: 'New assessment', to: '/account/new', icon: 'Scan' as DashboardIconName },
+        { label: 'Reports', to: '/account/reports', icon: 'ClipboardText' as DashboardIconName },
+        { label: 'Findings', to: '/account/findings', icon: 'ShieldWarning' as DashboardIconName },
+        { label: 'Assets', to: '/account/assets', icon: 'Crosshair' as DashboardIconName },
+        { label: 'Exceptions', to: '/account/exceptions', icon: 'ShieldSlash' as DashboardIconName },
+        { label: 'Scheduled scans', to: '/account/schedules', icon: 'CalendarDots' as DashboardIconName },
       ],
     },
     {
       label: 'Team',
       items: hasOrganization
         ? [
-            { label: 'Team members', to: '/account/team', icon: 'Users' as DashboardIconName },
+            { label: 'Team members', to: '/account/team', icon: 'UsersThree' as DashboardIconName },
             { label: 'Organization', to: '/account/organization', icon: 'Buildings' as DashboardIconName },
           ]
         : [{ label: 'Create organization', to: '/account/organization', icon: 'Users' as DashboardIconName }],
     },
     {
       label: 'Integration',
-      items: [{ label: 'API access', to: '/account/api', icon: 'Plugs' as DashboardIconName }],
+      items: [{ label: 'API access', to: '/account/api', icon: 'PlugsConnected' as DashboardIconName }],
     },
     {
       label: 'Account',
       items: [
-        { label: 'Billing', to: '/account/billing', icon: 'CreditCard' as DashboardIconName },
-        { label: 'Audit log', to: '/account/audit', icon: 'Scroll' as DashboardIconName },
-        { label: 'Settings', to: '/account/settings', icon: 'Gear' as DashboardIconName },
+        { label: 'Billing', to: '/account/billing', icon: 'Receipt' as DashboardIconName },
+        { label: 'Audit log', to: '/account/audit', icon: 'ClockCounterClockwise' as DashboardIconName },
+        { label: 'Settings', to: '/account/settings', icon: 'GearSix' as DashboardIconName },
       ],
     },
   ];

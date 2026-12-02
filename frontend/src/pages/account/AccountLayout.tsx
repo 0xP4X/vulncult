@@ -188,8 +188,12 @@ export function AccountLayout() {
                             )
                           }
                         >
-                          {'icon' in item && item.icon ? <DashboardIcon name={item.icon} className="h-3.5 w-3.5" /> : null}
-                          {item.label}
+                          {({ isActive }) => (
+                            <>
+                              <DashboardIcon name={item.icon} weight={isActive ? 'duotone' : 'regular'} className="h-4 w-4" />
+                              {item.label}
+                            </>
+                          )}
                         </NavLink>
                       ))}
                     </div>
@@ -241,8 +245,12 @@ export function AccountLayout() {
                     )
                   }
                 >
-                  {'icon' in item && item.icon ? <DashboardIcon name={item.icon} className="h-3.5 w-3.5" /> : null}
-                  {item.label}
+                  {({ isActive }) => (
+                    <>
+                      <DashboardIcon name={item.icon} weight={isActive ? 'duotone' : 'regular'} className="h-3.5 w-3.5" />
+                      {item.label}
+                    </>
+                  )}
                 </NavLink>
               ))}
             </nav>

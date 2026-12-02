@@ -8,6 +8,9 @@ import { Card, EmptyState, LockedNotice, PageHeader } from '../../components/acc
 import { Container } from '../../components/ui/Container';
 import { formatDate, targetHostname } from '../../lib/utils';
 import { AccountLoading } from './AccountLoading';
+import { RiskMark } from '../../components/account/RiskMark';
+import { ReportTimeline } from '../../components/account/ReportTimeline';
+import { SearchInput } from '../../components/SearchInput';
 
 const profileLabels: Record<string, string> = {
   free: 'Free check',
@@ -109,21 +112,25 @@ export function AccountReportsPage() {
         </LockedNotice>
       ) : null}
 
+      {account.reports.length > 1 ? (
+        <Card className="p-5">
+          <ReportTimeline reports={account.reports} />
+        </Card>
+      ) : null}
+
       <Card>
         <div className="flex flex-col gap-3 border-b border-line p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <label className="block min-w-0 flex-1 sm:max-w-sm">
-              <input
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setPage(1);
-                }}
-                placeholder="Search target, headline or report ID"
-                aria-label="Search reports"
-                className="h-9 w-full rounded-sm border border-line bg-surface px-3 text-[0.8125rem] text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15"
-              />
-            </label>
+            <SearchInput
+              className="sm:max-w-sm"
+              value={query}
+              onChange={(value) => {
+                setQuery(value);
+                setPage(1);
+              }}
+              placeholder="Search target, headline or report ID"
+              label="Search reports"
+            />
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={profile}
@@ -161,7 +168,7 @@ export function AccountReportsPage() {
                 onClick={() => changeSort(sort)}
                 className="inline-flex h-9 items-center rounded-sm border border-line bg-surface px-2.5 text-[0.8125rem] font-medium text-muted transition hover:text-ink"
               >
-                {ascending ? 'Ascending' : 'Descending'}
+                {ascending ? 'Oldest first' : 'Newest first'}
               </button>
             </div>
           </div>
@@ -209,13 +216,18 @@ export function AccountReportsPage() {
                   {visible.map((report) => (
                     <tr key={report.id} className="transition hover:bg-surface-soft/40">
                       <td className="max-w-[300px] px-5 py-3">
-                        <Link
-                          to={`/runs/${report.id}`}
-                          className="block truncate text-[0.8125rem] font-medium text-ink hover:text-brand-600"
-                        >
-                          {targetHostname(report.target)}
-                        </Link>
-                        <p className="mt-0.5 truncate font-mono text-[0.75rem] text-muted">{report.id}</p>
+                        <div className="flex items-center gap-3">
+                          <RiskMark risk={report.risk} size={30} />
+                          <div className="min-w-0">
+                            <Link
+                              to={`/runs/${report.id}`}
+                              className="block truncate font-mono text-[0.8125rem] font-medium text-ink hover:text-brand-600"
+                            >
+                              {targetHostname(report.target)}
+                            </Link>
+                            <p className="mt-0.5 truncate text-[0.75rem] text-muted">{report.headline || report.id}</p>
+                          </div>
+                        </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-[0.8125rem] text-muted">
                         {formatDate(report.created_at)}
