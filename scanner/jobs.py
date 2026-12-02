@@ -78,6 +78,21 @@ def run_assessment_job(job_id: str) -> None:
                 return
         acquired = True
         _update(job_id, stage="Running checks", progress=35)
+        total = max(1, len(job.module_ids))
+        seen: list[str] = []
+
+        def on_module(module_id: str) -> None:
+            # Called as each module starts: the ones before it have finished.
+            seen.append(module_id)
+            done = len(seen) - 1
+            _update(
+                job_id,
+                current_module=module_id[:64],
+                modules_completed=done,
+                completed_modules=seen[:-1],
+                progress=min(84, 35 + int(50 * done / total)),
+            )
+
         result = run_verification(
             job.target,
             path=str(payload.get("path") or "/"),
@@ -88,6 +103,7 @@ def run_assessment_job(job_id: str) -> None:
             scope=str(payload.get("scope") or settings.VERIFIER_SCOPE),
             profile=job.profile,
             modules=list(job.modules or []) or None,
+            on_module=on_module,
         )
         result["authorization"] = {
             "attested": True,
@@ -97,7 +113,14 @@ def run_assessment_job(job_id: str) -> None:
             "policy_version": settings.LEGAL_VERSION,
         }
         result["orchestration"] = build_orchestration(result)
-        _update(job_id, stage="Saving report", progress=85)
+        _update(
+            job_id,
+            stage="Saving report",
+            progress=85,
+            modules_completed=total,
+            completed_modules=list(seen),
+            current_module="",
+        )
         # Check if job was cancelled before saving
         job = AssessmentJob.objects.filter(pk=job_id).first()
         if job is None or job.status != AssessmentJob.Status.RUNNING:

@@ -644,3 +644,12 @@
 @media (prefers-reduced-motion: reduce) {
   .posture-sweep, .posture-marker { animation: none; }
 }
+
+/* Indeterminate bar used by the free check, which has no percentage. */
+@keyframes scan-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[scan-slide_1\.4s_ease-in-out_infinite\] { animation: none; }
+}

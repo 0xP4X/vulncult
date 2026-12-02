@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 import requests
@@ -5682,6 +5682,29 @@ def check_crypto_weaknesses(target: Target, meta: dict[str, Any]) -> Check:
     )
 
 
+class _ReportingModules(list):
+    """A module list that reports each module as the dispatcher reaches it.
+
+    Modules are dispatched with ``if "id" in requested:`` one after another, so
+    the first membership test for a module marks the moment it starts.
+    """
+
+    def __init__(self, items, callback):
+        super().__init__(items)
+        self._callback = callback
+        self._seen: set[str] = set()
+
+    def __contains__(self, item):
+        found = super().__contains__(item)
+        if found and item not in self._seen:
+            self._seen.add(item)
+            try:
+                self._callback(item)
+            except Exception:  # progress reporting must never break a scan
+                pass
+        return found
+
+
 def run_verification(
     target_url: str,
     *,
@@ -5699,7 +5722,9 @@ def run_verification(
     auth_headers: dict[str, str] | None = None,
     auth_basic: tuple[str, str] | None = None,
     auth_bearer: str | None = None,
+    on_module: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
+    """``on_module`` (optional) is called with each module id as it starts."""
     if not authorized:
         raise ValueError("authorization attestation is required")
     path = validate_path(path)
@@ -5743,6 +5768,7 @@ def run_verification(
             requested=requested,
             enable_lab_proof=enable_lab_proof,
             lab_session_paths=lab_session_paths,
+            on_module=on_module,
         )
 
 
@@ -5755,6 +5781,7 @@ def _run_scan(
     requested: list[str],
     enable_lab_proof: bool,
     lab_session_paths: list[str] | None,
+    on_module: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     run_id = secrets.token_hex(10)
     started = utc_now()
@@ -5806,6 +5833,8 @@ def _run_scan(
                     ),
                 )
             )
+        if on_module is not None:
+            requested = _ReportingModules(requested, on_module)
         if "tls" in requested:
             checks.append(check_tls(target, meta))
             checks.append(check_hsts(target, meta))

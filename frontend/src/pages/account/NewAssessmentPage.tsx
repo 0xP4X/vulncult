@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../../lib/api';
@@ -16,6 +16,8 @@ export function NewAssessmentPage() {
   const [searchParams] = useSearchParams();
   const [selectedTarget, setSelectedTarget] = useState(searchParams.get('target') ?? '');
   const [scanKey, setScanKey] = useState(0);
+  const [running, setRunning] = useState(false);
+  const onPhaseChange = useCallback((phase: string) => setRunning(phase !== 'idle'), []);
   const fullAccess = Boolean(account?.entitlements.full_report);
   const analytics = useQuery({
     queryKey: ['account-analytics', 30],
@@ -50,16 +52,18 @@ export function NewAssessmentPage() {
         }
       />
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className={running ? 'mx-auto max-w-3xl' : 'grid gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]'}>
         <section id="assessment-form" className="scroll-mt-24 min-w-0">
           <ScanConsole
             key={`${scanKey}-${selectedTarget}`}
             fullAccess={fullAccess}
             initialTarget={selectedTarget}
             upgradePrice={account.checkout.price || undefined}
+            onPhaseChange={onPhaseChange}
           />
         </section>
 
+        {running ? null : (
         <aside className="space-y-5">
           <Card>
             <CardHeader title="Recent targets" description="Select one to re-test" />
@@ -104,6 +108,7 @@ export function NewAssessmentPage() {
             </ul>
           </Card>
         </aside>
+        )}
       </div>
     </div>
   );

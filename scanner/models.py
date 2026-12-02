@@ -122,6 +122,9 @@ class AssessmentJob(models.Model):
     )
     progress = models.PositiveSmallIntegerField(default=0)
     stage = models.CharField(max_length=80, default="Queued")
+    current_module = models.CharField(max_length=64, blank=True)
+    modules_completed = models.PositiveSmallIntegerField(default=0)
+    completed_modules = models.JSONField(default=list, blank=True)
     error = models.TextField(blank=True)
     run = models.ForeignKey(
         Run,
@@ -141,6 +144,18 @@ class AssessmentJob(models.Model):
     def __str__(self) -> str:
         return f"{self.target} ({self.status})"
 
+    @property
+    def module_ids(self) -> list[str]:
+        """The modules this job runs: the explicit list, else the profile's."""
+        if self.modules:
+            return list(self.modules)
+        try:
+            from verifier import modules_for_profile
+
+            return list(modules_for_profile(self.profile or "full"))
+        except Exception:
+            return []
+
     def to_public(self) -> dict:
         return {
             "id": str(self.id),
@@ -149,7 +164,11 @@ class AssessmentJob(models.Model):
             "stage": self.stage,
             "target": self.target,
             "profile": self.profile,
-            "modules": list(self.modules or []),
+            "modules": self.module_ids,
+            "current_module": self.current_module,
+            "modules_completed": int(self.modules_completed),
+            "completed_modules": list(self.completed_modules or []),
+            "total_modules": len(self.module_ids),
             "error": self.error,
             "run_id": self.run_id,
             "created_at": self.created_at.isoformat(),

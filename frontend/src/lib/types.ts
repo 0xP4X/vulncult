@@ -760,6 +760,8 @@ export interface AssessmentJob {
   total_modules?: number;
   estimated_time_remaining?: number;
   modules_completed?: number;
+  /** Module ids that have finished, in the order they ran. */
+  completed_modules?: string[];
 }
 
 export interface CreateApiKeyResponse {

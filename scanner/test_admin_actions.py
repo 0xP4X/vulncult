@@ -231,3 +231,27 @@ class SubscriptionAddFormTests(TestCase):
         response = self.post()
         self.assertContains(response, "already has a")
         self.assertEqual(Subscription.objects.count(), 1)
+
+
+class ModuleProgressHookTests(TestCase):
+    def test_reporting_list_reports_each_module_once_in_order(self):
+        from verifier import _ReportingModules
+
+        seen = []
+        mods = _ReportingModules(["tls", "headers"], seen.append)
+        self.assertTrue("tls" in mods)
+        self.assertTrue("tls" in mods)
+        self.assertFalse("cors" in mods)
+        self.assertTrue("headers" in mods)
+        self.assertEqual(seen, ["tls", "headers"])
+        self.assertEqual(list(mods), ["tls", "headers"])
+
+    def test_job_reports_resolved_modules(self):
+        from scanner.models import AssessmentJob
+
+        owner = User.objects.create_user("jobs@vulncult.test", "jobs@vulncult.test", "z" * 16)
+        job = AssessmentJob.objects.create(owner=owner, target="https://example.test", profile="full", modules=[])
+        data = job.to_public()
+        self.assertGreater(data["total_modules"], 10)
+        self.assertEqual(data["modules_completed"], 0)
+        self.assertEqual(data["completed_modules"], [])
