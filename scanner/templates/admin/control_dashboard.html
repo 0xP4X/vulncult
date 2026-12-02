@@ -16,30 +16,30 @@
     <section class="vcd-card" aria-labelledby="vcd-assess-title">
       <header class="vcd-card-head">
         <div>
-          <h2 id="vcd-assess-title">Assessments, last 14 days</h2>
+          <h2 id="vcd-assess-title">Assessments, last {{ dashboard.period_days }} days</h2>
           <p>Reports created per day</p>
         </div>
         <a class="vcd-link" href="{% url 'admin:scanner_run_changelist' %}">All reports</a>
       </header>
       <div class="vc-chart vc-activity-chart{% if not dashboard.activity_total %} vc-chart--empty{% endif %}">
-        {% if not dashboard.activity_total %}<p class="vc-chart-empty">No assessments in the last 14 days.</p>{% endif %}
-        <svg viewBox="0 0 560 154" role="img" aria-label="Assessments per day for the last 14 days">
+        {% if not dashboard.activity_total %}<p class="vc-chart-empty">No assessments in the last {{ dashboard.period_days }} days.</p>{% endif %}
+        <svg viewBox="0 0 560 154" role="img" aria-label="Assessments per day for the last {{ dashboard.period_days }} days">
           <g class="vc-grid-lines" aria-hidden="true">
             <line x1="12" y1="34" x2="548" y2="34"/><line x1="12" y1="64" x2="548" y2="64"/>
             <line x1="12" y1="94" x2="548" y2="94"/><line x1="12" y1="124" x2="548" y2="124"/>
           </g>
           {% for item in dashboard.activity %}
-            <rect class="vc-bar" x="{{ item.x }}" y="{{ item.y }}" width="18" height="{{ item.height }}" rx="2">
+            <rect class="vc-bar" x="{{ item.x }}" y="{{ item.y }}" width="{{ item.width }}" height="{{ item.height }}" rx="{% if item.width > 6 %}2{% else %}1{% endif %}">
               <title>{{ item.label }}: {{ item.count }} assessment{{ item.count|pluralize }}</title>
             </rect>
-            {% if item.show_label %}<text class="vc-axis-label" x="{{ item.x|add:9 }}" y="147" text-anchor="middle">{{ item.short_label }}</text>{% endif %}
+            {% if item.show_label %}<text class="vc-axis-label" x="{{ item.center }}" y="147" text-anchor="middle">{{ item.short_label }}</text>{% endif %}
           {% endfor %}
         </svg>
       </div>
       <dl class="vcd-stats">
-        <div><dt>Total</dt><dd>{{ dashboard.activity_total|intcomma }}</dd></div>
+        <div><dt>Reports</dt><dd>{{ dashboard.activity_total|intcomma }}</dd></div>
         <div><dt>Last 24 hours</dt><dd>{{ dashboard.runs_24h|intcomma }}</dd></div>
-        <div><dt>Findings, 7 days</dt><dd>{{ dashboard.findings_7d|intcomma }}</dd></div>
+        <div><dt>Findings found</dt><dd>{{ dashboard.findings_period|intcomma }}</dd></div>
       </dl>
     </section>
   </div>

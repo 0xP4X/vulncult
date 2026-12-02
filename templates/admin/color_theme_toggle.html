@@ -1,15 +1,32 @@
 {% load i18n %}
-<button type="button" class="theme-toggle" aria-label="{% translate 'Toggle theme' %}">
-  <span class="visually-hidden theme-label-when-auto">{% translate 'Toggle theme (current theme: auto)' %}</span>
-  <span class="visually-hidden theme-label-when-light">{% translate 'Toggle theme (current theme: light)' %}</span>
-  <span class="visually-hidden theme-label-when-dark">{% translate 'Toggle theme (current theme: dark)' %}</span>
-  <svg aria-hidden="true" class="theme-icon-when-auto">
-    <use xlink:href="#icon-auto" />
-  </svg>
-  <svg aria-hidden="true" class="theme-icon-when-dark">
-    <use xlink:href="#icon-moon" />
-  </svg>
-  <svg aria-hidden="true" class="theme-icon-when-light">
-    <use xlink:href="#icon-sun" />
-  </svg>
+<button type="button" class="vc-theme-switch" role="switch" aria-checked="false" aria-label="{% translate 'Dark theme' %}" title="{% translate 'Switch between light and dark' %}">
+  <span class="vc-theme-switch-track" aria-hidden="true">
+    <i class="ph ph-sun vc-theme-switch-sun"></i>
+    <i class="ph ph-moon vc-theme-switch-moon"></i>
+    <span class="vc-theme-switch-knob"></span>
+  </span>
 </button>
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var root = document.documentElement;
+  function effective() {
+    var t = root.dataset.theme || localStorage.getItem("theme") || "auto";
+    if (t === "auto") return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    return t;
+  }
+  function sync() {
+    var dark = effective() === "dark";
+    document.querySelectorAll(".vc-theme-switch").forEach(function (b) { b.setAttribute("aria-checked", dark ? "true" : "false"); });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".vc-theme-switch");
+    if (!b) return;
+    var next = effective() === "dark" ? "light" : "dark";
+    root.dataset.theme = next;
+    try { localStorage.setItem("theme", next); } catch (err) {}
+    sync();
+  });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sync); else sync();
+  window.addEventListener("load", sync);
+})();
+</script>

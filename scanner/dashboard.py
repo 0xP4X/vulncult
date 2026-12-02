@@ -21,9 +21,11 @@ SEVERITY_COLORS = {
 SEVERITY_ORDER = ["critical", "high", "medium", "low", "info", "unknown"]
 
 
-def dashboard_context() -> dict:
+def dashboard_context(days: int = 14) -> dict:
     now = timezone.now()
-    activity_start = (now - timedelta(days=13)).date()
+    days = max(1, min(int(days), 90))
+    activity_start = (now - timedelta(days=days - 1)).date()
+    period_start = now - timedelta(days=days)
     seven_days_ago = now - timedelta(days=7)
 
     total_runs = Run.objects.count()
@@ -35,6 +37,9 @@ def dashboard_context() -> dict:
         or 0
     )
     critical_runs = Run.objects.filter(risk="critical").count()
+    period_runs = Run.objects.filter(created_at__gte=period_start)
+    runs_period = period_runs.count()
+    findings_period = period_runs.aggregate(total=Sum("findings"))["total"] or 0
 
     advisory_total = Advisory.objects.count()
     known_exploited = Advisory.objects.filter(known_exploited=True).count()
@@ -79,19 +84,25 @@ def dashboard_context() -> dict:
     }
     activity = []
     max_activity = max(activity_rows.values(), default=0) or 1
-    for index in range(14):
+    slot = 536 / days
+    bar_width = round(max(2.0, min(18.0, slot * 0.6)), 2)
+    label_every = max(1, -(-days // 8))
+    for index in range(days):
         day = activity_start + timedelta(days=index)
         count = activity_rows.get(day, 0)
-        height = 8 + (count / max_activity) * 86 if count else 6
+        height = 8 + (count / max_activity) * 86 if count else 3
+        x = 12 + index * slot + (slot - bar_width) / 2
         activity.append(
             {
                 "label": day.strftime("%d %b"),
                 "short_label": day.strftime("%d"),
                 "count": count,
-                "x": 18 + index * 38,
+                "x": round(x, 2),
+                "center": round(x + bar_width / 2, 2),
+                "width": bar_width,
                 "y": round(126 - height, 2),
                 "height": round(height, 2),
-                "show_label": index % 2 == 0 or index == 13,
+                "show_label": index % label_every == 0 or (index == days - 1 and index % label_every >= label_every / 2),
             }
         )
 
@@ -143,6 +154,9 @@ def dashboard_context() -> dict:
             "total_runs": total_runs,
             "runs_7d": runs_7d,
             "runs_24h": runs_24h,
+            "period_days": days,
+            "runs_period": runs_period,
+            "findings_period": findings_period,
             "findings_total": findings_total,
             "findings_7d": findings_7d,
             "critical_runs": critical_runs,

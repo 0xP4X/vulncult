@@ -91,13 +91,34 @@ class VulnCultAdminSite(AdminSite):
         }
         return TemplateResponse(request, template, context)
 
+    PERIOD_CHOICES = (7, 14, 30, 90)
+    DEFAULT_PERIOD = 30
+
+    def _period(self, request) -> dict:
+        """The dashboard time frame: ?period=N, else the last one chosen this session."""
+        raw = request.GET.get("period")
+        days = None
+        if raw and raw.isdigit() and int(raw) in self.PERIOD_CHOICES:
+            days = int(raw)
+            request.session["vc_dashboard_period"] = days
+        if days is None:
+            stored = request.session.get("vc_dashboard_period")
+            days = stored if stored in self.PERIOD_CHOICES else self.DEFAULT_PERIOD
+        return {
+            "days": days,
+            "choices": [{"days": d, "label": f"{d} days", "short": f"{d}d", "active": d == days} for d in self.PERIOD_CHOICES],
+        }
+
     def index(self, request, extra_context=None):
         from .admin_dashboards import needs_attention, overview_kpis
 
-        security = dashboard_context()
-        business = business_snapshot()
-        traffic = traffic_snapshot()
+        period = self._period(request)
+        days = period["days"]
+        security = dashboard_context(days)
+        business = business_snapshot(days)
+        traffic = traffic_snapshot(days)
         context = {
+            "period": period,
             **security,
             "business": business,
             "traffic": traffic,
@@ -111,11 +132,13 @@ class VulnCultAdminSite(AdminSite):
     def business(self, request, extra_context=None):
         from .admin_dashboards import business_kpis
 
-        business = business_snapshot()
+        period = self._period(request)
+        days = period["days"]
+        business = business_snapshot(days)
         context = {
-            **dashboard_context(),
+            "period": period,
             "business": business,
-            "traffic": traffic_snapshot(),
+            "traffic": traffic_snapshot(days),
             "kpis": business_kpis(business),
             "activity": activity_feed(10),
             **(extra_context or {}),
@@ -125,9 +148,10 @@ class VulnCultAdminSite(AdminSite):
     def traffic(self, request, extra_context=None):
         from .admin_dashboards import bar_rows, hourly_heat, traffic_kpis
 
-        traffic = traffic_snapshot()
+        period = self._period(request)
+        traffic = traffic_snapshot(period["days"])
         context = {
-            **dashboard_context(),
+            "period": period,
             "traffic": traffic,
             "kpis": traffic_kpis(traffic),
             "heat": hourly_heat(traffic.get("hourly", [])),

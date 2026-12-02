@@ -1887,6 +1887,21 @@ class AdminExperienceTests(TestCase):
         self.assertContains(response, "API responses")
         self.assertContains(response, "vcd-heat-cell")
 
+    def test_dashboard_time_frame_is_selectable_and_remembered(self) -> None:
+        response = self.client.get("/admin/traffic/?period=90", HTTP_HOST="localhost")
+        self.assertContains(response, "Page views, last 90 days")
+        self.assertEqual(response.context["traffic"]["range_days"], 90)
+        # Switching dashboards keeps the chosen time frame for the session.
+        overview = self.client.get("/admin/", HTTP_HOST="localhost")
+        self.assertEqual(overview.context["dashboard"]["period_days"], 90)
+        self.assertContains(overview, "Assessments, last 90 days")
+        business = self.client.get("/admin/business/?period=7", HTTP_HOST="localhost")
+        self.assertEqual(business.context["business"]["period_days"], 7)
+        self.assertContains(business, "Collected, 7 days")
+        # Unknown values fall back to the remembered choice.
+        bad = self.client.get("/admin/traffic/?period=5000", HTTP_HOST="localhost")
+        self.assertEqual(bad.context["traffic"]["range_days"], 7)
+
     def test_chat_persists_messages_and_serializes_api(self) -> None:
         page = self.client.get("/admin/ops-chat/", HTTP_HOST="localhost")
         self.assertEqual(page.status_code, 200)

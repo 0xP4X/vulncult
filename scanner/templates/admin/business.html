@@ -52,7 +52,7 @@
       <dl class="vcd-stats">
         <div><dt>Trialing</dt><dd>{{ business.trialing }}</dd></div>
         <div class="{% if business.past_due %}vcd-is-bad{% endif %}"><dt>Past due</dt><dd>{{ business.past_due }}</dd></div>
-        <div><dt>Renewals, 30 days</dt><dd>{{ business.renewals_30d }}</dd></div>
+        <div><dt>Renewing within 30 days</dt><dd>{{ business.renewals_30d }}</dd></div>
       </dl>
     </section>
   </div>
@@ -85,7 +85,7 @@
 
     <section class="vcd-card" aria-labelledby="vcd-funnel-title">
       <header class="vcd-card-head">
-        <div><h2 id="vcd-funnel-title">Conversion, 30 days</h2><p>From pricing interest to won business</p></div>
+        <div><h2 id="vcd-funnel-title">Conversion, last {{ traffic.range_days }} days</h2><p>From pricing interest to won business</p></div>
         <a class="vcd-link" href="{% url 'admin:traffic' %}">Traffic</a>
       </header>
       {% include "admin/vc/funnel.html" with steps=traffic.funnel %}

@@ -27,6 +27,11 @@ def _money(value) -> str:
     return f"${value:,.0f}"
 
 
+def _plural(n, word: str) -> str:
+    n = n or 0
+    return f"{n:,} {word}{'' if n == 1 else 's'}"
+
+
 def sparkline(values, width: int = 112, height: int = 30) -> dict | None:
     """Polyline and area paths for a small trend line, or None when flat at zero."""
     points = [float(v or 0) for v in values]
@@ -158,21 +163,21 @@ def overview_kpis(business: dict, traffic: dict, security: dict) -> list[dict]:
             url=_list_url(Subscription, status__exact=Subscription.Status.ACTIVE),
         ),
         kpi(
-            "Collected, 30 days",
-            _money(business.get("collected_30d")),
-            detail="Paid invoices",
-            delta=business.get("collected_delta"),
+            f"Collected, {business.get('period_days', 30)} days",
+            _money(business.get("collected_period")),
+            detail="Paid invoices, vs the period before",
+            delta=business.get("collected_period_delta"),
             url=_list_url(BillingRecord, status__exact=BillingRecord.Status.PAID),
         ),
         kpi(
-            "Assessments, 7 days",
-            f"{security.get('runs_7d', 0):,}",
-            detail=f"{security.get('runs_24h', 0)} in the last 24 hours",
+            f"Assessments, {security.get('period_days', 14)} days",
+            f"{security.get('runs_period', 0):,}",
+            detail=_plural(security.get("findings_period", 0), "finding") + ", " + _plural(security.get("runs_24h", 0), "report") + " in 24 hours",
             series=[d.get("count") for d in security.get("activity", [])],
             url=reverse("admin:scanner_run_changelist"),
         ),
         kpi(
-            "Visitors, 14 days",
+            f"Visitors, {traffic.get('range_days', 14)} days",
             f"{traffic.get('unique_visitors', 0):,}",
             detail=f"{traffic.get('pageviews', 0):,} page views",
             delta=traffic.get("pageviews_delta"),
@@ -197,16 +202,16 @@ def business_kpis(business: dict) -> list[dict]:
             detail=f"{business.get('active_subscriptions', 0)} active, {business.get('trialing', 0)} trialing",
         ),
         kpi(
-            "Collected, 30 days",
-            _money(business.get("collected_30d")),
+            f"Collected, {business.get('period_days', 30)} days",
+            _money(business.get("collected_period")),
             detail=f"{_money(business.get('collected_total'))} all time",
-            delta=business.get("collected_delta"),
+            delta=business.get("collected_period_delta"),
         ),
         kpi(
             "Open pipeline",
             _money(business.get("pipeline_value")),
-            detail=f"{business.get('open_leads', 0)} open leads, {business.get('win_rate', 0)}% win rate",
-            delta=business.get("leads_delta"),
+            detail=f"{business.get('leads_period', 0)} new leads in {business.get('period_days', 30)} days, {business.get('win_rate', 0)}% win rate",
+            delta=business.get("leads_period_delta"),
             series=[m.get("leads") for m in monthly],
             url=_list_url(Lead),
         ),

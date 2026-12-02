@@ -48,9 +48,12 @@ def _subscription_is_current(queryset):
     )
 
 
-def business_snapshot() -> dict:
+def business_snapshot(days: int = 30) -> dict:
     today = timezone.localdate()
     now = timezone.now()
+    days = max(1, min(int(days), 365))
+    period_start = today - timedelta(days=days - 1)
+    previous_period = period_start - timedelta(days=days)
     thirty_days_ago = today - timedelta(days=29)
     previous_thirty = thirty_days_ago - timedelta(days=30)
     seven_days_ago = today - timedelta(days=6)
@@ -74,6 +77,10 @@ def business_snapshot() -> dict:
     collected_30d = _paid_range(thirty_days_ago).aggregate(total=Sum("amount"))["total"] or 0
     collected_previous = (
         _paid_range(previous_thirty, thirty_days_ago).aggregate(total=Sum("amount"))["total"] or 0
+    )
+    collected_period = _paid_range(period_start).aggregate(total=Sum("amount"))["total"] or 0
+    collected_period_previous = (
+        _paid_range(previous_period, period_start).aggregate(total=Sum("amount"))["total"] or 0
     )
     collected_total = (
         BillingRecord.objects.filter(status=BillingRecord.Status.PAID).aggregate(
@@ -103,6 +110,10 @@ def business_snapshot() -> dict:
     leads_7d = leads.filter(created_at__date__gte=seven_days_ago).count()
     leads_previous_7d = leads.filter(
         created_at__date__gte=previous_seven, created_at__date__lt=seven_days_ago
+    ).count()
+    leads_period = leads.filter(created_at__date__gte=period_start).count()
+    leads_period_previous = leads.filter(
+        created_at__date__gte=previous_period, created_at__date__lt=period_start
     ).count()
     won_leads = leads.filter(status=Lead.Status.WON).count()
     lost_leads = leads.filter(status=Lead.Status.LOST).count()
@@ -228,6 +239,11 @@ def business_snapshot() -> dict:
         "mrr": mrr,
         "arr": mrr * 12,
         "arpu": arpu,
+        "period_days": days,
+        "collected_period": collected_period,
+        "collected_period_delta": _percentage(collected_period, collected_period_previous),
+        "leads_period": leads_period,
+        "leads_period_delta": _percentage(leads_period, leads_period_previous),
         "collected_30d": collected_30d,
         "collected_delta": _percentage(collected_30d, collected_previous),
         "collected_total": collected_total,
@@ -349,7 +365,7 @@ def traffic_snapshot(days: int = 14) -> dict:
                 "x": round(34 + index * (576 / max(1, range_days - 1)), 2),
                 "y": round(151 - current_count / max_daily * 119, 2),
                 "previous_y": round(151 - previous_count / max_daily * 119, 2),
-                "show_label": index % 2 == 0 or index == range_days - 1,
+                "show_label": index % max(1, -(-range_days // 8)) == 0 or (index == range_days - 1 and index % max(1, -(-range_days // 8)) >= max(1, -(-range_days // 8)) / 2),
             }
         )
 
@@ -450,19 +466,19 @@ def traffic_snapshot(days: int = 14) -> dict:
         .order_by("-count")[:8]
     ]
 
-    thirty_days_ago = now - timedelta(days=30)
+    funnel_start = start
     pricing_views = TrafficEvent.objects.filter(
         kind=TrafficEvent.Kind.PAGE,
         is_bot=False,
         path__startswith="/pricing",
-        created_at__gte=thirty_days_ago,
+        created_at__gte=funnel_start,
     ).count()
     cta_clicks = TrafficEvent.objects.filter(
         kind=TrafficEvent.Kind.EVENT,
         event_name__in=["cta_click", "checkout_click", "report_upgrade_click"],
-        created_at__gte=thirty_days_ago,
+        created_at__gte=funnel_start,
     ).count()
-    lead_count = Lead.objects.filter(created_at__gte=thirty_days_ago).count()
+    lead_count = Lead.objects.filter(created_at__gte=funnel_start).count()
     funnel_counts = [pricing_views, cta_clicks, lead_count]
     funnel_base = pricing_views if pricing_views else max(funnel_counts)
     funnel_base = max(1, funnel_base)

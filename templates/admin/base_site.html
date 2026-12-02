@@ -31,13 +31,12 @@
     </a>
     <span class="vc-brand-tag">Control</span>
   </div>
-  {% include "admin/color_theme_toggle.html" %}
 {% endblock %}
 
 {% block responsive %}
   {{ block.super }}
   <link rel="stylesheet" href="{% static 'admin/phosphor/style.css' %}">
-  <link rel="stylesheet" href="{% static 'admin/vulncult-admin.css' %}?v=2026-12-02p">
+  <link rel="stylesheet" href="{% static 'admin/vulncult-admin.css' %}?v=2026-12-02r">
 {% endblock %}
 
 {% block bodyclass %}vc-admin{% endblock %}
@@ -52,4 +51,5 @@
     <a href="/" target="_blank" rel="noreferrer"><i class="ph ph-arrow-square-out" aria-hidden="true"></i>Public site</a>
   </nav>
   {% endwith %}
+  {% include "admin/color_theme_toggle.html" %}
 {% endblock %}

@@ -108,7 +108,7 @@
 
     <section class="vcd-card" aria-labelledby="vcd-funnel-title">
       <header class="vcd-card-head">
-        <div><h2 id="vcd-funnel-title">Conversion, 30 days</h2><p>Share of pricing visitors who go on to act</p></div>
+        <div><h2 id="vcd-funnel-title">Conversion, last {{ traffic.range_days }} days</h2><p>Share of pricing visitors who go on to act</p></div>
         <a class="vcd-link" href="{% url 'admin:business' %}">Business</a>
       </header>
       {% include "admin/vc/funnel.html" with steps=traffic.funnel %}
