@@ -80,7 +80,10 @@ export function ReportView({ run }: { run: Run }) {
     informational: checks.filter((check) => ['info', 'unknown'].includes(check.status)).length,
   };
   const profile = run.profile ? profileLabels[run.profile] ?? run.profile : 'Assessment';
-  const score = useMemo(() => weightedPostureScore(findings), [findings]);
+  // Prefer the server's evidence-based grade; older API responses fall back to the local formula.
+  const serverPosture = summary.posture;
+  const fallbackScore = useMemo(() => weightedPostureScore(findings), [findings]);
+  const score = serverPosture ? serverPosture.score : fallbackScore;
   const hostname = targetHostname(run.target);
   const duration = formatDuration(run.created_at, run.finished_at);
   const modules = run.modules?.length ? run.modules : summary.modules ?? [];
@@ -100,8 +103,21 @@ export function ReportView({ run }: { run: Run }) {
       : []),
   ];
 
-  const posture = postureLabel(score);
-  const grade = score >= 90 ? 'A' : score >= 75 ? 'B' : score >= 60 ? 'C' : score >= 40 ? 'D' : 'F';
+  const posture = serverPosture ? serverPosture.label : postureLabel(fallbackScore);
+  const grade = serverPosture
+    ? serverPosture.grade ?? ''
+    : fallbackScore >= 90 ? 'A' : fallbackScore >= 75 ? 'B' : fallbackScore >= 60 ? 'C' : fallbackScore >= 40 ? 'D' : 'F';
+  const tiles: { key: string; label: string; count: number; color: string }[] = serverPosture
+    ? [
+        ...(['critical', 'high', 'medium', 'low'] as const).map((sev) => ({
+          key: sev,
+          label: sev,
+          count: serverPosture.exposures.by_severity[sev] ?? 0,
+          color: severityTone[sev],
+        })),
+        { key: 'hardening', label: 'hardening', count: serverPosture.hardening.count, color: 'var(--brand-500)' },
+      ]
+    : severityOrder.map((sev) => ({ key: sev, label: sev, count: severityCounts[sev] ?? 0, color: severityTone[sev] }));
 
   return (
     <div className="overflow-hidden rounded-md border border-line bg-surface shadow-card">
@@ -130,18 +146,22 @@ export function ReportView({ run }: { run: Run }) {
         <PostureDial score={score} grade={grade} label={posture} />
         <div className="min-w-0">
           <p className="text-[0.75rem] font-medium text-muted">Posture: {posture}</p>
-          <p className="mt-1 max-w-3xl text-[1.05rem] font-semibold leading-snug text-ink">{summary.headline}</p>
-          <p className="mt-1.5 text-[0.78rem] text-muted">
-            {counts.total} checks across {modules.length} {modules.length === 1 ? 'module' : 'modules'}, {actionable}{' '}
-            {actionable === 1 ? 'needs' : 'need'} attention.
+          <p className="mt-1 max-w-3xl text-[1.05rem] font-semibold leading-snug text-ink">
+            {serverPosture?.headline ?? summary.headline}
           </p>
-          <ul className="mt-4 grid grid-cols-5 gap-1.5" aria-label="Findings by severity">
-            {severityOrder.map((severity) => {
-              const count = severityCounts[severity] ?? 0;
-              const color = severityTone[severity];
+          <p className="mt-1.5 text-[0.78rem] text-muted">
+            {serverPosture && !serverPosture.complete
+              ? serverPosture.incomplete_reason
+              : serverPosture
+                ? `${counts.total} checks across ${modules.length} ${modules.length === 1 ? 'module' : 'modules'}: ${serverPosture.exposures.count} ${serverPosture.exposures.count === 1 ? 'exposure' : 'exposures'}, ${serverPosture.hardening.count} hardening ${serverPosture.hardening.count === 1 ? 'gap' : 'gaps'}. Hardening gaps can lower the score by at most ${serverPosture.hardening.cap} points.`
+                : `${counts.total} checks across ${modules.length} ${modules.length === 1 ? 'module' : 'modules'}, ${actionable} ${actionable === 1 ? 'needs' : 'need'} attention.`}
+          </p>
+          <ul className="mt-4 grid grid-cols-5 gap-1.5" aria-label={serverPosture ? 'Exposures by severity and hardening gaps' : 'Findings by severity'}>
+            {tiles.map(({ key, label, count, color }) => {
+              const severity = label;
               return (
                 <li
-                  key={severity}
+                  key={key}
                   className="rounded-sm border border-line px-2.5 py-2"
                   style={
                     count

@@ -335,5 +335,5 @@ class ExportRedesignTests(TestCase):
 
         ledger = {"seq": 4, "entry_hash": "a" * 64, "recorded_at": "2026-12-02T10:00:00+00:00", "key_id": "k", "verify_url": "https://x.test/verify/t"}
         html_text = build_report_html(_report([_check("security_headers")]), ledger=ledger, prepared_for="Acme")
-        for text in ("Security assessment report", "Executive summary", "What needs attention", "Entry #4", "Acme", "data:image/png;base64"):
+        for text in ("Security assessment report", "Executive summary", "Exposures", "Hardening improvements", "Entry #4", "Acme", "data:image/png;base64"):
             self.assertIn(text, html_text)

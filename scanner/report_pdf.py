@@ -9,7 +9,7 @@ A document a security lead can hand to management, a client or an auditor:
 5. Scope, method, limitations and how to verify the report.
 
 Palette and type follow the product (IBM Plex, slate blue). The posture score
-and grade use the same formula as the web report (frontend/src/lib/utils.ts).
+and grade come from scanner.posture, the same model the web report uses.
 
     render_report_pdf(report, ledger=None, prepared_for="") -> bytes
 """
@@ -34,7 +34,6 @@ SEVERITY_COLOR = {
     "low": "#3d7a58",
     "info": "#6b7a89",
 }
-PENALTY = {"critical": 25, "high": 10, "medium": 4, "low": 1, "info": 0}
 STATUS_LABEL = {
     "fail": "Failed",
     "confirmed": "Confirmed",
@@ -63,6 +62,11 @@ LOGO_SVG = (
 )
 
 
+def n(count: int, word: str, plural: str | None = None) -> str:
+    """'1 check', '3 checks'."""
+    return f"{count} {word if count == 1 else (plural or word + 's')}"
+
+
 def e(value: Any) -> str:
     return html.escape("" if value is None else str(value))
 
@@ -70,27 +74,6 @@ def e(value: Any) -> str:
 # ---------------------------------------------------------------------------
 # Data helpers
 # ---------------------------------------------------------------------------
-
-def posture_score(findings: list[dict[str, Any]]) -> int:
-    """Same as weightedPostureScore in the web app."""
-    if not any(isinstance(f.get("impact_score"), (int, float)) for f in findings):
-        penalty = sum(PENALTY.get(str(f.get("severity")), 0) for f in findings)
-    else:
-        penalty = sum(
-            (f["impact_score"] if isinstance(f.get("impact_score"), (int, float)) else PENALTY.get(str(f.get("severity")), 0) / 2.5)
-            * 3.2
-            for f in findings
-        )
-    return max(0, min(100, round(100 - penalty)))
-
-
-def grade_for(score: int) -> str:
-    return "A" if score >= 90 else "B" if score >= 75 else "C" if score >= 60 else "D" if score >= 40 else "F"
-
-
-def posture_label(score: int) -> str:
-    return "Strong" if score >= 80 else "Moderate" if score >= 60 else "Elevated" if score >= 40 else "Critical"
-
 
 def _when(value: Any) -> str:
     text = str(value or "")
@@ -170,7 +153,14 @@ def _font_faces() -> str:
 # Graphics
 # ---------------------------------------------------------------------------
 
-def _dial(score: int, grade: str) -> str:
+def _dial(score: int | None, grade: str | None) -> str:
+    if score is None:
+        return """
+<svg viewBox="0 0 130 130" width="34mm" height="34mm">
+  <circle cx="65" cy="65" r="52" fill="none" stroke="#e6ebf0" stroke-width="10" stroke-dasharray="6 6"/>
+  <text x="65" y="66" text-anchor="middle" font-family="Plex" font-weight="600" font-size="30" fill="#8a95a3">–</text>
+  <text x="65" y="88" text-anchor="middle" font-family="Plex" font-size="11" fill="#5b6675">No grade</text>
+</svg>"""
     r = 52
     c = 2 * math.pi * r
     color = "#2f7a55" if score >= 80 else "#a07a22" if score >= 60 else "#c2652a" if score >= 40 else "#b23b34"
@@ -226,8 +216,11 @@ def build_report_html(report: dict[str, Any], *, ledger: dict[str, Any] | None =
     counts = {s: 0 for s in SEVERITY_ORDER}
     for f in open_findings:
         counts[str(f.get("severity") or "info")] = counts.get(str(f.get("severity") or "info"), 0) + 1
-    score = posture_score(open_findings)
-    grade = grade_for(score)
+    from scanner.posture import assess, classify
+
+    posture = assess(checks)
+    score = posture["score"]
+    grade = posture["grade"]
     host = _host(report)
     profile = PROFILE_LABEL.get(str(report.get("profile")), str(report.get("profile") or "Assessment"))
     modules = report.get("modules") or []
@@ -239,24 +232,38 @@ def build_report_html(report: dict[str, Any], *, ledger: dict[str, Any] | None =
 
     # ---- Executive summary text ------------------------------------------------
     need = len(open_findings)
-    serious = counts["critical"] + counts["high"]
-    if need == 0:
-        verdict = f"No issues needing action were found on {host}."
-    elif serious:
-        verdict = f"{serious} serious issue{'s' if serious != 1 else ''} on {host} should be fixed first."
+    exposures = [f for f in open_findings if classify(f)[0] == "exposure"]
+    hardening = [f for f in open_findings if classify(f)[0] == "hardening"]
+    areas = posture["hardening"]["areas"]
+    verdict = f"{posture['headline']}." if posture["complete"] else "This assessment is incomplete, so it has no grade."
+    if not posture["complete"]:
+        exec_text = (
+            f"VulnCult ran {n(len(checks), 'check')} against {host} on {scanned}. {posture['incomplete_reason']} "
+            "The results below describe only what could be observed; they are not a verdict on the site's security."
+        )
     else:
-        verdict = f"{host} has no critical or high issues; {need} lower-priority item{'s' if need != 1 else ''} remain."
-    breakdown = ", ".join(f"{counts[s]} {s}" for s in SEVERITY_ORDER[:4] if counts[s])
-    exec_text = (
-        f"VulnCult ran {len(checks)} checks across {len(modules) or 'the selected'} modules against {host} on {scanned}. "
-        + (f"{need} need attention ({breakdown}). " if need else "Every check that applies passed or was informational. ")
-        + f"{passed} passed"
-        + (f", {not_assessed} could not be assessed from outside" if not_assessed else "")
-        + (f", and {len(accepted)} {'are' if len(accepted) != 1 else 'is'} accepted as a known risk" if accepted else "")
-        + "."
-    )
+        exec_text = (
+            f"VulnCult ran {n(len(checks), 'check')} across {n(len(modules), 'module') if modules else 'the selected modules'} against {host} on {scanned}. "
+            + (
+                f"{len(exposures)} result{'s' if len(exposures) != 1 else ''} could give an attacker a way in "
+                f"({posture['exposures']['proven']} proven). "
+                if exposures
+                else "Nothing found gives an attacker a way in. "
+            )
+            + (
+                f"{len(hardening)} hardening gap{'s' if len(hardening) != 1 else ''} in {len(areas)} area{'s' if len(areas) != 1 else ''} "
+                f"({', '.join(a['label'].lower() for a in areas)}) "
+                + ("would strengthen defences but is not a weakness on its own. " if len(hardening) == 1 else "would strengthen defences but are not weaknesses on their own. ")
+                if hardening
+                else ""
+            )
+            + f"{n(passed, 'check')} passed"
+            + (f", {not_assessed} could not be assessed from outside" if not_assessed else "")
+            + (f", and {len(accepted)} {'are' if len(accepted) != 1 else 'is'} accepted as a known risk" if accepted else "")
+            + "."
+        )
 
-    fix_first = open_findings[:5]
+    fix_first = (exposures + hardening)[:5]
     fix_rows = "".join(
         f"""<tr><td><span class="pill pill-{e(f.get('severity'))}">{e(str(f.get('severity') or 'info').capitalize())}</span></td>
         <td><strong>{e(f.get('title'))}</strong><br><span class="muted">{e(f.get('recommendation') or f.get('summary'))}</span></td></tr>"""
@@ -291,10 +298,20 @@ def build_report_html(report: dict[str, Any], *, ledger: dict[str, Any] | None =
   {f'<p class="label">Evidence</p>{evidence}' if evidence else ''}
 </article>"""
 
-    findings_html = "".join(card(f, i + 1) for i, f in enumerate(open_findings)) or (
-        "<p class='empty'>No issues needing action were found.</p>"
+    findings_html = "".join(card(f, i + 1) for i, f in enumerate(exposures)) or (
+        "<p class='empty'>No exposures found: nothing observed gives an attacker a way in.</p>"
     )
-    accepted_html = "".join(card(f, len(open_findings) + i + 1) for i, f in enumerate(accepted))
+    hardening_html = ""
+    number = len(exposures)
+    for area in areas:
+        members = [f for f in hardening if classify(f)[1] == area["family"]]
+        if not members:
+            continue
+        hardening_html += f"<h3 class='area'>{e(area['label'])}</h3>"
+        for f in members:
+            number += 1
+            hardening_html += card(f, number)
+    accepted_html = "".join(card(f, number + i + 1) for i, f in enumerate(accepted))
     others.sort(key=lambda c: (0 if c.get("status") == "pass" else 1, str(c.get("module_name") or ""), str(c.get("title") or "")))
     other_rows = "".join(
         f"<tr><td>{e(c.get('title'))}</td><td class='muted'>{e(c.get('module_name') or c.get('module'))}</td>"
@@ -415,6 +432,7 @@ table.fix td:first-child {{ width: 20mm; }}
 table.evidence {{ width: 100%; border-collapse: collapse; margin-top: 1mm; background: #f6f8fa; border-radius: 1mm; }}
 table.evidence th {{ text-align: left; font-weight: 500; color: #5b6675; font-size: 7.5pt; width: 32mm; padding: 1.3mm 2mm; vertical-align: top; }}
 table.evidence td {{ font-family: PlexMono, monospace; font-size: 7.3pt; padding: 1.3mm 2mm; word-break: break-word; }}
+.area {{ font-size: 10pt; color: #35586f; margin: 5mm 0 2mm; }}
 .empty {{ padding: 8mm; text-align: center; color: #5b6675; border: 1px dashed #d8dee7; border-radius: 2mm; }}
 
 /* Checks table */
@@ -445,18 +463,19 @@ ul.plain li {{ margin-bottom: 1.2mm; }}
     <div class="cover-grid">
       {_dial(score, grade)}
       <div class="cover-verdict">
-        <p class="eyebrow">Posture: {e(posture_label(score))}</p>
+        <p class="eyebrow">Posture: {e(posture['label'])}</p>
         <p class="verdict">{e(verdict)}</p>
-        <p class="muted">{len(checks)} checks · {passed} passed · {need} need attention</p>
+        <p class="muted">{n(len(checks), 'check')} · {passed} passed · {n(len(exposures), 'exposure')} · {n(len(hardening), 'hardening gap')}</p>
       </div>
     </div>
     <div class="counts">
-      {''.join(f'<div class="count" style="--c:{SEVERITY_COLOR[s]}"><b>{counts[s]}</b><span>{s}</span></div>' for s in SEVERITY_ORDER[:4])}
+      {''.join(f'<div class="count" style="--c:{SEVERITY_COLOR[s]}"><b>{posture["exposures"]["by_severity"][s]}</b><span>{s} exposure{"s" if posture["exposures"]["by_severity"][s] != 1 else ""}</span></div>' for s in SEVERITY_ORDER[:4])}
+      <div class="count" style="--c:#35586f"><b>{posture["hardening"]["count"]}</b><span>hardening gap{"s" if posture["hardening"]["count"] != 1 else ""}</span></div>
     </div>
     <table class="facts">
       {f'<tr><th>Prepared for</th><td>{e(prepared_for)}</td></tr>' if prepared_for else ''}
       <tr><th>Target</th><td class="mono">{e(report.get('target') if isinstance(report.get('target'), str) else host)}</td></tr>
-      <tr><th>Assessment</th><td>{e(profile)}, {len(modules)} modules</td></tr>
+      <tr><th>Assessment</th><td>{e(profile)}, {n(len(modules), 'module')}</td></tr>
       <tr><th>Scanned</th><td>{e(scanned)}</td></tr>
       <tr><th>Report ID</th><td class="mono">{e(report_id)}</td></tr>
     </table>
@@ -469,14 +488,15 @@ ul.plain li {{ margin-bottom: 1.2mm; }}
 <section>
   <p class="eyebrow">Executive summary</p>
   <h2>{e(verdict)}</h2>
-  <p class="lede">Grade {grade} · posture score {score} of 100 ({e(posture_label(score)).lower()})</p>
+  <p class="lede">{f"Grade {grade} · posture score {score} of 100 ({e(posture['label']).lower()})" if posture['complete'] else "No grade: " + e(posture['incomplete_reason'])}</p>
   <p class="exec">{e(exec_text)}</p>
   <div class="two">
-    <div class="panel"><h4>Issues by severity</h4>{_severity_bars(counts)}</div>
+    <div class="panel"><h4>Exposures by severity</h4>{_severity_bars(posture["exposures"]["by_severity"])}</div>
     <div class="panel"><h4>Results</h4>
       <table class="stat-list">
         <tr><td>Checks run</td><td>{len(checks)}</td></tr>
-        <tr><td>Need attention</td><td>{need}</td></tr>
+        <tr><td>Exposures</td><td>{len(exposures)}</td></tr>
+        <tr><td>Hardening gaps</td><td>{len(hardening)}</td></tr>
         <tr><td>Passed</td><td>{passed}</td></tr>
         <tr><td>Informational or not assessable</td><td>{len(others) - passed}</td></tr>
         {f'<tr><td>Accepted risks</td><td>{len(accepted)}</td></tr>' if accepted else ''}
@@ -488,9 +508,10 @@ ul.plain li {{ margin-bottom: 1.2mm; }}
 
 <section>
   <p class="eyebrow">Findings</p>
-  <h2>What needs attention</h2>
-  <p class="lede">Ordered by severity, then by impact. Each card states what was observed, how to fix it and the evidence recorded.</p>
+  <h2>Exposures</h2>
+  <p class="lede">Results that could give an attacker a way in. These determine the grade.</p>
   {findings_html}
+  {('<h2 style="margin-top:10mm">Hardening improvements</h2><p class="lede">Defence-in-depth gaps, grouped by cause. Worth fixing, but not weaknesses on their own: together they can lower the score by at most ' + str(int(posture['hardening']['cap'])) + ' points.</p>' + hardening_html) if hardening_html else ''}
   {('<h3 style="margin-top:8mm">Accepted risks</h3><p class="muted">Findings the organization reviewed and accepted. They are excluded from the score.</p>' + accepted_html) if accepted_html else ''}
 </section>
 
@@ -506,7 +527,7 @@ ul.plain li {{ margin-bottom: 1.2mm; }}
   <h2>How this assessment was done</h2>
   <table class="kv">
     <tr><th>Target</th><td class="mono">{e(report.get('target') if isinstance(report.get('target'), str) else host)}</td></tr>
-    <tr><th>Assessment</th><td>{e(profile)}: {len(modules)} modules, {len(checks)} checks</td></tr>
+    <tr><th>Assessment</th><td>{e(profile)}: {n(len(modules), 'module')}, {n(len(checks), 'check')}</td></tr>
     <tr><th>Started / finished</th><td>{e(_when(report.get('created_at')))} / {e(_when(report.get('finished_at')))}</td></tr>
     <tr><th>Authorization</th><td>{auth_text}</td></tr>
     <tr><th>Report schema</th><td>{e(report.get('schema_version') or report.get('report_version') or '')}</td></tr>
@@ -522,6 +543,12 @@ ul.plain li {{ margin-bottom: 1.2mm; }}
   <ul class="plain">
     <li>This is not authenticated testing or a manual penetration test. Issues behind sign-in, in source code or in internal systems are out of scope.</li>
     <li>Results describe the moment of the scan. Changes since then are not reflected.</li>
+  </ul>
+  <h3>How the grade works</h3>
+  <ul class="plain">
+    <li>The grade reflects exposures: results that could give an attacker a way in, weighted by severity and by how firmly they were proven.</li>
+    <li>Hardening gaps (headers, banners, protocol versions, email policy) are grouped by cause and can lower the score by at most {int(posture['hardening']['cap'])} points, so they alone never produce a C, D or F.</li>
+    <li>A proven critical exposure means F; a proven high exposure means at most D. If the site blocked the checks or only forwards elsewhere, there is no grade.</li>
   </ul>
   <h3>Severity</h3>
   <table class="kv">

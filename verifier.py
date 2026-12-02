@@ -4927,6 +4927,16 @@ def summarize(
         reverse=True,
     )
     risk = vulnerable[0].severity if vulnerable else "info"
+    try:
+        # Risk reflects proven exposures only; hardening gaps (headers, banners,
+        # TLS versions, email policy) don't make a site "high risk" on their own.
+        from scanner.posture import assess, exposure_risk
+
+        plain = [{"id": c.id, "status": c.status, "severity": c.severity} for c in checks]
+        risk = exposure_risk(plain)
+        posture = assess(plain)
+    except ImportError:  # verifier used on its own, without the scanner package
+        posture = None
     severity_counts = {level: 0 for level in ("critical", "high", "medium", "low", "info")}
     status_counts = {value: 0 for value in ("pass", "warn", "fail", "confirmed", "unknown", "info")}
     for check in checks:
@@ -4934,7 +4944,7 @@ def summarize(
         status_counts[check.status] = status_counts.get(check.status, 0) + 1
     affected = status_counts.get("fail", 0) + status_counts.get("confirmed", 0)
     indicators = status_counts.get("warn", 0)
-    headline = {
+    headline = posture["headline"] if posture else {
         "critical": "Critical exposure found — remediate immediately",
         "high": "High-risk findings need attention",
         "medium": "Medium-risk hardening issues found",

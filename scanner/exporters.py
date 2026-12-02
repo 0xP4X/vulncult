@@ -279,18 +279,18 @@ def to_json(report: dict[str, Any], *, ledger: dict[str, Any] | None = None, exc
     """
     from datetime import datetime, timezone as dt_timezone
 
-    from scanner.report_pdf import grade_for, posture_score
+    from scanner.posture import assess
 
     open_findings = [
         c for c in _findings(report) if c.get("status") in ACTIONABLE and not isinstance(c.get("_exception"), dict)
     ]
-    score = posture_score(open_findings)
+    posture = assess(_findings(report))
     document = dict(report)
     document.pop("_effective", None)
     document["_export"] = {
         "format": "vulncult-report/v1",
         "exported_at": datetime.now(dt_timezone.utc).isoformat(timespec="seconds"),
-        "posture": {"score": score, "grade": grade_for(score)},
+        "posture": posture,
         "open_findings": len(open_findings),
         "exceptions_applied": exceptions_applied,
         "ledger_receipt": ledger,

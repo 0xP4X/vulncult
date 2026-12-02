@@ -55,7 +55,21 @@ export interface ScanTarget {
   sapi?: string | null;
 }
 
+/** Server-side grade (scanner/posture.py): exposures drive it, hardening gaps are capped. */
+export interface ReportPosture {
+  method: string;
+  complete: boolean;
+  incomplete_reason: string;
+  score: number | null;
+  grade: 'A' | 'B' | 'C' | 'D' | 'F' | null;
+  label: string;
+  headline: string;
+  exposures: { count: number; proven: number; by_severity: Record<'critical' | 'high' | 'medium' | 'low', number>; checks: string[] };
+  hardening: { count: number; areas: { family: string; label: string; checks: string[] }[]; penalty: number; cap: number };
+}
+
 export interface ScanSummary {
+  posture?: ReportPosture;
   risk: Severity;
   headline: string;
   counts: {

@@ -858,6 +858,10 @@ def run_detail(request: HttpRequest, run_id: str) -> JsonResponse:
     payload = report_for_viewer(
         report, request.user, owned=owned
     )
+    from scanner.posture import assess
+
+    # Graded from the full result (with the author's accepted exceptions), the same for every viewer.
+    payload["summary"] = {**(payload.get("summary") or {}), "posture": assess(report.get("checks") or [])}
     if owned and run.owner_id:
         from scanner.ledger_views import entry_public
         from scanner.models import LedgerEntry
