@@ -1,4 +1,4 @@
-import { CheckCircle } from '@phosphor-icons/react';
+import { CaretDown, CheckCircle } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Spinner } from './ui/Spinner';
@@ -19,34 +19,25 @@ import { Button, ButtonAnchor, ButtonLink } from './ui/Button';
 import { Badge, Dot, RiskBadge, SeverityBadge, StatusBadge } from './ui/Badge';
 import { PostureScore } from './ui/PostureScore';
 import { AssessmentBriefPanel } from './AssessmentBriefPanel';
+import { profileMeta } from './ScanForm';
+import { CopyButton } from './ui/CopyButton';
+import { Notice } from './ui/Notice';
+import { PostureDial } from './graphics/PostureDial';
+import { ModuleResults } from './report/ModuleResults';
 
 const severityOrder: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
 
-// VirusTotal-style verdict chips: a filled severity cell reads as a flag,
-// an empty one recedes to neutral so the eye lands on what fired.
-const verdictTileTone: Record<Severity, string> = {
-  critical: 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/35 dark:bg-red-500/12 dark:text-red-300',
-  high: 'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/35 dark:bg-orange-500/12 dark:text-orange-300',
-  medium: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/35 dark:bg-amber-500/12 dark:text-amber-300',
-  low: 'border-green-200 bg-green-50 text-green-700 dark:border-emerald-500/35 dark:bg-emerald-500/12 dark:text-emerald-300',
-  info: 'border-line bg-surface-soft text-muted-strong dark:border-white/10 dark:bg-white/5 dark:text-slate-300',
+const severityTone: Record<Severity, string> = {
+  critical: 'var(--severity-critical)',
+  high: 'var(--severity-high)',
+  medium: 'var(--severity-medium)',
+  low: 'var(--severity-low)',
+  info: 'var(--severity-info)',
 };
 
-const verdictDotTone: Record<Severity, string> = {
-  critical: 'bg-red-600',
-  high: 'bg-orange-600',
-  medium: 'bg-amber-600',
-  low: 'bg-green-600',
-  info: 'bg-slate-500',
-};
-
-const profileLabels: Record<string, string> = {
-  full: 'Full assessment',
-  web: 'Web application',
-  infrastructure: 'Infrastructure',
-  php: 'PHP runtime',
-  free: 'Free check',
-};
+const profileLabels: Record<string, string> = Object.fromEntries(
+  Object.entries(profileMeta).map(([key, meta]) => [key, meta.name]),
+);
 
 type TabKey = 'overview' | 'findings' | 'checks' | 'actions' | 'compliance';
 
@@ -109,130 +100,93 @@ export function ReportView({ run }: { run: Run }) {
       : []),
   ];
 
+  const posture = postureLabel(score);
+  const grade = score >= 90 ? 'A' : score >= 75 ? 'B' : score >= 60 ? 'C' : score >= 40 ? 'D' : 'F';
+
   return (
     <div className="overflow-hidden rounded-md border border-line bg-surface shadow-card">
-      <div className="flex flex-col gap-4 border-b border-line px-5 py-4 sm:px-7 lg:flex-row lg:items-center lg:justify-between">
+      {/* Identity */}
+      <div className="flex flex-col gap-3 border-b border-line px-5 py-4 sm:px-7 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="truncate font-display text-[1.15rem] font-bold tracking-[-0.02em] text-ink">
-              {hostname}
-            </h1>
+            <h1 className="truncate font-mono text-[1.1rem] font-semibold text-ink">{hostname}</h1>
             <RiskBadge risk={summary.risk} />
-            {!fullReport ? (
-              <Badge className="bg-surface-soft text-muted-strong ring-line">Preview</Badge>
-            ) : null}
+            {!fullReport ? <Badge className="bg-surface-soft text-muted-strong ring-line">Preview</Badge> : null}
           </div>
-          <p className="mt-1 truncate text-[0.76rem] font-medium text-muted">{run.target}</p>
+          <p className="mt-1 text-[0.78rem] text-muted">
+            {profile}, completed {formatDate(run.created_at)}
+            {duration ? ` in ${duration}` : ''}
+          </p>
         </div>
-        <dl className="flex flex-wrap gap-x-7 gap-y-2 text-[0.7rem]">
-          <div>
-            <dt className="font-semibold tracking-[0.05em] text-muted uppercase">Profile</dt>
-            <dd className="mt-0.5 font-semibold text-ink">{profile}</dd>
-          </div>
-          <div>
-            <dt className="font-semibold tracking-[0.05em] text-muted uppercase">Completed</dt>
-            <dd className="mt-0.5 font-semibold text-ink">
-              {formatDate(run.created_at)}
-              {duration ? ` · ${duration}` : ''}
-            </dd>
-          </div>
-          <div>
-            <dt className="font-semibold tracking-[0.05em] text-muted uppercase">Report ID</dt>
-            <dd className="mt-0.5 font-mono text-[0.7rem] font-semibold text-ink">{run.id}</dd>
-          </div>
-        </dl>
+        <div className="flex items-center gap-2 text-[0.74rem] text-muted">
+          <span>Report</span>
+          <code className="rounded-sm bg-surface-soft px-1.5 py-0.5 font-mono text-[0.72rem] text-ink">{run.id}</code>
+          <CopyButton text={run.id} label="Copy ID" />
+        </div>
       </div>
 
-      <div className="grid gap-6 border-b border-line px-5 py-5 sm:px-7 md:grid-cols-[auto_1fr] md:items-center">
-        <div className="flex items-center gap-4">
-          <PostureScore score={score} size={70} />
-          <div>
-            <p className="text-[0.64rem] font-bold tracking-[0.06em] text-muted uppercase">
-              Posture
-            </p>
-            <p className="mt-1 font-display text-[1.05rem] font-bold leading-tight tracking-tight text-ink">
-              {postureLabel(score)}
-            </p>
-            <p className="mt-0.5 text-[0.72rem] text-muted">{score}/100 weighted</p>
-          </div>
-        </div>
+      {/* Verdict */}
+      <div className="grid gap-6 border-b border-line px-5 py-6 sm:px-7 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center">
+        <PostureDial score={score} grade={grade} label={posture} />
         <div className="min-w-0">
-          <p className="max-w-3xl text-[0.92rem] font-semibold leading-6 text-ink">
-            {summary.headline}
+          <p className="text-[0.75rem] font-medium text-muted">Posture: {posture}</p>
+          <p className="mt-1 max-w-3xl text-[1.05rem] font-semibold leading-snug text-ink">{summary.headline}</p>
+          <p className="mt-1.5 text-[0.78rem] text-muted">
+            {counts.total} checks across {modules.length} {modules.length === 1 ? 'module' : 'modules'}, {actionable}{' '}
+            {actionable === 1 ? 'needs' : 'need'} attention.
           </p>
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.74rem] text-muted">
-            <span>{counts.total} checks</span>
-            <span>{actionable} actionable</span>
-            <span>{modules.length} modules</span>
-            <span className="inline-flex items-center gap-1 font-semibold">
-              {fullReport ? (
-                <>
-                  <span className="text-emerald-600"></span>
-                  Full report
-                </>
-              ) : (
-                <>
-                  <span className="text-amber-600"></span>
-                  Preview report
-                </>
-              )}
-            </span>
-          </p>
+          <ul className="mt-4 grid grid-cols-5 gap-1.5" aria-label="Findings by severity">
+            {severityOrder.map((severity) => {
+              const count = severityCounts[severity] ?? 0;
+              const color = severityTone[severity];
+              return (
+                <li
+                  key={severity}
+                  className="rounded-sm border border-line px-2.5 py-2"
+                  style={
+                    count
+                      ? { borderColor: `color-mix(in srgb, ${color} 40%, var(--line))`, background: `color-mix(in srgb, ${color} 8%, var(--surface))` }
+                      : undefined
+                  }
+                >
+                  <span className="flex items-center gap-1.5 text-[0.7rem] capitalize text-muted">
+                    <span className="size-1.5 rounded-full" style={{ background: count ? color : 'var(--line-strong)' }} aria-hidden="true" />
+                    {severity}
+                  </span>
+                  <span className={cn('mt-1 block text-[1.15rem] font-semibold leading-none tabular-nums', count ? 'text-ink' : 'text-muted/60')}>
+                    {count}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-stretch gap-2 border-b border-line px-5 py-3 sm:px-7">
-        {severityOrder.map((severity) => {
-          const count = severityCounts[severity] ?? 0;
-          return (
-            <div
-              key={severity}
-              className={cn(
-                'flex min-w-[7.5rem] flex-1 items-center gap-2.5 border px-3 py-2',
-                count ? verdictTileTone[severity] : 'border-line bg-surface-soft/60',
-              )}
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'h-2 w-2 shrink-0 rounded-full',
-                  count ? verdictDotTone[severity] : 'bg-line-strong',
-                )}
-              />
-              <span className="min-w-0 flex-1">
-                <span
-                  className={cn(
-                    'block text-[0.6rem] font-bold tracking-[0.06em] uppercase',
-                    count ? 'opacity-80' : 'text-muted',
-                  )}
-                >
-                  {severity}
-                </span>
-                <span
-                  className={cn(
-                    'mt-0.5 block font-display text-lg font-bold leading-none tabular-nums',
-                    count ? '' : 'text-muted/60',
-                  )}
-                >
-                  {count}
-                </span>
-              </span>
-            </div>
-          );
-        })}
-      </div>
+      {/* Module results */}
+      {checks.length ? (
+        <div className="border-b border-line px-5 py-6 sm:px-7">
+          <ModuleResults checks={checks} moduleIds={modules} onShowFindings={() => setTab('findings')} />
+        </div>
+      ) : null}
 
       {!fullReport ? (
-        <div className="flex flex-col gap-3 border-b border-line bg-surface-soft px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-7">
-          <p className="text-[0.78rem] leading-6 text-muted-strong">
-            {lockedFindings > 0
-              ? `${lockedFindings} more ${lockedFindings === 1 ? 'finding is' : 'findings are'} hidden. `
-              : ''}
-            Evidence, remediation and exports require an active subscription.
-          </p>
-          <ButtonLink to={upgradeUrl} size="sm" className="shrink-0 self-start sm:self-auto">
-            Unlock full report
-          </ButtonLink>
+        <div className="border-b border-line px-5 py-4 sm:px-7">
+          <Notice
+            tone="info"
+            title={
+              lockedFindings > 0
+                ? `${lockedFindings} more ${lockedFindings === 1 ? 'finding is' : 'findings are'} in this report`
+                : 'This is a preview report'
+            }
+            action={
+              <ButtonLink to={upgradeUrl} size="sm">
+                Unlock full report
+              </ButtonLink>
+            }
+          >
+            Evidence, remediation steps and exports are part of Business.
+          </Notice>
         </div>
       ) : null}
 
@@ -627,6 +581,11 @@ function FindingsTable({
               <span className="hidden md:block">
                 <StatusBadge status={finding.status} />
               </span>
+              <CaretDown
+                size={14}
+                aria-hidden="true"
+                className="hidden justify-self-end text-muted transition-transform duration-200 group-open:rotate-180 md:block"
+              />
             </summary>
             <div className="border-t border-line bg-canvas/40 px-5 py-4 sm:px-7">
               <p className="max-w-3xl text-[0.82rem] leading-6 text-muted-strong">
@@ -801,6 +760,11 @@ function ChecksTable({ checks, fullReport }: { checks: Check[]; fullReport: bool
               <span className="hidden md:block">
                 <StatusBadge status={check.status} />
               </span>
+              <CaretDown
+                size={14}
+                aria-hidden="true"
+                className="hidden justify-self-end text-muted transition-transform duration-200 group-open:rotate-180 md:block"
+              />
             </summary>
             <div className="border-t border-line bg-canvas/40 px-5 py-3.5 sm:px-7">
               <p className="max-w-3xl text-[0.8rem] leading-6 text-muted-strong">{check.summary}</p>

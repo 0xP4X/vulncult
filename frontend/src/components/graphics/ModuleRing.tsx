@@ -10,7 +10,7 @@ export interface RingNode {
   /** Stroke colour once done; defaults to the pass colour. */
   color?: string;
   /** Mark drawn inside a done node. */
-  mark?: 'check' | 'alert';
+  mark?: 'check' | 'alert' | 'none';
 }
 
 const C = 170;
@@ -99,7 +99,7 @@ export function ModuleRing({ nodes, className }: { nodes: RingNode[]; className?
               strokeWidth={node.state === 'idle' ? 1 : 1.5}
               className="mr-node"
             />
-            {!dense && node.state === 'done' ? (
+            {!dense && node.state === 'done' && node.mark !== 'none' ? (
               node.mark === 'alert' ? (
                 <g className="mr-mark" stroke={color} strokeWidth="2" strokeLinecap="round">
                   <path d={`M${x} ${y - 6}v6.5`} />
