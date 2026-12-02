@@ -11,6 +11,7 @@ import { SeverityBadge } from '../components/ui/Badge';
 import { HistoryTable } from '../components/HistoryTable';
 import { clearLocalRuns, readLocalRuns } from '../lib/history';
 import { SearchInput } from '../components/SearchInput';
+import { ReportTimeline } from '../components/account/ReportTimeline';
 
 export function HistoryPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -106,6 +107,11 @@ export function HistoryPage() {
             />
           ) : (
             <>
+              {(local.data ?? []).length > 1 ? (
+                <div className="mb-5 rounded-md border border-line bg-surface p-5">
+                  <ReportTimeline reports={local.data ?? []} />
+                </div>
+              ) : null}
               <HistoryTable
                 runs={(local.data ?? []).slice(0, limit)}
                 loading={local.isLoading}

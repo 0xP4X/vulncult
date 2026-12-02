@@ -1,3 +1,4 @@
+import { DashboardIcon, type DashboardIconName } from '../components/account/DashboardIcon';
 import { Notice } from '../components/ui/Notice';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -7,19 +8,33 @@ import { Container } from '../components/ui/Container';
 
 
 
+const docIcon: Record<string, DashboardIconName> = {
+  terms: 'Scroll',
+  refund: 'Receipt',
+  privacy: 'LockKey',
+  cookies: 'Fingerprint',
+  'acceptable-use': 'ShieldCheck',
+  dpa: 'IdentificationBadge',
+  security: 'ShieldWarning',
+  'ai-policy': 'PlugsConnected',
+  subprocessors: 'Buildings',
+  disclosure: 'EnvelopeSimple',
+};
+
 function DocumentCard({ doc }: { doc: LegalSummary }) {
   return (
     <Link
       to={`/legal/${doc.slug}`}
-      className="group flex min-h-[176px] flex-col rounded-md border border-line bg-surface p-5 shadow-soft transition duration-200 hover:border-brand-200 hover:shadow-card"
+      className="group flex min-h-[176px] flex-col rounded-md border border-line bg-surface p-5 transition duration-200 hover:border-brand-300"
     >
-      <h2 className="mt-4 font-display text-[1rem] font-bold leading-6 tracking-tight text-ink">
-        {doc.title}
-      </h2>
-      <p className="mt-2 line-clamp-3 text-[0.8rem] leading-6 text-muted">{doc.summary}</p>
-      <span className="mt-auto inline-flex items-center gap-1.5 pt-4 text-[0.75rem] font-bold text-brand-600 dark:text-brand-400">
-        Read document
-        
+      <span className="flex size-10 items-center justify-center rounded-md border border-brand-200 bg-brand-50 text-brand-600 transition group-hover:bg-brand-100 dark:border-brand-500/25 dark:bg-brand-500/10 dark:text-brand-300">
+        <DashboardIcon name={docIcon[doc.slug] ?? 'Files'} weight="duotone" className="h-5 w-5" />
+      </span>
+      <h2 className="mt-4 text-[1rem] font-semibold leading-6 text-ink">{doc.title}</h2>
+      <p className="mt-1.5 line-clamp-3 text-[0.8rem] leading-6 text-muted">{doc.summary}</p>
+      <span className="mt-auto flex items-center justify-between pt-4 text-[0.75rem]">
+        <span className="text-muted">Version {doc.version}</span>
+        <span className="font-semibold text-brand-600 group-hover:underline dark:text-brand-400">Read</span>
       </span>
     </Link>
   );
@@ -36,10 +51,7 @@ export function LegalIndexPage() {
     <>
       <section className="border-b border-line bg-surface">
         <Container className="py-12 sm:py-14 lg:py-16">
-          <span className="inline-flex items-center gap-2 rounded border border-line bg-surface-soft px-3.5 py-1.5 text-[0.7rem] font-semibold tracking-[0.04em] text-muted-strong">
-            
-            Legal and trust
-          </span>
+          <p className="text-[0.75rem] font-semibold text-muted">Legal and trust</p>
           <h1 className="mt-5 max-w-3xl text-balance font-display text-[2.15rem] font-bold leading-[1.1] tracking-[-0.035em] text-ink sm:text-[2.5rem]">
             Clear terms for authorized security work.
           </h1>

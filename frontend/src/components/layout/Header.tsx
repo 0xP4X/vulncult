@@ -187,11 +187,6 @@ export function Header() {
                 >
                   {account ? 'Account' : 'Sign in'}
                 </a>
-                {!onScannerPage ? (
-                  <ButtonLink to="/#scanner" size="md" onClick={() => setOpen(false)}>
-                    New scan
-                  </ButtonLink>
-                ) : null}
               </div>
             </Container>
           </div>

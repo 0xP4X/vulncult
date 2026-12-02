@@ -11,6 +11,8 @@ const columns = [
       { label: 'Module catalog', to: '/modules' },
       { label: 'How it works', to: '/modules#how' },
       { label: 'Vulnerability intelligence', to: '/intelligence' },
+      { label: 'CLI for source code', to: '/cli' },
+      { label: 'Assessment history', to: '/history' },
     ],
   },
   {
