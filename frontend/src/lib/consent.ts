@@ -9,16 +9,22 @@ interface StoredConsent {
   decidedAt: string;
 }
 
-export function readConsent(): ConsentChoice | null {
+/** The stored decision for the current policy version, or null if none (or storage is unavailable). */
+export function readConsentRecord(): StoredConsent | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredConsent>;
     if (parsed.version !== CONSENT_VERSION) return null;
-    return parsed.choice === 'analytics' || parsed.choice === 'essential' ? parsed.choice : null;
+    if (parsed.choice !== 'analytics' && parsed.choice !== 'essential') return null;
+    return { version: parsed.version, choice: parsed.choice, decidedAt: parsed.decidedAt ?? '' };
   } catch {
     return null;
   }
+}
+
+export function readConsent(): ConsentChoice | null {
+  return readConsentRecord()?.choice ?? null;
 }
 
 export function writeConsent(choice: ConsentChoice) {
@@ -27,7 +33,11 @@ export function writeConsent(choice: ConsentChoice) {
     choice,
     decidedAt: new Date().toISOString(),
   };
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(record));
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(record));
+  } catch {
+    /* Private mode or blocked storage: the choice applies for this page view only. */
+  }
   window.dispatchEvent(new CustomEvent('vulncult-consent', { detail: choice }));
 }
 
