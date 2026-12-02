@@ -217,6 +217,8 @@ export function BillingPage() {
                 </div>
               </div>
 
+              <PeriodBar end={subscription.current_period_end} ending={subscription.cancel_at_period_end} />
+
               <div className="mt-5 flex flex-wrap gap-2">
                 <Button
                   variant="secondary"
@@ -406,6 +408,41 @@ export function BillingPage() {
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** Where today sits in the current monthly billing period. */
+function PeriodBar({ end, ending }: { end: string | null | undefined; ending: boolean }) {
+  if (!end) return null;
+  const endDate = new Date(end);
+  const startDate = new Date(endDate);
+  startDate.setMonth(startDate.getMonth() - 1);
+  const total = endDate.getTime() - startDate.getTime();
+  const elapsed = Math.min(Math.max(Date.now() - startDate.getTime(), 0), total);
+  const left = Math.max(0, Math.ceil((endDate.getTime() - Date.now()) / 86_400_000));
+  const pct = total > 0 ? (elapsed / total) * 100 : 0;
+  return (
+    <div className="mt-4">
+      <div className="flex items-baseline justify-between text-[0.75rem] text-muted">
+        <span>Current period</span>
+        <span>
+          <span className="font-medium text-ink">{left}</span> {left === 1 ? 'day' : 'days'} {ending ? 'of access left' : 'until renewal'}
+        </span>
+      </div>
+      <div
+        className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-soft"
+        role="progressbar"
+        aria-label="Billing period elapsed"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(pct)}
+      >
+        <div
+          className="h-full rounded-full"
+          style={{ width: `${Math.max(2, pct)}%`, background: ending ? 'var(--severity-medium)' : 'var(--brand-500)' }}
+        />
+      </div>
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { api } from '../../lib/api';
 import { formatDay } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/account/Cards';
+import { Card, PageHeader } from '../../components/account/Cards';
 
 const fieldClass =
   'mt-1.5 h-10 w-full rounded-sm border border-line bg-surface px-3 text-[0.85rem] text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15';
@@ -88,6 +88,8 @@ export function SettingsPage() {
   const passwordError = passwordMessage && !passwordMessage.startsWith('Password changed');
 
   return (
+    <div className="space-y-5">
+    <PageHeader title="Settings" description="Your profile, password, email preferences and account controls." />
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_320px]">
       <div className="space-y-6">
         <Card className="p-5 sm:p-6">
@@ -313,6 +315,7 @@ export function SettingsPage() {
           </Button>
         </Card>
       </aside>
+    </div>
     </div>
   );
 }

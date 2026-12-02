@@ -7,6 +7,7 @@ import { cn, formatDay } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { Card, CardHeader, LockedNotice, PageHeader, StatCard } from '../../components/account/Cards';
+import { UsagePanel } from '../../components/account/UsagePanel';
 
 function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
   const [copied, setCopied] = useState(false);
@@ -217,11 +218,7 @@ print(response.json()["id"])`;
         </>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <StatCard label="Active keys" value={activeKeys.length} detail={`of ${account.limits.max_keys} allowed`} />
-            <StatCard label="Requests this month" value={used.toLocaleString()} detail="Across all active keys" />
-            <StatCard label="Monthly allowance" value={limit.toLocaleString()} detail="Sum of per-key quotas" />
-          </div>
+          <UsagePanel used={used} limit={limit} keys={activeKeys.length} maxKeys={account.limits.max_keys} />
 
           <Card>
             <CardHeader
