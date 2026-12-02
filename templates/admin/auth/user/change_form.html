@@ -1,0 +1,67 @@
+{% extends "admin/change_form.html" %}
+{% load i18n %}
+
+{% block form_top %}
+  {{ block.super }}
+  {% if customer %}
+    <section class="vc-c360" aria-label="Customer overview">
+      <div class="vc-c360-head">
+        <div class="vc-c360-who">
+          <span class="vc-c360-avatar" aria-hidden="true">{{ original.email|default:original.username|slice:":1"|upper }}</span>
+          <div>
+            <p class="vc-c360-name">{{ original.get_full_name|default:original.email|default:original.username }}</p>
+            <p class="vc-c360-meta">
+              {{ original.email }}
+              {% if customer.verified %}<span class="vc-badge vc-badge--ok">Email verified</span>{% else %}<span class="vc-badge vc-badge--medium">Email not verified</span>{% endif %}
+              {% if not original.is_active %}<span class="vc-badge vc-badge--critical">Account disabled</span>{% endif %}
+              {% if original.is_staff %}<span class="vc-badge vc-badge--info">Staff</span>{% endif %}
+            </p>
+          </div>
+        </div>
+        <div class="vc-c360-plan">
+          {% if customer.subscription %}
+            <a href="{{ customer.subscription_url }}" class="vc-c360-plan-link">
+              <span class="vc-c360-plan-name">{{ customer.subscription.plan.name }}</span>
+              <span class="vc-badge vc-badge--{% if customer.subscription.status == 'active' %}ok{% elif customer.subscription.status == 'past_due' %}high{% elif customer.subscription.status == 'canceled' %}neutral{% else %}info{% endif %}">{{ customer.subscription.get_status_display }}</span>
+            </a>
+            <span class="vc-c360-meta">
+              {% if customer.subscription.current_period_end %}Period ends {{ customer.subscription.current_period_end|date:"d M Y" }}{% endif %}
+              {% if customer.organization %} · <a href="{{ customer.organization_url }}">{{ customer.organization.name }}</a>{% if customer.role %} ({{ customer.role|lower }}){% endif %}{% endif %}
+            </span>
+          {% else %}
+            <span class="vc-c360-plan-name">Free</span>
+            <span class="vc-c360-meta">{% if customer.organization %}<a href="{{ customer.organization_url }}">{{ customer.organization.name }}</a>{% else %}No organization{% endif %}</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <ul class="vc-c360-stats">
+        {% for stat in customer.stats %}
+          <li>
+            <a href="{{ stat.url }}">
+              <span class="vc-c360-stat-label">{{ stat.label }}</span>
+              <span class="vc-c360-stat-value">{{ stat.value }}</span>
+              <span class="vc-c360-stat-detail">{{ stat.detail }}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+
+      <div class="vc-c360-activity">
+        <div class="vc-c360-activity-head">
+          <span>Recent activity</span>
+          <a href="{{ customer.audit_url }}">Full audit log</a>
+        </div>
+        {% if customer.audit_recent %}
+          <ol>
+            {% for event in customer.audit_recent %}
+              <li><span>{{ event.get_action_display }}</span><time title="{{ event.created_at|date:'d M Y, H:i' }}">{{ event.created_at|timesince }} ago</time></li>
+            {% endfor %}
+          </ol>
+        {% else %}
+          <p class="vc-muted">No recorded activity yet.</p>
+        {% endif %}
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}

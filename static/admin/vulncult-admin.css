@@ -2425,3 +2425,32 @@ html[data-theme="dark"] .vc-badge--info { color: #c9dbe5; background: rgba(155, 
     position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center;
     padding: 0 2rem; text-align: center; font-size: 0.85rem; color: var(--body-quiet-color); z-index: 1;
 }
+
+/* ── Customer 360 (account page) ──────────────────────────────────── */
+.vc-c360 { margin: 0 0 1.5rem; border: 1px solid var(--hairline-color); border-radius: 6px; background: var(--vc-surface); overflow: hidden; }
+.vc-c360-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--hairline-color); }
+.vc-c360-who { display: flex; align-items: center; gap: 0.85rem; min-width: 0; }
+.vc-c360-avatar { display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 600; font-size: 1rem; flex-shrink: 0; }
+html[data-theme="dark"] .vc-c360-avatar { color: #16202c; }
+.vc-c360-name { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--body-loud-color); }
+.vc-c360-meta { margin: 0.2rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--body-quiet-color); }
+.vc-c360-plan { display: flex; flex-direction: column; align-items: flex-end; gap: 0.3rem; text-align: right; }
+.vc-c360-plan-link { display: inline-flex; align-items: center; gap: 0.5rem; text-decoration: none; }
+.vc-c360-plan-name { font-size: 1rem; font-weight: 600; color: var(--body-loud-color); }
+.vc-c360-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1px; margin: 0; padding: 0; list-style: none; background: var(--hairline-color); }
+.vc-c360-stats li { list-style: none; background: var(--vc-surface); }
+.vc-c360-stats a { display: block; padding: 0.85rem 1.25rem; text-decoration: none; transition: background 120ms ease; }
+.vc-c360-stats a:hover { background: var(--darkened-bg); }
+.vc-c360-stat-label { display: block; font-size: 0.75rem; color: var(--body-quiet-color); }
+.vc-c360-stat-value { display: block; margin-top: 0.2rem; font-size: 1.4rem; font-weight: 600; color: var(--body-loud-color); font-variant-numeric: tabular-nums; }
+.vc-c360-stat-detail { display: block; margin-top: 0.1rem; font-size: 0.72rem; color: var(--body-quiet-color); }
+.vc-c360-activity { padding: 0.85rem 1.25rem; border-top: 1px solid var(--hairline-color); }
+.vc-c360-activity-head { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 600; color: var(--body-fg); }
+.vc-c360-activity ol { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.vc-c360-activity li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.3rem 0; font-size: 0.8rem; border-top: 1px solid var(--hairline-color); list-style: none; }
+.vc-c360-activity li:first-child { border-top: 0; }
+.vc-c360-activity time { color: var(--body-quiet-color); white-space: nowrap; }
+.vc-signin-main .vc-login-logo { display: inline-flex; align-items: center; gap: 0.5rem; margin-bottom: 1.75rem; color: var(--body-loud-color); text-decoration: none; font-weight: 600; }
+.vc-signin-main .vc-login-logo svg { width: 24px; height: 24px; color: var(--primary); }
+.vc-signin-main .vc-login-logo em { font-style: normal; font-size: 0.68rem; font-weight: 600; padding: 0.12rem 0.45rem; border-radius: 3px; background: var(--selected-bg); color: var(--link-fg); }
+@media (min-width: 900px) { .vc-signin-main .vc-login-logo { display: none; } }

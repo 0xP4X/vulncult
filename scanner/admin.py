@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from .admin_site import admin_site
+from .audit import log_audit
 from .admin_display import (
     host_column,
     progress_column,
@@ -103,6 +104,15 @@ class CustomUserAdmin(BaseUserAdmin):
         if obj is None:
             return []
         return super().get_inline_instances(request, obj)
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        from .admin_customer import customer_summary
+
+        extra_context = dict(extra_context or {})
+        user = self.get_object(request, object_id)
+        if user is not None:
+            extra_context["customer"] = customer_summary(user)
+        return super().change_view(request, object_id, form_url, extra_context)
 
     # Quick actions for common operations
     actions = ("create_subscription_for_user",)
@@ -238,7 +248,7 @@ class CheckResultAdmin(admin.ModelAdmin):
 class FindingAdmin(admin.ModelAdmin):
     list_display = ("title", severity_column("severity"), status_column("status"), "module", "run", when_column("created_at", "Found"))
     list_filter = ("severity", "status", "module")
-    search_fields = ("check_id", "title", "run__id", "run__target")
+    search_fields = ("check_id", "title", "run__id", "run__target", "run__owner__email")
     readonly_fields = tuple(field.name for field in Finding._meta.fields)
 
     def has_add_permission(self, request):
@@ -255,12 +265,14 @@ class ConsentRecordAdmin(ReadOnlyAdmin):
 
 @admin.action(description="Mark selected advisories as reviewed")
 def mark_reviewed(modeladmin, request, queryset):
-    queryset.update(status=Advisory.Status.REVIEWED)
+    updated = queryset.exclude(status=Advisory.Status.REVIEWED).update(status=Advisory.Status.REVIEWED)
+    modeladmin.message_user(request, f"{updated} advisory record(s) marked reviewed.", messages.SUCCESS)
 
 
 @admin.action(description="Mark selected advisories as retired")
 def mark_retired(modeladmin, request, queryset):
-    queryset.update(status=Advisory.Status.RETIRED)
+    updated = queryset.exclude(status=Advisory.Status.RETIRED).update(status=Advisory.Status.RETIRED)
+    modeladmin.message_user(request, f"{updated} advisory record(s) retired; they no longer appear in the catalog.", messages.SUCCESS)
 
 
 @admin.register(Advisory, site=admin_site)
@@ -422,24 +434,31 @@ class PlanAdmin(admin.ModelAdmin):
         return qs.prefetch_related("subscriptions")
 
 
+def _set_lead_status(modeladmin, request, queryset, status, label):
+    changed = queryset.exclude(status=status).update(status=status, updated_at=timezone.now())
+    unchanged = queryset.count() - changed
+    note = f" {unchanged} already {label}." if unchanged else ""
+    modeladmin.message_user(request, f"{changed} lead(s) marked {label}.{note}", messages.SUCCESS)
+
+
 @admin.action(description="Mark selected leads as contacted")
 def mark_lead_contacted(modeladmin, request, queryset):
-    queryset.update(status=Lead.Status.CONTACTED)
+    _set_lead_status(modeladmin, request, queryset, Lead.Status.CONTACTED, "contacted")
 
 
 @admin.action(description="Mark selected leads as qualified")
 def mark_lead_qualified(modeladmin, request, queryset):
-    queryset.update(status=Lead.Status.QUALIFIED)
+    _set_lead_status(modeladmin, request, queryset, Lead.Status.QUALIFIED, "qualified")
 
 
 @admin.action(description="Mark selected leads as won")
 def mark_lead_won(modeladmin, request, queryset):
-    queryset.update(status=Lead.Status.WON)
+    _set_lead_status(modeladmin, request, queryset, Lead.Status.WON, "won")
 
 
 @admin.action(description="Mark selected leads as lost")
 def mark_lead_lost(modeladmin, request, queryset):
-    queryset.update(status=Lead.Status.LOST)
+    _set_lead_status(modeladmin, request, queryset, Lead.Status.LOST, "lost")
 
 
 @admin.register(Lead, site=admin_site)
@@ -483,35 +502,79 @@ class LeadAdmin(admin.ModelAdmin):
     )
 
 
+def _set_subscription_status(modeladmin, request, queryset, status):
+    """Change status one by one so save() hooks run and each change is audited."""
+    changed = 0
+    for sub in queryset.select_related("organization"):
+        if sub.status == status:
+            continue
+        previous = sub.status
+        sub.status = status
+        fields = ["status", "updated_at"]
+        if status == Subscription.Status.CANCELED:
+            sub.canceled_on = sub.canceled_on or timezone.localdate()
+            fields.append("canceled_on")
+        elif status == Subscription.Status.ACTIVE:
+            sub.canceled_on = None
+            sub.cancel_at_period_end = False
+            fields += ["canceled_on", "cancel_at_period_end"]
+        sub.save(update_fields=fields)
+        log_audit(
+            AuditLog.Action.SUBSCRIPTION_CHANGED,
+            resource_type="subscription",
+            resource_id=str(sub.pk),
+            actor=request.user,
+            request=request,
+            metadata={"from": previous, "to": status, "via": "admin", "organization": sub.organization_id},
+        )
+        changed += 1
+    skipped = queryset.count() - changed
+    label = Subscription.Status(status).label.lower()
+    note = f" {skipped} already {label}." if skipped else ""
+    modeladmin.message_user(request, f"{changed} subscription(s) marked {label}.{note}", messages.SUCCESS)
+
+
 @admin.action(description="Mark selected subscriptions active")
 def mark_subscriptions_active(modeladmin, request, queryset):
-    queryset.update(status=Subscription.Status.ACTIVE)
+    _set_subscription_status(modeladmin, request, queryset, Subscription.Status.ACTIVE)
 
 
 @admin.action(description="Mark selected subscriptions paused")
 def mark_subscriptions_paused(modeladmin, request, queryset):
-    queryset.update(status=Subscription.Status.PAUSED)
+    _set_subscription_status(modeladmin, request, queryset, Subscription.Status.PAUSED)
 
 
-@admin.action(description="Mark selected subscriptions past_due")
+@admin.action(description="Mark selected subscriptions past due")
 def mark_subscriptions_past_due(modeladmin, request, queryset):
-    queryset.update(status=Subscription.Status.PAST_DUE)
+    _set_subscription_status(modeladmin, request, queryset, Subscription.Status.PAST_DUE)
 
 
-@admin.action(description="Mark selected subscriptions canceled")
+@admin.action(description="Cancel selected subscriptions")
 def mark_subscriptions_canceled(modeladmin, request, queryset):
-    queryset.update(status=Subscription.Status.CANCELED, canceled_on=timezone.localdate())
+    _set_subscription_status(modeladmin, request, queryset, Subscription.Status.CANCELED)
 
 
 @admin.action(description="Extend period by 30 days")
 def extend_subscription_period(modeladmin, request, queryset):
-    from datetime import timedelta
+    extended = 0
     for sub in queryset:
-        if sub.current_period_end:
-            sub.current_period_end += timedelta(days=30)
-        else:
-            sub.current_period_end = timezone.localdate() + timedelta(days=30)
+        previous = sub.current_period_end
+        sub.current_period_end = (previous or timezone.localdate()) + timedelta(days=30)
         sub.save(update_fields=["current_period_end", "updated_at"])
+        log_audit(
+            AuditLog.Action.SUBSCRIPTION_CHANGED,
+            resource_type="subscription",
+            resource_id=str(sub.pk),
+            actor=request.user,
+            request=request,
+            metadata={
+                "period_end_from": previous.isoformat() if previous else None,
+                "period_end_to": sub.current_period_end.isoformat(),
+                "via": "admin",
+            },
+        )
+        extended += 1
+    modeladmin.message_user(request, f"Extended {extended} subscription(s) by 30 days.", messages.SUCCESS)
 
 
 @admin.register(Subscription, site=admin_site)
@@ -579,9 +642,15 @@ class SubscriptionAdmin(admin.ModelAdmin):
     )
 
 
-@admin.action(description="Mark selected billing records paid")
+@admin.action(description="Mark selected invoices paid")
 def mark_billing_paid(modeladmin, request, queryset):
-    queryset.update(status=BillingRecord.Status.PAID, paid_on=timezone.localdate())
+    """Only open invoices (draft or sent) can be marked paid; paid, void and
+    refunded records keep their status and original payment date."""
+    payable = queryset.filter(status__in=[BillingRecord.Status.DRAFT, BillingRecord.Status.SENT])
+    updated = payable.update(status=BillingRecord.Status.PAID, paid_on=timezone.localdate())
+    skipped = queryset.count() - updated
+    note = f" {skipped} skipped because they were already paid, void or refunded." if skipped else ""
+    modeladmin.message_user(request, f"{updated} invoice(s) marked paid.{note}", messages.SUCCESS)
 
 
 @admin.register(BillingRecord, site=admin_site)
@@ -640,7 +709,24 @@ class CheckoutIntentAdmin(ReadOnlyAdmin):
 
 @admin.action(description="Revoke selected API keys")
 def revoke_api_keys(modeladmin, request, queryset):
-    queryset.update(is_active=False, revoked_at=timezone.now())
+    revoked = 0
+    now = timezone.now()
+    for key in queryset.filter(is_active=True, revoked_at__isnull=True):
+        key.is_active = False
+        key.revoked_at = now
+        key.save(update_fields=["is_active", "revoked_at"])
+        log_audit(
+            AuditLog.Action.API_KEY_REVOKED,
+            resource_type="api_key",
+            resource_id=str(key.pk),
+            actor=request.user,
+            request=request,
+            metadata={"prefix": key.prefix, "owner": key.user_id, "via": "admin"},
+        )
+        revoked += 1
+    skipped = queryset.count() - revoked
+    note = f" {skipped} already revoked." if skipped else ""
+    modeladmin.message_user(request, f"Revoked {revoked} API key(s); they stop working immediately.{note}", messages.SUCCESS)
 
 
 @admin.register(ApiKey, site=admin_site)
