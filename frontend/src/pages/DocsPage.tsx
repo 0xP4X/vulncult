@@ -1,9 +1,11 @@
+import { useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
 import { cn } from '../lib/utils';
 import { Container } from '../components/ui/Container';
+import { DocOutline } from '../components/DocOutline';
 import type { DocBlock } from '../lib/types';
 
 function DocBlockView({ block }: { block: DocBlock }) {
@@ -89,6 +91,7 @@ function DocBlockView({ block }: { block: DocBlock }) {
 
 export function DocsPage() {
   const { slug = '' } = useParams();
+  const articleRef = useRef<HTMLElement>(null);
   const docs = useQuery({ queryKey: ['docs'], queryFn: api.docs, staleTime: 60_000 });
   const doc = useQuery({
     queryKey: ['doc', slug],
@@ -108,7 +111,7 @@ export function DocsPage() {
           All documentation
         </Link>
 
-        <div className="mt-8 grid gap-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-14">
+        <div className="mt-8 grid gap-10 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-12 xl:grid-cols-[200px_minmax(0,1fr)_190px]">
           <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
             <p className="flex items-center gap-2 text-[0.66rem] font-bold tracking-[0.04em] text-muted">
               
@@ -133,7 +136,7 @@ export function DocsPage() {
             </nav>
           </aside>
 
-          <article className="min-w-0 rounded-md border border-line bg-surface p-6 shadow-soft sm:p-9">
+          <article ref={articleRef} className="min-w-0 rounded-md border border-line bg-surface p-6 shadow-soft sm:p-9">
             {doc.isLoading ? (
               <div className="space-y-4" aria-label="Loading document">
                 <div className="h-9 w-2/3 animate-pulse rounded bg-surface-soft" />
@@ -191,6 +194,9 @@ export function DocsPage() {
               </>
             )}
           </article>
+          <aside className="hidden xl:sticky xl:top-24 xl:block xl:self-start">
+            <DocOutline target={articleRef} contentKey={String(slug + (doc.data?.sections?.length ?? 0))} />
+          </aside>
         </div>
       </Container>
     </div>
