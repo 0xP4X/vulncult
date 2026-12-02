@@ -18,6 +18,7 @@ NAV_SECTIONS: list[tuple[str, str, list[tuple[str, str, str]]]] = [
         ("CustomerProfile", "Customer profiles", "ph-identification-card"),
         ("Organization", "Organizations", "ph-buildings"),
         ("OrganizationMembership", "Team memberships", "ph-users-three"),
+        ("OrganizationInvitation", "Team invitations", "ph-envelope-simple"),
         ("Lead", "Sales leads", "ph-envelope-simple-open"),
         ("ConsentRecord", "Consent records", "ph-check-square"),
     ]),

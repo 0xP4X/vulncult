@@ -56,6 +56,7 @@ from scanner.payments import (
 )
 from scanner.services import auth_limiter, key_limiter, login_limiter
 from scanner.views import _payload, client_address, error, require_same_origin
+from scanner.organizations import organization_context
 
 User = get_user_model()
 
@@ -153,7 +154,7 @@ def _checkout_public(user) -> dict:
     }
 
 
-def _account_payload(user) -> dict:
+def _account_payload(user, request: HttpRequest | None = None) -> dict:
     entitlements = user_entitlements(user)
     keys = list(user.vulncult_api_keys.all())
     active_keys = [key for key in keys if key.is_usable]
@@ -173,56 +174,6 @@ def _account_payload(user) -> dict:
         .order_by("-issued_on", "-created_at")[:24]
     ]
 
-    # Get user's primary organization (first active membership)
-    membership = OrganizationMembership.objects.filter(
-        user=user, status=OrganizationMembership.Status.ACTIVE
-    ).select_related("organization").first()
-
-    organization_data = None
-    memberships_data = []
-    membership_role = None
-
-    if membership:
-        org = membership.organization
-        organization_data = {
-            "id": str(org.id),
-            "name": org.name,
-            "slug": org.slug,
-            "description": org.description,
-            "status": org.status,
-            "billingEmail": org.billing_email,
-            "stripeCustomerId": org.stripe_customer_id,
-            "paystackCustomerId": org.paystack_customer_id,
-            "ownerId": str(org.owner_id),
-            "createdAt": org.created_at.isoformat(),
-            "updatedAt": org.updated_at.isoformat(),
-        }
-        membership_role = membership.role
-
-        # Get all members of this organization
-        members = OrganizationMembership.objects.filter(
-            organization=org, status=OrganizationMembership.Status.ACTIVE
-        ).select_related("user").order_by("-created_at")
-        memberships_data = [
-            {
-                "id": str(m.id),
-                "organizationId": str(m.organization_id),
-                "userId": str(m.user_id),
-                "user": {
-                    "id": str(m.user.id),
-                    "name": m.user.get_full_name() or m.user.email,
-                    "email": m.user.email,
-                },
-                "role": m.role,
-                "status": m.status,
-                "invitedBy": str(m.invited_by_id) if m.invited_by_id else None,
-                "joinedAt": m.joined_at.isoformat() if m.joined_at else None,
-                "createdAt": m.created_at.isoformat(),
-                "updatedAt": m.updated_at.isoformat(),
-            }
-            for m in members
-        ]
-
     return {
         "user": _user_public(user),
         "profile": _profile_public(user),
@@ -238,9 +189,7 @@ def _account_payload(user) -> dict:
             "monthly_requests": entitlements["api_monthly_limit"],
         },
         "active_key_count": len(active_keys),
-        "organization": organization_data,
-        "memberships": memberships_data,
-        "membershipRole": membership_role,
+        **organization_context(user, request),
     }
 
 
@@ -543,7 +492,7 @@ def account(request: HttpRequest) -> JsonResponse:
     user = _current_user(request)
     if user is None:
         return error("sign in required", 401)
-    return JsonResponse(_account_payload(user))
+    return JsonResponse(_account_payload(user, request))
 
 
 @require_safe
@@ -675,7 +624,7 @@ def update_profile(request: HttpRequest) -> JsonResponse:
             version=settings.LEGAL_VERSION,
             user_agent=request.META.get("HTTP_USER_AGENT", "")[:255],
         )
-    return JsonResponse(_account_payload(user))
+    return JsonResponse(_account_payload(user, request))
 
 
 @require_POST
@@ -737,13 +686,27 @@ def delete_account(request: HttpRequest) -> JsonResponse:
             },
             status=409,
         )
+    shared = next(
+        (
+            org
+            for org in Organization.objects.filter(owner=user)
+            if org.memberships.filter(status=OrganizationMembership.Status.ACTIVE).exclude(user=user).exists()
+        ),
+        None,
+    )
+    if shared is not None:
+        return JsonResponse(
+            {
+                "error": f"You own {shared.name}, which has other members. Transfer ownership before deleting your account.",
+                "code": "owns_team",
+            },
+            status=409,
+        )
     with transaction.atomic():
         Run.objects.filter(owner=user).delete()
-        # Get user's organizations
-        org_ids = OrganizationMembership.objects.filter(
-            user=user, status=OrganizationMembership.Status.ACTIVE
-        ).values_list("organization_id", flat=True)
-        # Update subscriptions for these organizations (don't delete - tests expect them to remain)
+        # Only organizations this user owns are affected; teams they merely
+        # belong to keep their subscription details untouched.
+        org_ids = list(Organization.objects.filter(owner=user).values_list("id", flat=True))
         Subscription.objects.filter(organization_id__in=org_ids).update(
             contact_name="",
             contact_email="",
@@ -953,304 +916,4 @@ def delete_webhook_subscription(request: HttpRequest, sub_id: str) -> JsonRespon
         return error("webhook subscription not found", 404)
     sub.is_active = False
     sub.save(update_fields=["is_active"])
-    return JsonResponse({"ok": True})
-
-
-# ---------------------------------------------------------------------------
-# Organization management
-# ---------------------------------------------------------------------------
-
-@require_safe
-def organizations_list(request: HttpRequest) -> JsonResponse:
-    user = _current_user(request)
-    if user is None:
-        return error("sign in required", 401)
-    memberships = OrganizationMembership.objects.filter(
-        user=user, status=OrganizationMembership.Status.ACTIVE
-    ).select_related("organization").order_by("-created_at")
-    return JsonResponse({
-        "organizations": [
-            {
-                "id": str(m.organization.id),
-                "name": m.organization.name,
-                "slug": m.organization.slug,
-                "description": m.organization.description,
-                "status": m.organization.status,
-                "billingEmail": m.organization.billing_email,
-                "stripeCustomerId": m.organization.stripe_customer_id,
-                "paystackCustomerId": m.organization.paystack_customer_id,
-                "ownerId": str(m.organization.owner_id),
-                "createdAt": m.organization.created_at.isoformat(),
-                "updatedAt": m.organization.updated_at.isoformat(),
-                "role": m.role,
-            }
-            for m in memberships
-        ]
-    })
-
-
-@require_POST
-@require_same_origin
-def organization_create(request: HttpRequest) -> JsonResponse:
-    user = _current_user(request)
-    if user is None:
-        return error("sign in required", 401)
-    try:
-        payload = _payload(request)
-    except ValueError as exc:
-        return error(str(exc), 400)
-
-    name = str(payload.get("name") or "").strip()[:200]
-    slug = str(payload.get("slug") or "").strip()[:200].lower()
-    description = str(payload.get("description") or "").strip()
-    billing_email = str(payload.get("billingEmail") or "").strip()
-
-    if not name:
-        return error("name is required", 400)
-    if not slug:
-        return error("slug is required", 400)
-    if not re.match(r"^[a-z0-9-]+$", slug):
-        return error("slug may only contain lowercase letters, numbers, and hyphens", 400)
-    if billing_email:
-        try:
-            validate_email(billing_email)
-        except ValidationError:
-            return error("invalid billing email", 400)
-
-    if Organization.objects.filter(slug=slug).exists():
-        return error("slug already taken", 409)
-
-    org = Organization.objects.create(
-        name=name,
-        slug=slug,
-        description=description,
-        billing_email=billing_email,
-        owner=user,
-    )
-    OrganizationMembership.objects.create(
-        organization=org,
-        user=user,
-        role=OrganizationMembership.Role.OWNER,
-        status=OrganizationMembership.Status.ACTIVE,
-        joined_at=timezone.now(),
-    )
-    return JsonResponse({
-        "organization": {
-            "id": str(org.id),
-            "name": org.name,
-            "slug": org.slug,
-            "description": org.description,
-            "status": org.status,
-            "billingEmail": org.billing_email,
-            "stripeCustomerId": org.stripe_customer_id,
-            "paystackCustomerId": org.paystack_customer_id,
-            "ownerId": str(org.owner_id),
-            "createdAt": org.created_at.isoformat(),
-            "updatedAt": org.updated_at.isoformat(),
-            "role": "owner",
-        }
-    }, status=201)
-
-
-@require_safe
-def organization_detail(request: HttpRequest, org_id: int) -> JsonResponse:
-    user = _current_user(request)
-    if user is None:
-        return error("sign in required", 401)
-    membership = OrganizationMembership.objects.filter(
-        user=user, organization_id=org_id, status=OrganizationMembership.Status.ACTIVE
-    ).select_related("organization").first()
-    if not membership:
-        return error("organization not found", 404)
-    org = membership.organization
-    return JsonResponse({
-        "organization": {
-            "id": str(org.id),
-            "name": org.name,
-            "slug": org.slug,
-            "description": org.description,
-            "status": org.status,
-            "billingEmail": org.billing_email,
-            "stripeCustomerId": org.stripe_customer_id,
-            "paystackCustomerId": org.paystack_customer_id,
-            "ownerId": str(org.owner_id),
-            "createdAt": org.created_at.isoformat(),
-            "updatedAt": org.updated_at.isoformat(),
-            "role": membership.role,
-        }
-    })
-
-
-@require_POST
-@require_same_origin
-def organization_member_create(request: HttpRequest, org_id: int) -> JsonResponse:
-    user = _current_user(request)
-    if user is None:
-        return error("sign in required", 401)
-    membership = OrganizationMembership.objects.filter(
-        user=user, organization_id=org_id, status=OrganizationMembership.Status.ACTIVE
-    ).first()
-    if not membership or not membership.can_manage_members:
-        return error("forbidden", 403)
-    try:
-        payload = _payload(request)
-    except ValueError as exc:
-        return error(str(exc), 400)
-
-    email = str(payload.get("email") or "").strip().lower()[:254]
-    role = str(payload.get("role") or "member").strip()
-    if role not in OrganizationMembership.Role.values:
-        return error("invalid role", 400)
-    if not email:
-        return error("email is required", 400)
-    try:
-        validate_email(email)
-    except ValidationError:
-        return error("invalid email", 400)
-
-    invited_user = User.objects.filter(email=email).first()
-    if invited_user:
-        if OrganizationMembership.objects.filter(organization_id=org_id, user=invited_user).exists():
-            return error("user is already a member", 409)
-        new_membership = OrganizationMembership.objects.create(
-            organization_id=org_id,
-            user=invited_user,
-            role=role,
-            status=OrganizationMembership.Status.ACTIVE,
-            invited_by=user,
-            joined_at=timezone.now(),
-        )
-    else:
-        # TODO: send invitation email
-        new_membership = OrganizationMembership.objects.create(
-            organization_id=org_id,
-            user=user,  # placeholder - will be updated when user accepts
-            role=role,
-            status=OrganizationMembership.Status.PENDING,
-            invited_by=user,
-        )
-    return JsonResponse({
-        "membership": {
-            "id": str(new_membership.id),
-            "organizationId": str(new_membership.organization_id),
-            "userId": str(new_membership.user_id),
-            "user": {
-                "id": str(new_membership.user.id),
-                "name": new_membership.user.get_full_name() or new_membership.user.email,
-                "email": new_membership.user.email,
-            },
-            "role": new_membership.role,
-            "status": new_membership.status,
-            "invitedBy": str(new_membership.invited_by_id) if new_membership.invited_by_id else None,
-            "joinedAt": new_membership.joined_at.isoformat() if new_membership.joined_at else None,
-            "createdAt": new_membership.created_at.isoformat(),
-            "updatedAt": new_membership.updated_at.isoformat(),
-        }
-    }, status=201)
-
-
-@require_safe
-def organization_members_list(request: HttpRequest, org_id: int) -> JsonResponse:
-    user = _current_user(request)
-    if user is None:
-        return error("sign in required", 401)
-    membership = OrganizationMembership.objects.filter(
-        user=user, organization_id=org_id, status=OrganizationMembership.Status.ACTIVE
-    ).first()
-    if not membership:
-        return error("organization not found", 404)
-    members = OrganizationMembership.objects.filter(
-        organization_id=org_id, status=OrganizationMembership.Status.ACTIVE
-    ).select_related("user", "invited_by").order_by("-created_at")
-    return JsonResponse({
-        "members": [
-            {
-                "id": str(m.id),
-                "organizationId": str(m.organization_id),
-                "userId": str(m.user_id),
-                "user": {
-                    "id": str(m.user.id),
-                    "name": m.user.get_full_name() or m.user.email,
-                    "email": m.user.email,
-                },
-                "role": m.role,
-                "status": m.status,
-                "invitedBy": str(m.invited_by_id) if m.invited_by_id else None,
-                "joinedAt": m.joined_at.isoformat() if m.joined_at else None,
-                "createdAt": m.created_at.isoformat(),
-                "updatedAt": m.updated_at.isoformat(),
-            }
-            for m in members
-        ]
-    })
-
-
-@require_POST
-@require_same_origin
-def organization_member_update(request: HttpRequest, org_id: int, member_id: int) -> JsonResponse:
-    user = _current_user(request)
-    if user is None:
-        return error("sign in required", 401)
-    membership = OrganizationMembership.objects.filter(
-        user=user, organization_id=org_id, status=OrganizationMembership.Status.ACTIVE
-    ).first()
-    if not membership or not membership.can_manage_members:
-        return error("forbidden", 403)
-    try:
-        payload = _payload(request)
-    except ValueError as exc:
-        return error(str(exc), 400)
-
-    target = OrganizationMembership.objects.filter(id=member_id, organization_id=org_id).first()
-    if not target:
-        return error("member not found", 404)
-    if target.user_id == user.id:
-        return error("cannot modify your own membership", 400)
-    if target.role == OrganizationMembership.Role.OWNER:
-        return error("cannot modify owner", 400)
-
-    role = str(payload.get("role") or "").strip()
-    if role not in OrganizationMembership.Role.values:
-        return error("invalid role", 400)
-    target.role = role
-    target.save(update_fields=["role", "updated_at"])
-    return JsonResponse({
-        "membership": {
-            "id": str(target.id),
-            "organizationId": str(target.organization_id),
-            "userId": str(target.user_id),
-            "user": {
-                "id": str(target.user.id),
-                "name": target.user.get_full_name() or target.user.email,
-                "email": target.user.email,
-            },
-            "role": target.role,
-            "status": target.status,
-            "invitedBy": str(target.invited_by_id) if target.invited_by_id else None,
-            "joinedAt": target.joined_at.isoformat() if target.joined_at else None,
-            "createdAt": target.created_at.isoformat(),
-            "updatedAt": target.updated_at.isoformat(),
-        }
-    })
-
-
-@require_POST
-@require_same_origin
-def organization_member_delete(request: HttpRequest, org_id: int, member_id: int) -> JsonResponse:
-    user = _current_user(request)
-    if user is None:
-        return error("sign in required", 401)
-    membership = OrganizationMembership.objects.filter(
-        user=user, organization_id=org_id, status=OrganizationMembership.Status.ACTIVE
-    ).first()
-    if not membership or not membership.can_manage_members:
-        return error("forbidden", 403)
-    target = OrganizationMembership.objects.filter(id=member_id, organization_id=org_id).first()
-    if not target:
-        return error("member not found", 404)
-    if target.user_id == user.id:
-        return error("cannot remove yourself", 400)
-    if target.role == OrganizationMembership.Role.OWNER:
-        return error("cannot remove owner", 400)
-    target.delete()
     return JsonResponse({"ok": True})

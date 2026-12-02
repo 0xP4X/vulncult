@@ -284,6 +284,8 @@ export interface Plan {
   featured: boolean;
 }
 
+export type OrganizationRole = 'owner' | 'admin' | 'member' | 'viewer';
+
 export interface Organization {
   id: string;
   name: string;
@@ -291,13 +293,14 @@ export interface Organization {
   description: string;
   status: 'active' | 'inactive' | 'suspended';
   ownerId: string;
+  ownerName: string;
+  /** Only filled in for owners and admins. */
   billingEmail: string;
-  stripeCustomerId: string;
-  paystackCustomerId: string;
-  settings: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
-  members?: OrganizationMember[];
+  role: OrganizationRole | null;
+  memberCount: number;
+  plan: { name: string; slug: string; status: string };
 }
 
 export interface OrganizationMember {
@@ -309,12 +312,26 @@ export interface OrganizationMember {
     name: string;
     email: string;
   };
-  role: 'owner' | 'admin' | 'member' | 'viewer';
+  role: OrganizationRole;
   status: 'active' | 'pending' | 'revoked';
   invitedBy: string | null;
   joinedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface OrganizationInvitation {
+  id: string;
+  email: string;
+  role: OrganizationRole;
+  invitedBy: string | null;
+  sentAt: string;
+  expiresAt: string;
+  organization: { id: string; name: string };
+}
+
+export interface TeamReport extends RunListItem {
+  author: string;
 }
 
 export interface LeadPayload {
@@ -711,9 +728,17 @@ export interface AccountResponse {
   checkout: CheckoutAvailability;
   limits: AccountLimits;
   active_key_count: number;
-  organization?: Organization;
-  memberships?: OrganizationMember[];
-  membershipRole?: string;
+  organization: Organization | null;
+  memberships: OrganizationMember[];
+  membershipRole: OrganizationRole | null;
+  /** Every organization the user belongs to, for switching. */
+  organizations: { id: string; name: string; role: OrganizationRole }[];
+  /** Invitations addressed to this user's email. */
+  invitations: OrganizationInvitation[];
+  /** Open invitations sent by the current organization (owners and admins). */
+  pendingInvitations: OrganizationInvitation[];
+  teamReports: TeamReport[];
+  canCreateOrganization: boolean;
 }
 
 export type AssessmentJobStatus = 'queued' | 'running' | 'succeeded' | 'failed';

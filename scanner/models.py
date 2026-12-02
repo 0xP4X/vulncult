@@ -480,6 +480,57 @@ class OrganizationMembership(models.Model):
         return self.role in {self.Role.OWNER, self.Role.ADMIN, self.Role.MEMBER, self.Role.VIEWER}
 
 
+class OrganizationInvitation(models.Model):
+    """An emailed invitation to join an organization.
+
+    Invitations are addressed to an email, not a user, so people without an
+    account can be invited. Joining always needs the invitee to accept while
+    signed in with that (verified) email address.
+    """
+
+    EXPIRY_DAYS = 14
+
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="invitations")
+    email = models.EmailField(db_index=True)
+    role = models.CharField(
+        max_length=16, choices=OrganizationMembership.Role.choices, default=OrganizationMembership.Role.MEMBER
+    )
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField()
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    declined_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["organization", "email"])]
+
+    def __str__(self) -> str:
+        return f"{self.email} → {self.organization.name} ({self.role})"
+
+    @property
+    def is_open(self) -> bool:
+        return (
+            self.accepted_at is None
+            and self.declined_at is None
+            and self.revoked_at is None
+            and self.expires_at > timezone.now()
+        )
+
+    @classmethod
+    def open(cls):
+        return cls.objects.filter(
+            accepted_at__isnull=True,
+            declined_at__isnull=True,
+            revoked_at__isnull=True,
+            expires_at__gt=timezone.now(),
+        )
+
+
 class CustomerProfile(models.Model):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -1131,6 +1182,14 @@ class AuditLog(models.Model):
         SETTING_CHANGED = "setting_changed", "Setting modified"
         WEBHOOK_DELIVERED = "webhook_delivered", "Webhook delivery completed"
         WEBHOOK_FAILED = "webhook_failed", "Webhook delivery failed"
+        TEAM_INVITED = "team_invited", "Team member invited"
+        TEAM_JOINED = "team_joined", "Team member joined"
+        TEAM_ROLE_CHANGED = "team_role_changed", "Team member role changed"
+        TEAM_REMOVED = "team_removed", "Team member removed"
+        TEAM_LEFT = "team_left", "Team member left"
+        ORG_UPDATED = "org_updated", "Organization updated"
+        ORG_TRANSFERRED = "org_transferred", "Organization ownership transferred"
+        ORG_DELETED = "org_deleted", "Organization deleted"
 
     class ResourceType(models.TextChoices):
         RUN = "run", "Run assessment"
@@ -1143,6 +1202,7 @@ class AuditLog(models.Model):
         SSO_CONNECTION = "sso_connection", "SSO connection"
         SETTING = "setting", "Setting"
         WEBHOOK_DELIVERY = "webhook_delivery", "Webhook delivery"
+        ORGANIZATION = "organization", "Organization"
 
     actor_id = models.IntegerField(null=True, blank=True, db_index=True)
     actor_type = models.CharField(

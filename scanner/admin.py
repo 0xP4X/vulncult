@@ -43,6 +43,7 @@ from .models import (
     SsoConnection,
     Subscription,
     Organization,
+    OrganizationInvitation,
     OrganizationMembership,
     TrafficEvent,
     WebhookDelivery,
@@ -127,37 +128,9 @@ class CustomUserAdmin(BaseUserAdmin):
         provisioned = 0
         created_subscriptions = 0
         for user in queryset:
-            organization = (
-                Organization.objects.filter(owner=user)
-                .order_by("created_at")
-                .first()
-            )
-            if organization is None:
-                base_slug = slugify(f"{user.get_username()}-org") or f"user-{user.pk}-org"
-                slug = base_slug
-                suffix = 2
-                while Organization.objects.filter(slug=slug).exists():
-                    slug = f"{base_slug}-{suffix}"
-                    suffix += 1
-                organization = Organization.objects.create(
-                    owner=user,
-                    name=(
-                        f"{user.get_full_name() or user.email or user.get_username()}"
-                        "'s Organization"
-                    ),
-                    slug=slug,
-                    status=Organization.Status.ACTIVE,
-                )
+            from scanner.organizations import ensure_owned_organization
 
-            OrganizationMembership.objects.get_or_create(
-                organization=organization,
-                user=user,
-                defaults={
-                    "role": OrganizationMembership.Role.OWNER,
-                    "status": OrganizationMembership.Status.ACTIVE,
-                    "joined_at": timezone.now(),
-                },
-            )
+            organization = ensure_owned_organization(user)
 
             _, subscription_created = Subscription.objects.get_or_create(
                 organization=organization,
@@ -952,3 +925,29 @@ class FindingExceptionAdmin(ReadOnlyAdmin):
     def effective_display(self, obj: FindingException) -> bool:
         return obj.is_effective()
 
+
+
+@admin.register(OrganizationInvitation, site=admin_site)
+class OrganizationInvitationAdmin(admin.ModelAdmin):
+    list_display = ("email", "organization", "role", "state", "invited_by", "sent_at", "expires_at")
+    list_filter = ("role", "sent_at")
+    search_fields = ("email", "organization__name", "invited_by__email")
+    list_select_related = ("organization", "invited_by")
+    readonly_fields = ("created_at", "sent_at", "accepted_at", "declined_at")
+    ordering = ("-created_at",)
+    actions = ("revoke_invitations",)
+
+    @admin.display(description="State")
+    def state(self, obj):
+        if obj.accepted_at:
+            return "Accepted"
+        if obj.declined_at:
+            return "Declined"
+        if obj.revoked_at:
+            return "Revoked"
+        return "Open" if obj.is_open else "Expired"
+
+    @admin.action(description="Revoke selected open invitations")
+    def revoke_invitations(self, request, queryset):
+        count = queryset.filter(pk__in=OrganizationInvitation.open().values("pk")).update(revoked_at=timezone.now())
+        self.message_user(request, f"Revoked {count} invitation{'s' if count != 1 else ''}.")

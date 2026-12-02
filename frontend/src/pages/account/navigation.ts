@@ -29,7 +29,7 @@ export function getNavigation(hasOrganization: boolean): { label: string; items:
             { label: 'Team members', to: '/account/team', icon: 'UsersThree' as DashboardIconName },
             { label: 'Organization', to: '/account/organization', icon: 'Buildings' as DashboardIconName },
           ]
-        : [{ label: 'Create organization', to: '/account/organization', icon: 'Users' as DashboardIconName }],
+        : [{ label: 'Create or join a team', to: '/account/organization', icon: 'Users' as DashboardIconName }],
     },
     {
       label: 'Integration',

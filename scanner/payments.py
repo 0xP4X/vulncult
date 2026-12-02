@@ -166,28 +166,8 @@ def _activate_subscription(
     organization_name = (
         getattr(user, "first_name", "") or ""
     )[:200]
-    # Get or create organization for the user
-    org = Organization.objects.filter(
-        owner=user, status=Organization.Status.ACTIVE
-    ).first()
-    if not org:
-        # Create organization for the user if none exists
-        org = Organization.objects.create(
-            name="Customer",
-            slug="customer",
-            owner=user,
-            status=Organization.Status.ACTIVE,
-        )
-    # Ensure user has membership in the organization
-    OrganizationMembership.objects.get_or_create(
-        organization=org,
-        user=user,
-        defaults={
-            "role": OrganizationMembership.Role.OWNER,
-            "status": OrganizationMembership.Status.ACTIVE,
-            "joined_at": timezone.now(),
-        }
-    )
+    # Billed to the organization the user owns (created on first purchase).
+    org = subscription.organization if subscription.organization_id else ensure_owned_organization(user)
     subscription.organization = org
     subscription.contact_name = (user.first_name or "").strip()[:150]
     subscription.contact_email = (user.email or user.username)[:254]
@@ -326,26 +306,7 @@ def handle_paystack_subscription_create(event: dict) -> str:
         subscription.currency = plan.currency
     profile = getattr(user, "vulncult_profile", None)
     subscription.user = user
-    org = Organization.objects.filter(
-        owner=user, status=Organization.Status.ACTIVE
-    ).first()
-    if not org:
-        org = Organization.objects.create(
-            name="Customer",
-            slug="customer",
-            owner=user,
-            status=Organization.Status.ACTIVE,
-        )
-    # Ensure user has membership in the organization
-    OrganizationMembership.objects.get_or_create(
-        organization=org,
-        user=user,
-        defaults={
-            "role": OrganizationMembership.Role.OWNER,
-            "status": OrganizationMembership.Status.ACTIVE,
-            "joined_at": timezone.now(),
-        }
-    )
+    org = subscription.organization if subscription.organization_id else ensure_owned_organization(user)
     subscription.organization = org
     subscription.contact_name = (user.first_name or "").strip()[:150]
     subscription.contact_email = (user.email or user.username)[:254]
@@ -364,6 +325,12 @@ def handle_paystack_subscription_create(event: dict) -> str:
     subscription.canceled_on = None
     subscription.save()
     return f"subscription:{subscription.id}:active"
+
+
+def ensure_owned_organization(user):
+    from scanner.organizations import ensure_owned_organization as ensure
+
+    return ensure(user)
 
 
 def _paystack_subscription_from_event(event: dict) -> Subscription | None:

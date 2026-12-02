@@ -808,19 +808,24 @@ def _run_for_viewer(request: HttpRequest, run_id: str) -> tuple[Run | None, Json
         user = request.user
         if not user.is_authenticated:
             return None, error("run not found", 404)
-        if not user.is_staff and user.pk != run.owner_id:
+        if not user.is_staff and user.pk != run.owner_id and not _is_teammate(user, run.owner_id):
             return None, error("run not found", 404)
     return run, None
+
+
+def _is_teammate(user, owner_id) -> bool:
+    """Members of the same organization can open each other's reports."""
+    from scanner.organizations import is_teammate
+
+    return is_teammate(user, owner_id)
 
 
 def _can_view_full_run(run: Run, user) -> bool:
     if getattr(user, "is_staff", False):
         return True
-    return bool(
-        run.owner_id
-        and getattr(user, "is_authenticated", False)
-        and user.pk == run.owner_id
-    )
+    if not (run.owner_id and getattr(user, "is_authenticated", False)):
+        return False
+    return user.pk == run.owner_id or _is_teammate(user, run.owner_id)
 
 
 @require_safe
@@ -834,10 +839,11 @@ def run_detail(request: HttpRequest, run_id: str) -> JsonResponse:
         # Exception overlay: effective view without mutating the stored report.
         from scanner.exception_overlay import active_exceptions_for, apply_exceptions, summarize_effective
 
-        exceptions = active_exceptions_for(owner=request.user)
+        # The author's exceptions apply, also when a teammate is reading.
+        exceptions = active_exceptions_for(owner=run.owner)
         if exceptions:
             effective = apply_exceptions(
-                report.get("checks") or [], exceptions=exceptions, owner=request.user, target=run.target
+                report.get("checks") or [], exceptions=exceptions, owner=run.owner, target=run.target
             )
             effective_summary = summarize_effective(effective)
             report = dict(report)

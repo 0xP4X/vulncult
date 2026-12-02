@@ -293,6 +293,25 @@ export function AccountLayout() {
               </Notice>
             ) : null}
 
+            {data.invitations?.length && !location.pathname.startsWith('/account/organization') ? (
+              <Notice
+                tone="info"
+                className="mb-4"
+                title={
+                  data.invitations.length === 1
+                    ? `${data.invitations[0].organization.name} invited you to join their team`
+                    : `You have ${data.invitations.length} team invitations`
+                }
+                action={
+                  <ButtonLink to="/account/organization" variant="secondary" size="sm">
+                    Review
+                  </ButtonLink>
+                }
+              >
+                Joining gives you the team’s plan and shared reports.
+              </Notice>
+            ) : null}
+
             <Suspense fallback={<SectionSkeleton />}>
               <Outlet
                 context={{

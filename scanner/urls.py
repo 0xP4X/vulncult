@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.urls import path, include
 
-from scanner import accounts, api_v1, assessments, asset_views, enterprise_views, payments, sso_views, views
+from scanner import accounts, api_v1, assessments, asset_views, enterprise_views, organizations, payments, sso_views, views
 
 urlpatterns = [
     path("health", views.health, name="health"),
@@ -76,14 +76,21 @@ urlpatterns = [
         asset_views.asset_delete,
         name="account-asset-delete",
     ),
-    # Organization management
-    path("organizations", accounts.organizations_list, name="organizations-list"),
-    path("organizations/create", accounts.organization_create, name="organization-create"),
-    path("organizations/<int:org_id>", accounts.organization_detail, name="organization-detail"),
-    path("organizations/<int:org_id>/members", accounts.organization_members_list, name="organization-members-list"),
-    path("organizations/<int:org_id>/members/create", accounts.organization_member_create, name="organization-member-create"),
-    path("organizations/<int:org_id>/members/<int:member_id>", accounts.organization_member_update, name="organization-member-update"),
-    path("organizations/<int:org_id>/members/<int:member_id>/delete", accounts.organization_member_delete, name="organization-member-delete"),
+    # Organizations (see scanner/organizations.py)
+    path("organizations", organizations.organizations, name="organizations"),
+    path("organizations/<int:org_id>", organizations.organization, name="organization"),
+    path("organizations/<int:org_id>/switch", organizations.organization_switch, name="organization-switch"),
+    path("organizations/<int:org_id>/leave", organizations.organization_leave, name="organization-leave"),
+    path("organizations/<int:org_id>/transfer", organizations.organization_transfer, name="organization-transfer"),
+    path("organizations/<int:org_id>/members", organizations.organization_members, name="organization-members"),
+    path("organizations/<int:org_id>/members/<int:member_id>", organizations.organization_member, name="organization-member"),
+    path(
+        "organizations/<int:org_id>/invitations/<int:invitation_id>",
+        organizations.organization_invitation,
+        name="organization-invitation",
+    ),
+    path("invitations/<int:invitation_id>/accept", organizations.invitation_respond, {"decision": "accept"}, name="invitation-accept"),
+    path("invitations/<int:invitation_id>/decline", organizations.invitation_respond, {"decision": "decline"}, name="invitation-decline"),
     # SSO management (staff only)
     path("sso/config", sso_views.sso_config, name="sso-config"),
     path("sso/configure", sso_views.sso_configure, name="sso-configure"),
