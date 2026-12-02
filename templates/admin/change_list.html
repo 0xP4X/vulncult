@@ -1,0 +1,15 @@
+{% extends "admin/change_list.html" %}
+{% load i18n %}
+
+{% block title %}{% if vc_page_label %}{{ vc_page_label }} | VulnCult Control{% else %}{{ block.super }}{% endif %}{% endblock %}
+
+{% block content_title %}
+  {% if vc_page_label %}
+    <div class="vc-list-head">
+      <h1>{{ vc_page_label }}</h1>
+      <span class="vc-list-count">{{ cl.result_count }} {% if cl.result_count == 1 %}record{% else %}records{% endif %}{% if cl.result_count != cl.full_result_count %} of {{ cl.full_result_count }}{% endif %}</span>
+    </div>
+  {% else %}
+    {{ block.super }}
+  {% endif %}
+{% endblock %}

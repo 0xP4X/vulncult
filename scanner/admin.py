@@ -11,6 +11,14 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from .admin_site import admin_site
+from .admin_display import (
+    host_column,
+    progress_column,
+    report_link,
+    severity_column,
+    status_column,
+    when_column,
+)
 from .models import (
     AdminChatMessage,
     Advisory,
@@ -181,7 +189,8 @@ admin_site.register(Group, GroupAdmin)
 
 @admin.register(Run, site=admin_site)
 class RunAdmin(admin.ModelAdmin):
-    list_display = ("id", "target", "owner", "profile", "risk", "findings", "created_at")
+    list_display = (host_column("target"), "profile", severity_column("risk", "Risk"), "findings", "owner", when_column("created_at", "Ran"), report_link, "id")
+    list_display_links = ("id",)
     list_filter = ("profile", "risk", "authorized")
     search_fields = ("id", "target", "headline", "owner__email")
     readonly_fields = ("id", "created_at", "report", "owner")
@@ -193,7 +202,8 @@ class RunAdmin(admin.ModelAdmin):
 
 @admin.register(AssessmentJob, site=admin_site)
 class AssessmentJobAdmin(admin.ModelAdmin):
-    list_display = ("id", "target", "owner", "status", "progress", "stage", "created_at")
+    list_display = (host_column("target"), status_column("status"), progress_column("progress"), "stage", "owner", when_column("created_at", "Queued"), "id")
+    list_display_links = ("id",)
     list_filter = ("status", "profile")
     search_fields = ("id", "target", "owner__email", "stage")
     readonly_fields = (
@@ -215,7 +225,7 @@ class AssessmentJobAdmin(admin.ModelAdmin):
 
 @admin.register(CheckResult, site=admin_site)
 class CheckResultAdmin(admin.ModelAdmin):
-    list_display = ("check_id", "run", "status", "severity", "module", "is_finding")
+    list_display = ("check_id", status_column("status", "Result"), severity_column("severity"), "module", "run", "is_finding")
     list_filter = ("status", "severity", "is_finding", "module")
     search_fields = ("check_id", "title", "run__id", "run__target")
     readonly_fields = tuple(field.name for field in CheckResult._meta.fields)
@@ -226,7 +236,7 @@ class CheckResultAdmin(admin.ModelAdmin):
 
 @admin.register(Finding, site=admin_site)
 class FindingAdmin(admin.ModelAdmin):
-    list_display = ("title", "severity", "status", "run", "module", "created_at")
+    list_display = ("title", severity_column("severity"), status_column("status"), "module", "run", when_column("created_at", "Found"))
     list_filter = ("severity", "status", "module")
     search_fields = ("check_id", "title", "run__id", "run__target")
     readonly_fields = tuple(field.name for field in Finding._meta.fields)
@@ -438,11 +448,11 @@ class LeadAdmin(admin.ModelAdmin):
         "name",
         "company",
         "plan",
-        "status",
+        status_column("status"),
         "estimated_value",
         "source",
         "owner",
-        "created_at",
+        when_column("created_at", "Received"),
     )
     list_filter = ("status", "plan", "source", "owner", "created_at")
     search_fields = ("name", "email", "company", "role", "message")
@@ -509,9 +519,9 @@ class SubscriptionAdmin(admin.ModelAdmin):
     list_display = (
         "organization",
         "plan",
-        "status",
+        status_column("status"),
         "monthly_amount",
-        "current_period_end",
+        when_column("current_period_end", "Period ends"),
         "is_current_display",
         "has_access_display",
         "cancel_at_period_end",
@@ -582,7 +592,7 @@ class BillingRecordAdmin(admin.ModelAdmin):
         "subscription",
         "amount",
         "currency",
-        "status",
+        status_column("status"),
         "paid_on",
         "provider_invoice_id",
     )

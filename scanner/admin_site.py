@@ -70,6 +70,17 @@ class VulnCultAdminSite(AdminSite):
     def each_context(self, request):
         context = super().each_context(request)
         context["portal_url"] = settings.SITE_URL
+        # Plain-language page title for list pages ("Reports", not "Select run to change").
+        match = getattr(request, "resolver_match", None)
+        url_name = getattr(match, "url_name", "") or ""
+        if url_name.endswith("_changelist"):
+            model_name = url_name[: -len("_changelist")].split("_", 1)[-1]
+            labels = {
+                object_name.lower(): label
+                for _, _, entries in NAV_SECTIONS
+                for object_name, label, _ in entries
+            }
+            context["vc_page_label"] = labels.get(model_name)
         return context
 
     def _render(self, request, template: str, title: str, **extra_context):

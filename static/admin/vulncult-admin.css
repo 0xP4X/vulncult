@@ -2387,3 +2387,33 @@ body.vc-control-login main.content { width: 100% !important; max-width: none !im
     content: ""; position: absolute; left: -0.4rem; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--primary);
 }
 #nav-sidebar tr.current-model .vc-nav-icon { color: var(--link-fg); }
+
+/* ── List pages: titles, badges, meters ───────────────────────────── */
+.vc-list-head { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; }
+.vc-list-head h1 { margin: 0; }
+.vc-list-count { font-size: 0.82rem; color: var(--body-quiet-color); }
+.vc-badge {
+    display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap;
+    padding: 0.12rem 0.5rem; border-radius: 3px; border: 1px solid transparent;
+    font-size: 0.72rem; font-weight: 600; line-height: 1.4;
+}
+.vc-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.85; }
+.vc-badge--critical { color: #8f3a32; background: #fbeceb; border-color: #f1cfcc; }
+.vc-badge--high { color: #9a4d1f; background: #fcf0e7; border-color: #f2d6c2; }
+.vc-badge--medium { color: #7d5f16; background: #fbf5e6; border-color: #eedfb6; }
+.vc-badge--low { color: #2f6648; background: #ecf5ef; border-color: #cfe5d6; }
+.vc-badge--ok { color: #26654a; background: #eaf5ef; border-color: #c8e3d4; }
+.vc-badge--info { color: #2b4a5e; background: #eef3f6; border-color: #d9e5ec; }
+.vc-badge--neutral { color: var(--body-quiet-color); background: var(--darkened-bg); border-color: var(--hairline-color); }
+html[data-theme="dark"] .vc-badge--critical { color: #f1aaa4; background: rgba(178, 59, 52, 0.16); border-color: rgba(178, 59, 52, 0.35); }
+html[data-theme="dark"] .vc-badge--high { color: #f0b98f; background: rgba(194, 101, 42, 0.16); border-color: rgba(194, 101, 42, 0.35); }
+html[data-theme="dark"] .vc-badge--medium { color: #e2c77d; background: rgba(160, 122, 34, 0.18); border-color: rgba(160, 122, 34, 0.38); }
+html[data-theme="dark"] .vc-badge--low,
+html[data-theme="dark"] .vc-badge--ok { color: #9fd3b6; background: rgba(61, 122, 88, 0.18); border-color: rgba(61, 122, 88, 0.38); }
+html[data-theme="dark"] .vc-badge--info { color: #c9dbe5; background: rgba(155, 184, 200, 0.14); border-color: rgba(155, 184, 200, 0.3); }
+.vc-mono { font-family: "IBM Plex Mono", monospace; font-size: 0.8rem; }
+.vc-muted { color: var(--body-quiet-color); }
+.vc-row-link { font-weight: 600; white-space: nowrap; }
+.vc-meter { display: inline-block; vertical-align: middle; width: 64px; height: 6px; border-radius: 3px; background: var(--darkened-bg); overflow: hidden; }
+.vc-meter > span { display: block; height: 100%; background: var(--primary); border-radius: 3px; }
+#result_list td, #result_list th { vertical-align: middle; }
