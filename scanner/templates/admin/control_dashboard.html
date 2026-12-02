@@ -5,547 +5,152 @@
 {% block content_subtitle %}{% endblock %}
 
 {% block content %}
-<div class="vc-dashboard">
-  <header class="vc-page-head">
-    <div>
-      <p class="vc-eyebrow">Command center</p>
-      <h1>Business, traffic and security operations</h1>
-      <p class="vc-sub">Live revenue, acquisition, usage and assessment activity. No placeholder metrics: every number comes from this deployment.</p>
-    </div>
-    <div class="vc-head-actions">
-      <a class="vc-button vc-button-quiet" href="{% url 'admin:business' %}">Business</a>
-      <a class="vc-button vc-button-quiet" href="{% url 'admin:traffic' %}">Traffic</a>
-      <a class="vc-button vc-button-quiet" href="{% url 'admin-ops-chat' %}">Chat</a>
-      <a class="vc-button vc-button-primary" href="{% url 'admin:scanner_lead_changelist' %}">Lead inbox</a>
-    </div>
-  </header>
+<div class="vcd">
+  {% include "admin/vc/dash_head.html" with active="overview" title="Operations" lede="What needs doing today, how the business is moving and whether the scanner is healthy. Every figure is live and opens the records behind it." %}
 
-  <section class="vc-kpis vc-kpis-business" aria-label="Business metrics">
-    <article class="vc-kpi vc-kpi-accent">
-      <span class="vc-kpi-label">Booked MRR</span>
-      <strong class="vc-kpi-value">${{ business.mrr|floatformat:0|intcomma }}</strong>
-      <span class="vc-kpi-note">{{ business.active_subscriptions }} active · ${{ business.arr|floatformat:0|intcomma }} ARR</span>
-    </article>
-    <article class="vc-kpi">
-      <span class="vc-kpi-label">Open pipeline</span>
-      <strong class="vc-kpi-value">${{ business.pipeline_value|floatformat:0|intcomma }}</strong>
-      <span class="vc-kpi-note">{{ business.open_leads }} open leads · {{ business.lead_conversion }}% won</span>
-    </article>
-    <article class="vc-kpi">
-      <span class="vc-kpi-label">Collected · 30d</span>
-      <strong class="vc-kpi-value">${{ business.collected_30d|floatformat:0|intcomma }}</strong>
-      <span class="vc-kpi-note">
-        {% if business.collected_delta is not None %}
-          <span class="vc-delta {% if business.collected_delta < 0 %}vc-delta-down{% else %}vc-delta-up{% endif %}">{{ business.collected_delta }}%</span> vs prior 30d
-        {% else %}
-          ${{ business.collected_total|floatformat:0|intcomma }} lifetime
-        {% endif %}
-      </span>
-    </article>
-    <article class="vc-kpi">
-      <span class="vc-kpi-label">Leads · 7d</span>
-      <strong class="vc-kpi-value">{{ business.leads_7d|intcomma }}</strong>
-      <span class="vc-kpi-note">
-        {% if business.leads_delta is not None %}
-          <span class="vc-delta {% if business.leads_delta < 0 %}vc-delta-down{% else %}vc-delta-up{% endif %}">{{ business.leads_delta }}%</span> vs prior week
-        {% else %}
-          {{ business.new_leads }} waiting for first contact
-        {% endif %}
-      </span>
-    </article>
-    <article class="vc-kpi">
-      <span class="vc-kpi-label">Pageviews · 14d</span>
-      <strong class="vc-kpi-value">{{ traffic.pageviews|intcomma }}</strong>
-      <span class="vc-kpi-note">
-        {% if traffic.pageviews_delta is not None %}
-          <span class="vc-delta {% if traffic.pageviews_delta < 0 %}vc-delta-down{% else %}vc-delta-up{% endif %}">{{ traffic.pageviews_delta }}%</span> vs prior 14d
-        {% else %}
-          first measured traffic window
-        {% endif %}
-      </span>
-    </article>
-    <article class="vc-kpi">
-      <span class="vc-kpi-label">Unique visitors</span>
-      <strong class="vc-kpi-value">{{ traffic.unique_visitors|intcomma }}</strong>
-      <span class="vc-kpi-note">{{ traffic.api_requests|intcomma }} API calls · {{ traffic.bot_share }}% bot traffic</span>
-    </article>
-  </section>
+  {% include "admin/vc/kpi_strip.html" %}
 
-  <div class="vc-grid vc-grid-charts">
-    <section class="vc-card vc-card-wide" aria-labelledby="vc-revenue-title">
-      <header class="vc-card-head">
+  <div class="vcd-grid vcd-grid--attention">
+    {% include "admin/vc/attention.html" %}
+
+    <section class="vcd-card" aria-labelledby="vcd-assess-title">
+      <header class="vcd-card-head">
         <div>
-          <h2 id="vc-revenue-title">Revenue and lead flow</h2>
-          <p>Paid billing records and captured leads over the last 12 months</p>
+          <h2 id="vcd-assess-title">Assessments, last 14 days</h2>
+          <p>Reports created per day</p>
         </div>
-        <span class="vc-metric">${{ business.revenue_total_12m|floatformat:0|intcomma }} collected</span>
+        <a class="vcd-link" href="{% url 'admin:scanner_run_changelist' %}">All reports</a>
       </header>
-      <div class="vc-chart vc-revenue-chart{% if not business.has_monthly_activity %} vc-chart--empty{% endif %}">
-        {% if not business.has_monthly_activity %}<p class="vc-chart-empty">No paid invoices or leads in the last 12 months yet. Bars appear here as payments and leads arrive.</p>{% endif %}
-        <svg viewBox="0 0 660 210" role="img" aria-label="Monthly revenue bars with lead flow line">
+      <div class="vc-chart vc-activity-chart{% if not dashboard.activity_total %} vc-chart--empty{% endif %}">
+        {% if not dashboard.activity_total %}<p class="vc-chart-empty">No assessments in the last 14 days.</p>{% endif %}
+        <svg viewBox="0 0 560 154" role="img" aria-label="Assessments per day for the last 14 days">
           <g class="vc-grid-lines" aria-hidden="true">
-            <line x1="38" y1="32" x2="648" y2="32"/>
-            <line x1="38" y1="72" x2="648" y2="72"/>
-            <line x1="38" y1="112" x2="648" y2="112"/>
-            <line x1="38" y1="152" x2="648" y2="152"/>
-          </g>
-          {% for month in business.monthly %}
-            <rect class="vc-bar vc-bar-revenue" x="{{ month.x }}" y="{{ month.y }}" width="20" height="{{ month.height }}" rx="1">
-              <title>{{ month.full_label }}: ${{ month.revenue|floatformat:0|intcomma }} collected, {{ month.leads }} lead{{ month.leads|pluralize }}</title>
-            </rect>
-            {% if month.show_label %}<text class="vc-axis-label" x="{{ month.x|add:10 }}" y="184" text-anchor="middle">{{ month.label }}</text>{% endif %}
-          {% endfor %}
-          <path class="vc-lead-line" d="{{ business.lead_line_path }}" fill="none"/>
-          {% for month in business.monthly %}
-            <circle class="vc-lead-dot" cx="{{ month.x|add:10 }}" cy="{{ month.lead_y }}" r="2.6">
-              <title>{{ month.full_label }}: {{ month.leads }} lead{{ month.leads|pluralize }}</title>
-            </circle>
-          {% endfor %}
-        </svg>
-      </div>
-      <div class="vc-legend-row">
-        <span><i class="vc-swatch vc-swatch-revenue"></i> Collected revenue</span>
-        <span><i class="vc-swatch vc-swatch-leads"></i> Leads captured</span>
-      </div>
-    </section>
-
-    <section class="vc-card" aria-labelledby="vc-plan-mix-title">
-      <header class="vc-card-head">
-        <div>
-          <h2 id="vc-plan-mix-title">Active plan mix</h2>
-          <p>Recurring subscriptions by plan</p>
-        </div>
-        <a class="vc-text-link" href="{% url 'admin:scanner_subscription_changelist' %}">Manage</a>
-      </header>
-      <div class="vc-severity-body">
-        <div class="vc-donut">
-          <svg viewBox="0 0 120 120" role="img" aria-label="Subscription plan distribution">
-            <circle class="vc-donut-track" cx="60" cy="60" r="{{ business.plan_radius }}" fill="none" stroke-width="14"/>
-            {% for segment in business.plan_mix %}
-              <circle class="vc-donut-segment" cx="60" cy="60" r="{{ business.plan_radius }}" fill="none"
-                      stroke="{{ segment.color }}" stroke-width="14"
-                      stroke-dasharray="{{ segment.dash }} {{ segment.gap }}"
-                      stroke-dashoffset="{{ segment.offset }}"
-                      transform="rotate(-90 60 60)">
-                <title>{{ segment.label }}: {{ segment.count }} subscription{{ segment.count|pluralize }}</title>
-              </circle>
-            {% endfor %}
-            <text class="vc-donut-value" x="60" y="57" text-anchor="middle">{{ business.active_subscriptions }}</text>
-            <text class="vc-donut-label" x="60" y="72" text-anchor="middle">accounts</text>
-          </svg>
-        </div>
-        <ul class="vc-legend">
-          {% for segment in business.plan_mix %}
-            <li>
-              <span class="vc-legend-dot" style="background: {{ segment.color }}"></span>
-              <span class="vc-legend-name">{{ segment.label }}</span>
-              <span class="vc-legend-value">{{ segment.count }}</span>
-              <span class="vc-legend-percent">${{ segment.mrr|floatformat:0 }}</span>
-            </li>
-          {% empty %}
-            <li class="vc-empty">No active subscriptions yet. Convert a lead or add a subscription.</li>
-          {% endfor %}
-        </ul>
-      </div>
-      <div class="vc-mini-stats">
-        <div><span>ARPU</span><strong>${{ business.arpu|floatformat:0|intcomma }}</strong></div>
-        <div><span>Trialing</span><strong>{{ business.trialing }}</strong></div>
-        <div><span>Past due</span><strong class="{% if business.past_due %}vc-warn-text{% endif %}">{{ business.past_due }}</strong></div>
-      </div>
-    </section>
-  </div>
-
-  <div class="vc-grid vc-grid-charts">
-    <section class="vc-card vc-card-wide" aria-labelledby="vc-traffic-title">
-      <header class="vc-card-head">
-        <div>
-          <h2 id="vc-traffic-title">Site traffic</h2>
-          <p>Human pageviews over the last 14 days, compared with the previous window</p>
-        </div>
-        <a class="vc-text-link" href="{% url 'admin:traffic' %}">Open traffic control</a>
-      </header>
-      <div class="vc-chart vc-traffic-chart">
-        <svg viewBox="0 0 620 178" role="img" aria-label="Pageviews over the last 14 days">
-          <defs>
-            <linearGradient id="vc-traffic-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="var(--vc-accent)" stop-opacity="0.24"/>
-              <stop offset="100%" stop-color="var(--vc-accent)" stop-opacity="0.01"/>
-            </linearGradient>
-          </defs>
-          <g class="vc-grid-lines" aria-hidden="true">
-            <line x1="34" y1="32" x2="610" y2="32"/>
-            <line x1="34" y1="72" x2="610" y2="72"/>
-            <line x1="34" y1="112" x2="610" y2="112"/>
-            <line x1="34" y1="151" x2="610" y2="151"/>
-          </g>
-          <path class="vc-area-fill" d="{{ traffic.area_path }}" fill="url(#vc-traffic-fill)"/>
-          <path class="vc-previous-line" d="{{ traffic.previous_path }}" fill="none"/>
-          <path class="vc-line" d="{{ traffic.line_path }}" fill="none"/>
-          {% for point in traffic.series %}
-            <circle class="vc-point" cx="{{ point.x }}" cy="{{ point.y }}" r="2.6">
-              <title>{{ point.label }}: {{ point.pageviews }} pageview{{ point.pageviews|pluralize }} (previous: {{ point.previous }})</title>
-            </circle>
-            {% if point.show_label %}<text class="vc-axis-label" x="{{ point.x }}" y="169" text-anchor="middle">{{ point.short_label }}</text>{% endif %}
-          {% endfor %}
-        </svg>
-      </div>
-      <div class="vc-legend-row">
-        <span><i class="vc-swatch vc-swatch-traffic"></i> Current window</span>
-        <span><i class="vc-swatch vc-swatch-previous"></i> Previous window</span>
-      </div>
-    </section>
-
-    <section class="vc-card" aria-labelledby="vc-top-pages-title">
-      <header class="vc-card-head">
-        <div>
-          <h2 id="vc-top-pages-title">Most requested paths</h2>
-          <p>Public pages in the last 14 days</p>
-        </div>
-      </header>
-      <ul class="vc-rank-list">
-        {% for page in traffic.top_paths %}
-          <li>
-            <div class="vc-rank-meta"><code>{{ page.path|truncatechars:36 }}</code><span>{{ page.views|intcomma }}</span></div>
-            <div class="vc-rank-track"><span style="width: {{ page.percent }}%"></span></div>
-          </li>
-        {% empty %}
-          <li class="vc-empty">No page traffic recorded yet.</li>
-        {% endfor %}
-      </ul>
-    </section>
-  </div>
-
-  <div class="vc-grid vc-grid-panels">
-    <section class="vc-card" aria-labelledby="vc-funnel-title">
-      <header class="vc-card-head">
-        <div>
-          <h2 id="vc-funnel-title">Acquisition funnel</h2>
-          <p>Pricing intent through captured and qualified demand, last 30 days</p>
-        </div>
-        <span class="vc-metric">${{ business.pipeline_value|floatformat:0|intcomma }} pipeline</span>
-      </header>
-      <ul class="vc-funnel">
-        {% for step in traffic.funnel %}
-          <li class="vc-funnel-step vc-funnel-step-{{ forloop.counter }}">
-            <div class="vc-funnel-label"><span>{{ step.label }}</span><strong>{{ step.count|intcomma }}</strong></div>
-            <div class="vc-funnel-track"><span style="width: {{ step.percent }}%"></span></div>
-            <small>{{ step.percent }}% of {{ traffic.funnel_basis }}</small>
-          </li>
-        {% endfor %}
-      </ul>
-    </section>
-
-    <section class="vc-card" aria-labelledby="vc-activity-title">
-      <header class="vc-card-head">
-        <div>
-          <h2 id="vc-activity-title">Live activity</h2>
-          <p>Leads, payments, scans, chat and product events</p>
-        </div>
-        <a class="vc-text-link" href="{% url 'admin-ops-chat' %}">Chat</a>
-      </header>
-      <ul class="vc-activity">
-        {% for item in activity %}
-          <li class="vc-activity-item vc-activity-{{ item.kind }}">
-            <span class="vc-activity-marker" aria-hidden="true"></span>
-            <div class="vc-activity-body">
-              <div class="vc-activity-meta"><strong>{{ item.title }}</strong><time>{{ item.created_at|date:"d M H:i" }}</time></div>
-              <p>{{ item.detail|truncatechars:100 }}</p>
-            </div>
-          </li>
-        {% empty %}
-          <li class="vc-empty">No site activity recorded yet.</li>
-        {% endfor %}
-      </ul>
-    </section>
-  </div>
-
-  <div class="vc-grid vc-grid-panels">
-    <section class="vc-card" aria-labelledby="vc-lead-pipeline-title">
-      <header class="vc-card-head">
-        <div>
-          <h2 id="vc-lead-pipeline-title">Lead pipeline</h2>
-          <p>Current CRM state for every captured request</p>
-        </div>
-        <a class="vc-text-link" href="{% url 'admin:scanner_lead_changelist' %}">Open inbox</a>
-      </header>
-      <ul class="vc-workflow">
-        {% for stage in business.lead_stages %}
-          <li>
-            <div class="vc-workflow-meta"><span>{{ stage.label }}</span><span>{{ stage.count }}</span></div>
-            <div class="vc-workflow-track"><span class="vc-stage-{{ stage.key }}" style="width: {{ stage.percent }}%"></span></div>
-          </li>
-        {% endfor %}
-      </ul>
-      <div class="vc-mini-stats vc-mini-stats-4">
-        <div><span>Win rate</span><strong>{{ business.win_rate }}%</strong></div>
-        <div><span>Won</span><strong>{{ business.won_leads }}</strong></div>
-        <div><span>Open invoices</span><strong>${{ business.open_invoice_value|floatformat:0|intcomma }}</strong></div>
-        <div><span>Renewals 30d</span><strong>{{ business.renewals_30d }}</strong></div>
-      </div>
-    </section>
-
-    <section class="vc-card" aria-labelledby="vc-service-title">
-      <header class="vc-card-head">
-        <div>
-          <h2 id="vc-service-title">Service and catalog health</h2>
-          <p>API reliability and advisory coverage</p>
-        </div>
-        <a class="vc-text-link" href="{% url 'admin:traffic' %}">API detail</a>
-      </header>
-      <div class="vc-health-grid">
-        <div><span>API requests</span><strong>{{ traffic.api_requests|intcomma }}</strong></div>
-        <div><span>API errors</span><strong class="{% if traffic.api_error_rate %}vc-warn-text{% endif %}">{{ traffic.api_error_rate }}%</strong></div>
-        <div><span>Avg latency</span><strong>{{ traffic.avg_latency }} ms</strong></div>
-        <div><span>Worst latency</span><strong>{{ traffic.worst_latency }} ms</strong></div>
-        <div><span>Assessments 24h</span><strong>{{ dashboard.runs_24h }}</strong></div>
-        <div><span>Findings 7d</span><strong>{{ dashboard.findings_7d|intcomma }}</strong></div>
-        <div><span>Advisories</span><strong>{{ dashboard.advisory_total|intcomma }}</strong></div>
-        <div><span>Check coverage</span><strong>{{ dashboard.coverage_percent }}%</strong></div>
-      </div>
-    </section>
-  </div>
-
-  <div class="vc-grid vc-grid-charts">
-    <section class="vc-card vc-card-wide" aria-labelledby="vc-assessment-title">
-      <header class="vc-card-head">
-        <div>
-          <h2 id="vc-assessment-title">Assessment activity</h2>
-          <p>Reports created over the last 14 days</p>
-        </div>
-        <span class="vc-metric">{{ dashboard.activity_total }} total</span>
-      </header>
-      <div class="vc-chart vc-activity-chart">
-        <svg viewBox="0 0 560 154" role="img" aria-label="Assessment activity for the last 14 days">
-          <g class="vc-grid-lines" aria-hidden="true">
-            <line x1="12" y1="34" x2="548" y2="34"/>
-            <line x1="12" y1="64" x2="548" y2="64"/>
-            <line x1="12" y1="94" x2="548" y2="94"/>
-            <line x1="12" y1="124" x2="548" y2="124"/>
+            <line x1="12" y1="34" x2="548" y2="34"/><line x1="12" y1="64" x2="548" y2="64"/>
+            <line x1="12" y1="94" x2="548" y2="94"/><line x1="12" y1="124" x2="548" y2="124"/>
           </g>
           {% for item in dashboard.activity %}
-            <g class="vc-bar-group">
-              <rect class="vc-bar" x="{{ item.x }}" y="{{ item.y }}" width="18" height="{{ item.height }}" rx="1">
-                <title>{{ item.label }}: {{ item.count }} assessment{{ item.count|pluralize }}</title>
-              </rect>
-              {% if item.show_label %}<text class="vc-axis-label" x="{{ item.x|add:9 }}" y="147" text-anchor="middle">{{ item.short_label }}</text>{% endif %}
-            </g>
+            <rect class="vc-bar" x="{{ item.x }}" y="{{ item.y }}" width="18" height="{{ item.height }}" rx="2">
+              <title>{{ item.label }}: {{ item.count }} assessment{{ item.count|pluralize }}</title>
+            </rect>
+            {% if item.show_label %}<text class="vc-axis-label" x="{{ item.x|add:9 }}" y="147" text-anchor="middle">{{ item.short_label }}</text>{% endif %}
           {% endfor %}
         </svg>
       </div>
+      <dl class="vcd-stats">
+        <div><dt>Total</dt><dd>{{ dashboard.activity_total|intcomma }}</dd></div>
+        <div><dt>Last 24 hours</dt><dd>{{ dashboard.runs_24h|intcomma }}</dd></div>
+        <div><dt>Findings, 7 days</dt><dd>{{ dashboard.findings_7d|intcomma }}</dd></div>
+      </dl>
     </section>
+  </div>
 
-    <section class="vc-card" aria-labelledby="vc-severity-title">
-      <header class="vc-card-head">
-        <div>
-          <h2 id="vc-severity-title">Advisory severity</h2>
-          <p>Catalog composition by CVSS band</p>
-        </div>
+  <div class="vcd-grid vcd-grid--3">
+    <section class="vcd-card" aria-labelledby="vcd-risk-title">
+      <header class="vcd-card-head">
+        <div><h2 id="vcd-risk-title">Report risk</h2><p>Highest severity found in each report</p></div>
       </header>
-      <div class="vc-severity-body">
-        <div class="vc-donut">
-          <svg viewBox="0 0 120 120" role="img" aria-label="Severity distribution">
-            <circle class="vc-donut-track" cx="60" cy="60" r="{{ dashboard.radius }}" fill="none" stroke-width="15"/>
-            {% for segment in dashboard.severity_segments %}
-              <circle class="vc-donut-segment" cx="60" cy="60" r="{{ dashboard.radius }}" fill="none"
-                      stroke="{{ segment.color }}" stroke-width="15"
-                      stroke-dasharray="{{ segment.dash }} {{ segment.gap }}"
-                      stroke-dashoffset="{{ segment.offset }}"
-                      transform="rotate(-90 60 60)">
-                <title>{{ segment.label }}: {{ segment.count }} ({{ segment.percent }}%)</title>
-              </circle>
-            {% endfor %}
-            <text class="vc-donut-value" x="60" y="57" text-anchor="middle">{{ dashboard.severity_total }}</text>
-            <text class="vc-donut-label" x="60" y="72" text-anchor="middle">records</text>
-          </svg>
-        </div>
-        <ul class="vc-legend">
-          {% for segment in dashboard.severity_segments %}
-            <li>
-              <span class="vc-legend-dot" style="background: {{ segment.color }}"></span>
-              <span class="vc-legend-name">{{ segment.label }}</span>
-              <span class="vc-legend-value">{{ segment.count }}</span>
-              <span class="vc-legend-percent">{{ segment.percent }}%</span>
+      {% if dashboard.assessment_risk %}
+        <ol class="vcd-bars vcd-bars--risk">
+          {% for risk in dashboard.assessment_risk %}
+            <li class="vcd-risk--{{ risk.key }}">
+              <span class="vcd-bar-label">{{ risk.label }}</span>
+              <span class="vcd-bar-track"><span class="vcd-bar-fill" style="width: {{ risk.percent }}%"></span></span>
+              <span class="vcd-bar-count">{{ risk.count }}</span>
             </li>
-          {% empty %}
-            <li class="vc-empty">No advisories imported yet.</li>
           {% endfor %}
-        </ul>
-      </div>
+        </ol>
+      {% else %}
+        <p class="vcd-empty">No reports yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="vcd-card" aria-labelledby="vcd-plans-title">
+      <header class="vcd-card-head">
+        <div><h2 id="vcd-plans-title">Paying accounts</h2><p>Active subscriptions by plan</p></div>
+        <a class="vcd-link" href="{% url 'admin:business' %}">Business</a>
+      </header>
+      {% include "admin/vc/donut.html" with segments=business.plan_mix radius=business.plan_radius total=business.active_subscriptions unit="active" aria="Active subscriptions by plan" extra="mrr" empty="No active subscriptions yet." %}
+    </section>
+
+    <section class="vcd-card" aria-labelledby="vcd-service-title">
+      <header class="vcd-card-head">
+        <div><h2 id="vcd-service-title">Service health</h2><p>Public API, last {{ traffic.range_days }} days</p></div>
+        <a class="vcd-link" href="{% url 'admin:traffic' %}">Traffic</a>
+      </header>
+      <dl class="vcd-health">
+        <div class="{% if traffic.api_error_rate >= 5 %}vcd-is-bad{% elif traffic.api_error_rate >= 1 %}vcd-is-warn{% else %}vcd-is-good{% endif %}">
+          <dt>Error rate</dt><dd>{{ traffic.api_error_rate }}%</dd>
+        </div>
+        <div class="{% if traffic.avg_latency >= 1000 %}vcd-is-bad{% elif traffic.avg_latency >= 400 %}vcd-is-warn{% else %}vcd-is-good{% endif %}">
+          <dt>Average latency</dt><dd>{{ traffic.avg_latency }} ms</dd>
+        </div>
+        <div><dt>API requests</dt><dd>{{ traffic.api_requests|intcomma }}</dd></div>
+        <div class="{% if traffic.server_errors %}vcd-is-bad{% endif %}"><dt>Server errors</dt><dd>{{ traffic.server_errors }}</dd></div>
+      </dl>
     </section>
   </div>
 
-  <div class="vc-grid vc-grid-panels">
-    <section class="vc-card" aria-labelledby="vc-workflow-title">
-      <header class="vc-card-head">
-        <div>
-          <h2 id="vc-workflow-title">Verification workflow</h2>
-          <p>How far the advisory catalog has progressed</p>
-        </div>
+  <div class="vcd-grid vcd-grid--2">
+    <section class="vcd-card" aria-labelledby="vcd-runs-title">
+      <header class="vcd-card-head">
+        <div><h2 id="vcd-runs-title">Latest reports</h2><p>Newest assessments across all customers</p></div>
+        <a class="vcd-link" href="{% url 'admin:scanner_run_changelist' %}">View all</a>
       </header>
-      <ul class="vc-workflow">
-        {% for step in dashboard.workflow %}
-          <li>
-            <div class="vc-workflow-meta"><span>{{ step.label }}</span><span>{{ step.count }}</span></div>
-            <div class="vc-workflow-track"><span style="width: {{ step.percent }}%"></span></div>
-          </li>
-        {% endfor %}
-      </ul>
-    </section>
-
-    <section class="vc-card" aria-labelledby="vc-risk-title">
-      <header class="vc-card-head">
-        <div>
-          <h2 id="vc-risk-title">Assessment risk mix</h2>
-          <p>Highest severity recorded in each report</p>
-        </div>
-        <a class="vc-text-link" href="{% url 'admin:scanner_run_changelist' %}">Assessments</a>
-      </header>
-      <ul class="vc-workflow">
-        {% for risk in dashboard.assessment_risk %}
-          <li>
-            <div class="vc-workflow-meta"><span>{{ risk.label }}</span><span>{{ risk.count }}</span></div>
-            <div class="vc-workflow-track"><span class="vc-risk-track vc-risk-track-{{ risk.key }}" style="width: {{ risk.percent }}%"></span></div>
-          </li>
-        {% empty %}
-          <li class="vc-empty">No assessments recorded yet.</li>
-        {% endfor %}
-      </ul>
-    </section>
-  </div>
-
-  <div class="vc-grid vc-grid-panels">
-    <section class="vc-card" aria-labelledby="vc-runs-title">
-      <header class="vc-card-head">
-        <div>
-          <h2 id="vc-runs-title">Recent assessments</h2>
-          <p>Latest reports from the public scanner</p>
-        </div>
-        <a class="vc-text-link" href="{% url 'admin:scanner_run_changelist' %}">View all</a>
-      </header>
-      <div class="vc-table-wrap">
-        <table class="vc-table">
-          <thead><tr><th>Target</th><th>Profile</th><th>Risk</th><th class="vc-num">Findings</th><th>Created</th></tr></thead>
+      <div class="vcd-table-wrap">
+        <table class="vcd-table">
+          <thead><tr><th>Target</th><th>Risk</th><th class="vcd-num">Findings</th><th>When</th></tr></thead>
           <tbody>
             {% for run in dashboard.recent_runs %}
               <tr>
-                <td><a href="{% url 'admin:scanner_run_change' run.id %}">{{ run.target|truncatechars:44 }}</a></td>
-                <td>{{ run.profile }}</td>
-                <td><span class="vc-risk vc-risk-{{ run.risk }}">{{ run.risk }}</span></td>
-                <td class="vc-num">{{ run.findings }}</td>
-                <td class="vc-muted">{{ run.created_at|date:"d M, H:i" }}</td>
+                <td><a href="{% url 'admin:scanner_run_change' run.id %}">{{ run.target|truncatechars:40 }}</a><span class="vcd-sub">{{ run.profile }}</span></td>
+                <td><span class="vc-badge vc-badge--{{ run.risk }}">{{ run.risk|capfirst }}</span></td>
+                <td class="vcd-num">{{ run.findings }}</td>
+                <td class="vcd-muted" title="{{ run.created_at|date:'d M Y H:i' }}">{{ run.created_at|timesince }} ago</td>
               </tr>
             {% empty %}
-              <tr><td colspan="5" class="vc-empty">No assessments recorded.</td></tr>
+              <tr><td colspan="4" class="vcd-empty">No assessments recorded.</td></tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
     </section>
 
-    <section class="vc-card" aria-labelledby="vc-advisories-title">
-      <header class="vc-card-head">
-        <div>
-          <h2 id="vc-advisories-title">Recent advisories</h2>
-          <p>Newest entries in the tracked catalog</p>
-        </div>
-        <a class="vc-text-link" href="{% url 'admin:scanner_advisory_changelist' %}">View all</a>
+    <section class="vcd-card" aria-labelledby="vcd-feed-title">
+      <header class="vcd-card-head">
+        <div><h2 id="vcd-feed-title">Recent activity</h2><p>Leads, payments, scans and team notes</p></div>
+        <a class="vcd-link" href="{% url 'admin-ops-chat' %}">Team chat</a>
       </header>
-      <div class="vc-table-wrap">
-        <table class="vc-table">
-          <thead><tr><th>CVE</th><th>Severity</th><th>Status</th><th>Product</th></tr></thead>
-          <tbody>
-            {% for advisory in dashboard.recent_advisories %}
-              <tr>
-                <td><a href="{% url 'admin:scanner_advisory_change' advisory.cve_id %}">{{ advisory.cve_id }}</a></td>
-                <td><span class="vc-severity vc-severity-{{ advisory.severity }}">{{ advisory.severity }}</span></td>
-                <td>{{ advisory.get_status_display }}</td>
-                <td class="vc-muted">{{ advisory.products|truncatechars:42 }}</td>
-              </tr>
-            {% empty %}
-              <tr><td colspan="4" class="vc-empty">No advisories imported.</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+      {% include "admin/vc/activity_feed.html" %}
     </section>
   </div>
 
-  <div class="vc-grid vc-grid-panels">
-    <section class="vc-card" aria-labelledby="vc-chat-title">
-      <header class="vc-card-head">
-        <div>
-          <h2 id="vc-chat-title">Operator chat</h2>
-          <p>Shared notes for the assessment team</p>
-        </div>
-        <a class="vc-text-link" href="{% url 'admin-ops-chat' %}">Open chat</a>
-      </header>
-      <div class="vc-chat-preview">
-        {% for message in dashboard.chat_messages %}
-          <article class="vc-chat-preview-item">
-            <div class="vc-chat-preview-meta"><strong>{{ message.author_name|default:"operator" }}</strong><time>{{ message.created_at|date:"d M H:i" }}</time></div>
-            <p>{{ message.body|truncatechars:180 }}</p>
-          </article>
-        {% empty %}
-          <p class="vc-empty">No operator messages yet. Use the chat to keep a shared record of review decisions.</p>
-        {% endfor %}
-      </div>
-      <a class="vc-chat-open" href="{% url 'admin-ops-chat' %}">Write a message <span aria-hidden="true">&rarr;</span></a>
-    </section>
-
-    <section class="vc-card" aria-labelledby="vc-source-title">
-      <header class="vc-card-head">
-        <div>
-          <h2 id="vc-source-title">Catalog sources</h2>
-          <p>Where tracked advisories came from</p>
-        </div>
-        <span class="vc-metric">{{ dashboard.known_exploited }} KEV</span>
-      </header>
-      <ul class="vc-workflow">
-        {% for source in dashboard.source_rows %}
-          <li>
-            <div class="vc-workflow-meta"><span>{{ source.source|upper }}</span><span>{{ source.count|intcomma }}</span></div>
-            <div class="vc-workflow-track"><span style="width: {% widthratio source.count dashboard.advisory_total 100 %}%"></span></div>
-          </li>
-        {% empty %}
-          <li class="vc-empty">No advisory sources imported.</li>
-        {% endfor %}
-      </ul>
-      <div class="vc-mini-stats vc-mini-stats-3">
-        <div><span>Critical</span><strong>{{ dashboard.critical_advisories }}</strong></div>
-        <div><span>With checks</span><strong>{{ dashboard.with_checks }}</strong></div>
-        <div><span>Lab verified</span><strong>{{ dashboard.lab_verified }}</strong></div>
-      </div>
-    </section>
-  </div>
-
-  <section class="vc-card vc-pipeline-card" aria-labelledby="vc-pipeline-title">
-    <header class="vc-card-head">
-      <div>
-        <h2 id="vc-pipeline-title">Assessment pipeline</h2>
-        <p>Every run moves through the same controlled path</p>
-      </div>
-      <span class="vc-metric">Scope &rarr; Lab &rarr; Evidence &rarr; Report</span>
+  <section class="vcd-card" aria-labelledby="vcd-intel-title">
+    <header class="vcd-card-head">
+      <div><h2 id="vcd-intel-title">Intelligence coverage</h2><p>How much of the tracked CVE catalog customers can actually be tested for</p></div>
+      <a class="vcd-link" href="{% url 'admin:scanner_advisory_changelist' %}">Advisories</a>
     </header>
-    <div class="vc-pipeline">
-      <svg viewBox="0 0 900 132" role="img" aria-label="Assessment pipeline from authorized scope to verified report">
-        <defs>
-          <marker id="vc-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-            <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"/>
-          </marker>
-        </defs>
-        <g class="vc-pipeline-line" stroke="currentColor" stroke-width="1.5" marker-end="url(#vc-arrow)">
-          <line x1="150" y1="55" x2="205" y2="55"/>
-          <line x1="340" y1="55" x2="395" y2="55"/>
-          <line x1="530" y1="55" x2="585" y2="55"/>
-          <line x1="720" y1="55" x2="775" y2="55"/>
-        </g>
-        <g class="vc-pipeline-node"><rect x="20" y="28" width="130" height="54" rx="2"/><text x="85" y="51" text-anchor="middle" class="vc-pipeline-step">01</text><text x="85" y="69" text-anchor="middle" class="vc-pipeline-label">Authorized scope</text></g>
-        <g class="vc-pipeline-node"><rect x="210" y="28" width="130" height="54" rx="2"/><text x="275" y="51" text-anchor="middle" class="vc-pipeline-step">02</text><text x="275" y="69" text-anchor="middle" class="vc-pipeline-label">Isolated lab</text></g>
-        <g class="vc-pipeline-node"><rect x="400" y="28" width="130" height="54" rx="2"/><text x="465" y="51" text-anchor="middle" class="vc-pipeline-step">03</text><text x="465" y="69" text-anchor="middle" class="vc-pipeline-label">Evidence</text></g>
-        <g class="vc-pipeline-node"><rect x="590" y="28" width="130" height="54" rx="2"/><text x="655" y="51" text-anchor="middle" class="vc-pipeline-step">04</text><text x="655" y="69" text-anchor="middle" class="vc-pipeline-label">Review</text></g>
-        <g class="vc-pipeline-node vc-pipeline-node-active"><rect x="780" y="28" width="100" height="54" rx="2"/><text x="830" y="51" text-anchor="middle" class="vc-pipeline-step">05</text><text x="830" y="69" text-anchor="middle" class="vc-pipeline-label">Report</text></g>
-        <text x="20" y="113" class="vc-pipeline-note">No exploitation is attempted outside the isolated lab. Public reports contain safe, reproducible evidence.</text>
-      </svg>
+    <div class="vcd-intel">
+      <div class="vcd-coverage">
+        <svg viewBox="0 0 120 120" class="vcd-gauge" role="img" aria-label="{{ dashboard.coverage_percent }}% of advisories have a detection check">
+          <circle class="vcd-gauge-track" cx="60" cy="60" r="50"/>
+          <circle class="vcd-gauge-fill" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="{{ dashboard.coverage_percent }} 100" transform="rotate(-90 60 60)"/>
+          <text x="60" y="60" text-anchor="middle" class="vcd-gauge-value">{{ dashboard.coverage_percent }}%</text>
+          <text x="60" y="77" text-anchor="middle" class="vcd-gauge-label">with a check</text>
+        </svg>
+        <dl class="vcd-stats vcd-stats--stack">
+          <div><dt>Tracked advisories</dt><dd>{{ dashboard.advisory_total|intcomma }}</dd></div>
+          <div><dt>Known exploited (KEV)</dt><dd>{{ dashboard.known_exploited|intcomma }}</dd></div>
+          <div><dt>Lab verified</dt><dd>{{ dashboard.lab_verified|intcomma }}</dd></div>
+        </dl>
+      </div>
+      <div>
+        <h3 class="vcd-subhead">Review progress</h3>
+        {% include "admin/vc/bar_list.html" with rows=dashboard.workflow empty="No advisories imported yet." %}
+      </div>
+      <div>
+        <h3 class="vcd-subhead">Severity</h3>
+        {% include "admin/vc/donut.html" with segments=dashboard.severity_segments radius=dashboard.radius total=dashboard.severity_total unit="advisories" aria="Advisories by severity" extra="percent" empty="No advisories imported yet." %}
+      </div>
     </div>
   </section>
 </div>

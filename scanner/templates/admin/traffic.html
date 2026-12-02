@@ -5,223 +5,113 @@
 {% block content_subtitle %}{% endblock %}
 
 {% block content %}
-<div class="vc-dashboard">
-  <header class="vc-page-head">
-    <div>
-      <p class="vc-eyebrow">Traffic command</p>
-      <h1>Traffic and usage control</h1>
-      <p class="vc-sub">Deployment traffic, acquisition paths, product intent and API health for the last 14 days. Bots are excluded from pageview metrics.</p>
-    </div>
-    <div class="vc-head-actions">
-      <a class="vc-button vc-button-quiet" href="{% url 'admin:index' %}">Dashboard</a>
-      <a class="vc-button vc-button-quiet" href="{% url 'admin:business' %}">Business</a>
-      <a class="vc-button vc-button-primary" href="{% url 'admin:scanner_trafficevent_changelist' %}">Event log</a>
-    </div>
-  </header>
+<div class="vcd">
+  {% include "admin/vc/dash_head.html" with active="traffic" title="Traffic" lede="Who visits, where they come from, what they do and how the public API is holding up. Bots are filtered out of visitor figures." %}
 
-  <section class="vc-kpis vc-kpis-8" aria-label="Traffic metrics">
-    <article class="vc-kpi vc-kpi-accent"><span class="vc-kpi-label">Pageviews</span><strong class="vc-kpi-value">{{ traffic.pageviews|intcomma }}</strong><span class="vc-kpi-note">{{ traffic.range_days }} day window</span></article>
-    <article class="vc-kpi"><span class="vc-kpi-label">Unique visitors</span><strong class="vc-kpi-value">{{ traffic.unique_visitors|intcomma }}</strong><span class="vc-kpi-note">Privacy-safe hashed sessions</span></article>
-    <article class="vc-kpi"><span class="vc-kpi-label">API requests</span><strong class="vc-kpi-value">{{ traffic.api_requests|intcomma }}</strong><span class="vc-kpi-note">{{ traffic.avg_latency }} ms average</span></article>
-    <article class="vc-kpi"><span class="vc-kpi-label">Product events</span><strong class="vc-kpi-value">{{ traffic.product_events|intcomma }}</strong><span class="vc-kpi-note">CTA, scan and lead actions</span></article>
-    <article class="vc-kpi"><span class="vc-kpi-label">API error rate</span><strong class="vc-kpi-value">{{ traffic.api_error_rate }}<small>%</small></strong><span class="vc-kpi-note">{{ traffic.server_errors }} server · {{ traffic.client_errors }} client</span></article>
-    <article class="vc-kpi"><span class="vc-kpi-label">Worst latency</span><strong class="vc-kpi-value">{{ traffic.worst_latency }}<small>ms</small></strong><span class="vc-kpi-note">Maximum observed API duration</span></article>
-    <article class="vc-kpi"><span class="vc-kpi-label">Bot traffic</span><strong class="vc-kpi-value">{{ traffic.bot_share }}<small>%</small></strong><span class="vc-kpi-note">Excluded from visitor charts</span></article>
-    <article class="vc-kpi"><span class="vc-kpi-label">Leads · 30d</span><strong class="vc-kpi-value">{{ traffic.funnel.2.count|default:0 }}</strong><span class="vc-kpi-note">{{ business.lead_conversion }}% of captured leads won</span></article>
-  </section>
+  {% include "admin/vc/kpi_strip.html" %}
 
-  <section class="vc-card" aria-labelledby="vc-traffic-title">
-    <header class="vc-card-head">
-      <div><h2 id="vc-traffic-title">Traffic trend</h2><p>Human pageviews against the previous 14 days</p></div>
-      <span class="vc-metric">{{ traffic.pageviews|intcomma }} pageviews</span>
+  <section class="vcd-card" aria-labelledby="vcd-trend-title">
+    <header class="vcd-card-head">
+      <div><h2 id="vcd-trend-title">Page views, last {{ traffic.range_days }} days</h2><p>Each day compared with the same day in the previous period</p></div>
+      <a class="vcd-link" href="{% url 'admin:scanner_trafficevent_changelist' %}">Event log</a>
     </header>
-    <div class="vc-chart vc-traffic-chart vc-traffic-chart-large">
-      <svg viewBox="0 0 620 178" role="img" aria-label="Pageviews over the last 14 days compared with the previous window">
+    <div class="vc-chart vc-traffic-chart vc-traffic-chart-large{% if not traffic.pageviews %} vc-chart--empty{% endif %}">
+      {% if not traffic.pageviews %}<p class="vc-chart-empty">No page views in this period yet.</p>{% endif %}
+      <svg viewBox="0 0 620 178" role="img" aria-label="Page views per day compared with the previous period">
         <defs>
-          <linearGradient id="vc-traffic-fill-large" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="var(--vc-accent)" stop-opacity="0.28"/>
-            <stop offset="100%" stop-color="var(--vc-accent)" stop-opacity="0.01"/>
+          <linearGradient id="vcd-trend-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--vc-accent)" stop-opacity="0.26"/>
+            <stop offset="100%" stop-color="var(--vc-accent)" stop-opacity="0"/>
           </linearGradient>
         </defs>
         <g class="vc-grid-lines" aria-hidden="true">
           <line x1="34" y1="32" x2="610" y2="32"/><line x1="34" y1="72" x2="610" y2="72"/>
           <line x1="34" y1="112" x2="610" y2="112"/><line x1="34" y1="151" x2="610" y2="151"/>
         </g>
-        <path class="vc-area-fill" d="{{ traffic.area_path }}" fill="url(#vc-traffic-fill-large)"/>
+        <path class="vc-area-fill" d="{{ traffic.area_path }}" fill="url(#vcd-trend-fill)"/>
         <path class="vc-previous-line" d="{{ traffic.previous_path }}" fill="none"/>
         <path class="vc-line" d="{{ traffic.line_path }}" fill="none"/>
         {% for point in traffic.series %}
           <circle class="vc-point" cx="{{ point.x }}" cy="{{ point.y }}" r="2.7">
-            <title>{{ point.label }}: {{ point.pageviews }} pageview{{ point.pageviews|pluralize }} · {{ point.api }} API · previous {{ point.previous }}</title>
+            <title>{{ point.label }}: {{ point.pageviews }} page view{{ point.pageviews|pluralize }}, {{ point.api }} API, previous period {{ point.previous }}</title>
           </circle>
-          {% if point.show_label %}<text class="vc-axis-label" x="{{ point.x }}" y="169" text-anchor="middle">{{ point.label }}</text>{% endif %}
+          {% if point.show_label %}<text class="vc-axis-label" x="{{ point.x }}" y="169" text-anchor="middle">{{ point.short_label|default:point.label }}</text>{% endif %}
         {% endfor %}
       </svg>
     </div>
-    <div class="vc-legend-row">
-      <span><i class="vc-swatch vc-swatch-traffic"></i> Current pageviews</span>
-      <span><i class="vc-swatch vc-swatch-previous"></i> Previous window</span>
-      <span><i class="vc-swatch vc-swatch-api"></i> API requests (same scale)</span>
+    <div class="vcd-legend-row">
+      <span><i class="vcd-swatch vcd-swatch--line vcd-swatch--accent"></i>This period</span>
+      <span><i class="vcd-swatch vcd-swatch--dashed"></i>Previous period</span>
     </div>
   </section>
 
-  <div class="vc-grid vc-grid-charts">
-    <section class="vc-card vc-card-wide" aria-labelledby="vc-hourly-title">
-      <header class="vc-card-head">
-        <div><h2 id="vc-hourly-title">Last 24 hours</h2><p>Hourly human pageviews</p></div>
-        <span class="vc-metric">{{ traffic.hourly_total }} pageviews</span>
+  <section class="vcd-card" aria-labelledby="vcd-heat-title">
+    <header class="vcd-card-head">
+      <div><h2 id="vcd-heat-title">Last 24 hours</h2><p>Page views per hour; darker means busier</p></div>
+      <span class="vcd-card-meta">{{ traffic.hourly_total|intcomma }} views</span>
+    </header>
+    {% if heat %}
+      <ol class="vcd-heat" aria-label="Page views per hour">
+        {% for h in heat %}
+          <li class="vcd-heat-cell vcd-heat--{{ h.level }}" title="{{ h.label }}: {{ h.count }} view{{ h.count|pluralize }}">
+            <span class="vcd-heat-count">{{ h.count }}</span>
+            <span class="vcd-heat-hour">{{ h.short_label }}</span>
+          </li>
+        {% endfor %}
+      </ol>
+      <div class="vcd-heat-scale" aria-hidden="true">Quiet <i class="vcd-heat--1"></i><i class="vcd-heat--2"></i><i class="vcd-heat--3"></i><i class="vcd-heat--4"></i> Busy</div>
+    {% else %}
+      <p class="vcd-empty">No views in the last 24 hours.</p>
+    {% endif %}
+  </section>
+
+  <div class="vcd-grid vcd-grid--3">
+    <section class="vcd-card" aria-labelledby="vcd-paths-title">
+      <header class="vcd-card-head"><div><h2 id="vcd-paths-title">Top pages</h2><p>Most viewed paths</p></div></header>
+      {% include "admin/vc/bar_list.html" with rows=path_rows empty="No page views recorded yet." %}
+    </section>
+    <section class="vcd-card" aria-labelledby="vcd-ref-title">
+      <header class="vcd-card-head"><div><h2 id="vcd-ref-title">Referrers</h2><p>Sites that sent visitors</p></div></header>
+      {% include "admin/vc/bar_list.html" with rows=referrer_rows empty="No external referrers yet. Direct visits are not listed." %}
+    </section>
+    <section class="vcd-card" aria-labelledby="vcd-events-title">
+      <header class="vcd-card-head"><div><h2 id="vcd-events-title">Product actions</h2><p>Scans, upgrade clicks and sign-ups</p></div></header>
+      {% include "admin/vc/bar_list.html" with rows=event_rows empty="No product actions recorded yet." %}
+    </section>
+  </div>
+
+  <div class="vcd-grid vcd-grid--2">
+    <section class="vcd-card" aria-labelledby="vcd-api-title">
+      <header class="vcd-card-head">
+        <div><h2 id="vcd-api-title">API responses</h2><p>Status codes returned by the public API</p></div>
+        <span class="vcd-card-meta">{{ traffic.api_requests|intcomma }} requests</span>
       </header>
-      <div class="vc-chart">
-        <svg viewBox="0 0 600 112" role="img" aria-label="Hourly pageviews for the last 24 hours">
-          <g class="vc-grid-lines" aria-hidden="true">
-            <line x1="8" y1="24" x2="592" y2="24"/><line x1="8" y1="54" x2="592" y2="54"/><line x1="8" y1="84" x2="592" y2="84"/>
-          </g>
-          {% for hour in traffic.hourly %}
-            <rect class="vc-bar vc-bar-hour" x="{{ hour.x }}" y="{{ hour.y }}" width="14" height="{{ hour.height }}" rx="1">
-              <title>{{ hour.label }}: {{ hour.count }} pageview{{ hour.count|pluralize }}</title>
-            </rect>
-            {% if hour.show_label %}<text class="vc-axis-label" x="{{ hour.x|add:7 }}" y="108" text-anchor="middle">{{ hour.short_label }}</text>{% endif %}
+      {% if traffic.status_rows %}
+        <ol class="vcd-bars vcd-bars--status">
+          {% for s in traffic.status_rows %}
+            <li class="vcd-status--{{ s.band }}">
+              <span class="vcd-bar-label"><code>{{ s.code }}</code></span>
+              <span class="vcd-bar-track"><span class="vcd-bar-fill" style="width: {{ s.percent }}%"></span></span>
+              <span class="vcd-bar-count">{{ s.count|intcomma }} <small>{{ s.percent }}%</small></span>
+            </li>
           {% endfor %}
-        </svg>
-      </div>
+        </ol>
+      {% else %}
+        <p class="vcd-empty">No API requests in this period.</p>
+      {% endif %}
+      <dl class="vcd-stats">
+        <div><dt>Average latency</dt><dd>{{ traffic.avg_latency }} ms</dd></div>
+        <div><dt>Slowest</dt><dd>{{ traffic.worst_latency }} ms</dd></div>
+        <div class="{% if traffic.server_errors %}vcd-is-bad{% endif %}"><dt>Server errors</dt><dd>{{ traffic.server_errors }}</dd></div>
+      </dl>
     </section>
 
-    <section class="vc-card" aria-labelledby="vc-status-title">
-      <header class="vc-card-head">
-        <div><h2 id="vc-status-title">API response mix</h2><p>Status codes observed in the window</p></div>
-        <span class="vc-metric">{{ traffic.api_requests|intcomma }} calls</span>
+    <section class="vcd-card" aria-labelledby="vcd-funnel-title">
+      <header class="vcd-card-head">
+        <div><h2 id="vcd-funnel-title">Conversion, 30 days</h2><p>Share of pricing visitors who go on to act</p></div>
+        <a class="vcd-link" href="{% url 'admin:business' %}">Business</a>
       </header>
-      <ul class="vc-status-list">
-        {% for status in traffic.status_rows %}
-          <li class="vc-status-row vc-status-{{ status.band }}">
-            <div class="vc-status-meta"><code>{{ status.code }}</code><span>{{ status.count|intcomma }}</span><b>{{ status.percent }}%</b></div>
-            <div class="vc-status-track"><span style="width: {{ status.percent }}%"></span></div>
-          </li>
-        {% empty %}
-          <li class="vc-empty">No API requests recorded in this window.</li>
-        {% endfor %}
-      </ul>
-      <div class="vc-mini-stats vc-mini-stats-3">
-        <div><span>Average</span><strong>{{ traffic.avg_latency }} ms</strong></div>
-        <div><span>Worst</span><strong>{{ traffic.worst_latency }} ms</strong></div>
-        <div><span>Server errors</span><strong class="{% if traffic.server_errors %}vc-warn-text{% endif %}">{{ traffic.server_errors }}</strong></div>
-      </div>
-    </section>
-  </div>
-
-  <div class="vc-grid vc-grid-charts">
-    <section class="vc-card" aria-labelledby="vc-paths-title">
-      <header class="vc-card-head">
-        <div><h2 id="vc-paths-title">Top paths</h2><p>Most requested public pages</p></div>
-      </header>
-      <div class="vc-table-wrap">
-        <table class="vc-table">
-          <thead><tr><th>Path</th><th class="vc-num">Views</th><th class="vc-num">Unique</th><th>Share</th></tr></thead>
-          <tbody>
-            {% for page in traffic.top_paths %}
-              <tr>
-                <td><code class="vc-path">{{ page.path|truncatechars:46 }}</code></td>
-                <td class="vc-num">{{ page.views|intcomma }}</td>
-                <td class="vc-num">{{ page.unique|intcomma }}</td>
-                <td><div class="vc-inline-track"><span style="width: {{ page.percent }}%"></span></div></td>
-              </tr>
-            {% empty %}<tr><td colspan="4" class="vc-empty">No page traffic recorded yet.</td></tr>{% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="vc-card" aria-labelledby="vc-referrers-title">
-      <header class="vc-card-head">
-        <div><h2 id="vc-referrers-title">Referrers</h2><p>Where visitors came from</p></div>
-      </header>
-      <ul class="vc-rank-list">
-        {% for ref in traffic.referrers %}
-          <li>
-            <div class="vc-rank-meta"><span>{{ ref.label|truncatechars:34 }}</span><span>{{ ref.count|intcomma }}</span></div>
-            <div class="vc-rank-track"><span style="width: {{ ref.percent }}%"></span></div>
-          </li>
-        {% empty %}<li class="vc-empty">Referrer data will appear as external traffic arrives.</li>{% endfor %}
-      </ul>
-    </section>
-  </div>
-
-  <div class="vc-grid vc-grid-panels">
-    <section class="vc-card" aria-labelledby="vc-funnel-title">
-      <header class="vc-card-head">
-        <div><h2 id="vc-funnel-title">Conversion funnel</h2><p>Pricing views to won demand, last 30 days</p></div>
-        <a class="vc-text-link" href="{% url 'admin:business' %}">Revenue view</a>
-      </header>
-      <ul class="vc-funnel">
-        {% for step in traffic.funnel %}
-          <li class="vc-funnel-step vc-funnel-step-{{ forloop.counter }}">
-            <div class="vc-funnel-label"><span>{{ step.label }}</span><strong>{{ step.count|intcomma }}</strong></div>
-            <div class="vc-funnel-track"><span style="width: {{ step.percent }}%"></span></div>
-            <small>{{ step.percent }}% of {{ traffic.funnel_basis }}</small>
-          </li>
-        {% endfor %}
-      </ul>
-    </section>
-
-    <section class="vc-card" aria-labelledby="vc-events-title">
-      <header class="vc-card-head">
-        <div><h2 id="vc-events-title">Product events</h2><p>Tracked conversion and usage actions</p></div>
-        <a class="vc-text-link" href="{% url 'admin:scanner_trafficevent_changelist' %}">Event log</a>
-      </header>
-      <ul class="vc-rank-list">
-        {% for event in traffic.top_events %}
-          <li>
-            <div class="vc-rank-meta"><span>{{ event.name|cut:"_"|title }}</span><span>{{ event.count|intcomma }}</span></div>
-            <div class="vc-rank-track"><span style="width: {{ event.percent }}%"></span></div>
-          </li>
-        {% empty %}<li class="vc-empty">No product events recorded yet.</li>{% endfor %}
-      </ul>
-      <div class="vc-mini-stats vc-mini-stats-3">
-        <div><span>Pricing views</span><strong>{{ traffic.funnel.0.count|default:0 }}</strong></div>
-        <div><span>CTA clicks</span><strong>{{ traffic.funnel.1.count|default:0 }}</strong></div>
-        <div><span>Leads</span><strong>{{ traffic.funnel.2.count|default:0 }}</strong></div>
-      </div>
-    </section>
-  </div>
-
-  <div class="vc-grid vc-grid-panels">
-    <section class="vc-card" aria-labelledby="vc-stream-title">
-      <header class="vc-card-head">
-        <div><h2 id="vc-stream-title">Recent event stream</h2><p>Newest requests recorded by the middleware</p></div>
-      </header>
-      <div class="vc-table-wrap">
-        <table class="vc-table">
-          <thead><tr><th>Time</th><th>Type</th><th>Path</th><th>Status</th><th class="vc-num">Duration</th></tr></thead>
-          <tbody>
-            {% for event in traffic.recent_events %}
-              <tr>
-                <td class="vc-muted">{{ event.created_at|date:"d M H:i:s" }}</td>
-                <td><span class="vc-state vc-state-{{ event.kind }}">{{ event.kind }}</span></td>
-                <td><code class="vc-path">{{ event.name|truncatechars:36 }}</code></td>
-                <td>{{ event.status|default:"—" }}</td>
-                <td class="vc-num">{% if event.duration_ms is not None %}{{ event.duration_ms }} ms{% else %}—{% endif %}</td>
-              </tr>
-            {% empty %}<tr><td colspan="5" class="vc-empty">No events captured yet.</td></tr>{% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section class="vc-card" aria-labelledby="vc-live-title">
-      <header class="vc-card-head">
-        <div><h2 id="vc-live-title">Live activity</h2><p>Newest actions across the deployment</p></div>
-      </header>
-      <ul class="vc-activity">
-        {% for item in activity %}
-          <li class="vc-activity-item vc-activity-{{ item.kind }}">
-            <span class="vc-activity-marker" aria-hidden="true"></span>
-            <div class="vc-activity-body">
-              <div class="vc-activity-meta"><strong>{{ item.title }}</strong><time>{{ item.created_at|date:"d M H:i" }}</time></div>
-              <p>{{ item.detail|truncatechars:100 }}</p>
-            </div>
-          </li>
-        {% empty %}<li class="vc-empty">No activity recorded yet.</li>{% endfor %}
-      </ul>
+      {% include "admin/vc/funnel.html" with steps=traffic.funnel %}
     </section>
   </div>
 </div>

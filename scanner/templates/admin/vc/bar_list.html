@@ -1,0 +1,14 @@
+{% comment %}rows: [{label, count, percent, url?}]{% endcomment %}
+{% if rows %}
+  <ol class="vcd-bars">
+    {% for row in rows %}
+      <li>
+        <span class="vcd-bar-label">{% if row.url %}<a href="{{ row.url }}">{{ row.label }}</a>{% else %}{{ row.label }}{% endif %}</span>
+        <span class="vcd-bar-track"><span class="vcd-bar-fill" style="width: {{ row.percent|default:0 }}%"></span></span>
+        <span class="vcd-bar-count">{{ row.count }}</span>
+      </li>
+    {% endfor %}
+  </ol>
+{% else %}
+  <p class="vcd-empty">{{ empty|default:"Nothing recorded in this period yet." }}</p>
+{% endif %}

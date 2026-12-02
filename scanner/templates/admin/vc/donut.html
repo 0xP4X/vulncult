@@ -1,0 +1,21 @@
+{% comment %}Params: segments [{label,count,color,dash,gap,offset}], radius, total, unit, aria, extra (legend value key: 'mrr' or 'percent').{% endcomment %}
+<div class="vcd-donut-wrap">
+  <svg class="vcd-donut" viewBox="0 0 120 120" role="img" aria-label="{{ aria }}">
+    <circle class="vc-donut-track" cx="60" cy="60" r="{{ radius }}" fill="none" stroke-width="12"/>
+    {% for s in segments %}
+      <circle class="vc-donut-segment" cx="60" cy="60" r="{{ radius }}" fill="none" stroke="{{ s.color }}" stroke-width="12"
+              stroke-dasharray="{{ s.dash }} {{ s.gap }}" stroke-dashoffset="{{ s.offset }}" transform="rotate(-90 60 60)">
+        <title>{{ s.label }}: {{ s.count }}</title>
+      </circle>
+    {% endfor %}
+    <text class="vc-donut-value" x="60" y="58" text-anchor="middle">{{ total }}</text>
+    <text class="vc-donut-label" x="60" y="73" text-anchor="middle">{{ unit }}</text>
+  </svg>
+  <ul class="vcd-legend">
+    {% for s in segments %}
+      <li><span class="vcd-legend-dot" style="background: {{ s.color }}"></span><span class="vcd-legend-name">{{ s.label }}</span><span class="vcd-legend-value">{{ s.count }}</span>{% if extra == 'mrr' %}<span class="vcd-legend-extra">${{ s.mrr|floatformat:0 }}/mo</span>{% elif extra == 'percent' %}<span class="vcd-legend-extra">{{ s.percent }}%</span>{% endif %}</li>
+    {% empty %}
+      <li class="vcd-empty">{{ empty }}</li>
+    {% endfor %}
+  </ul>
+</div>

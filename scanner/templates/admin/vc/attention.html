@@ -1,0 +1,27 @@
+<section class="vcd-card vcd-attention" aria-labelledby="vcd-attention-title">
+  <header class="vcd-card-head">
+    <h2 id="vcd-attention-title">Needs attention</h2>
+    <span class="vcd-card-meta">{% if attention %}{{ attention|length }} item{{ attention|length|pluralize }}{% else %}Nothing waiting{% endif %}</span>
+  </header>
+  {% if attention %}
+    <ul class="vcd-attention-list">
+      {% for item in attention %}
+        <li>
+          <a href="{{ item.url }}" class="vcd-attention-item vcd-tone--{{ item.tone }}">
+            <span class="vcd-attention-icon"><i class="ph {{ item.icon }}" aria-hidden="true"></i></span>
+            <span class="vcd-attention-body">
+              <span class="vcd-attention-title">{{ item.title }}</span>
+              <span class="vcd-attention-detail">{{ item.detail }}</span>
+            </span>
+            <span class="vcd-attention-count">{{ item.count }}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="vcd-allclear">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><path d="M15 24.5l6 6 12-13"/></svg>
+      <p><strong>All clear.</strong> No past-due accounts, unpaid invoices, waiting leads or failed assessments.</p>
+    </div>
+  {% endif %}
+</section>

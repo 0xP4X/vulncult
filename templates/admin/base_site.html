@@ -37,17 +37,19 @@
 {% block responsive %}
   {{ block.super }}
   <link rel="stylesheet" href="{% static 'admin/phosphor/style.css' %}">
-  <link rel="stylesheet" href="{% static 'admin/vulncult-admin.css' %}?v=2026-12-02i">
+  <link rel="stylesheet" href="{% static 'admin/vulncult-admin.css' %}?v=2026-12-02p">
 {% endblock %}
 
 {% block bodyclass %}vc-admin{% endblock %}
 
 {% block nav-global %}
-  <div class="vc-global-links">
-    <a href="{% url 'admin:index' %}"><i class="ph ph-squares-four" aria-hidden="true"></i>Dashboard</a>
-    <a href="{% url 'admin:business' %}"><i class="ph ph-chart-line-up" aria-hidden="true"></i>Business</a>
-    <a href="{% url 'admin:traffic' %}"><i class="ph ph-pulse" aria-hidden="true"></i>Traffic</a>
-    <a href="{% url 'admin-ops-chat' %}"><i class="ph ph-chats-circle" aria-hidden="true"></i>Chat</a>
+  {% with current=request.resolver_match.url_name %}
+  <nav class="vc-global-links" aria-label="Dashboards">
+    <a href="{% url 'admin:index' %}"{% if current == 'index' %} aria-current="page"{% endif %}><i class="ph ph-gauge" aria-hidden="true"></i>Operations</a>
+    <a href="{% url 'admin:business' %}"{% if current == 'business' %} aria-current="page"{% endif %}><i class="ph ph-currency-circle-dollar" aria-hidden="true"></i>Business</a>
+    <a href="{% url 'admin:traffic' %}"{% if current == 'traffic' %} aria-current="page"{% endif %}><i class="ph ph-chart-line-up" aria-hidden="true"></i>Traffic</a>
+    <a href="{% url 'admin-ops-chat' %}"{% if current == 'admin-ops-chat' %} aria-current="page"{% endif %}><i class="ph ph-chats-circle" aria-hidden="true"></i>Team chat</a>
     <a href="/" target="_blank" rel="noreferrer"><i class="ph ph-arrow-square-out" aria-hidden="true"></i>Public site</a>
-  </div>
+  </nav>
+  {% endwith %}
 {% endblock %}

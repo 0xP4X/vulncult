@@ -1,0 +1,15 @@
+{% if activity %}
+  <ol class="vcd-feed">
+    {% for item in activity %}
+      <li class="vcd-feed-item vcd-feed--{{ item.kind }}">
+        <span class="vcd-feed-dot" aria-hidden="true"></span>
+        <div>
+          <p class="vcd-feed-title"><strong>{{ item.title }}</strong><time datetime="{{ item.created_at|date:'c' }}" title="{{ item.created_at|date:'d M Y H:i' }}">{{ item.created_at|timesince }} ago</time></p>
+          {% if item.detail %}<p class="vcd-feed-detail">{{ item.detail|truncatechars:110 }}</p>{% endif %}
+        </div>
+      </li>
+    {% endfor %}
+  </ol>
+{% else %}
+  <p class="vcd-empty">No activity recorded yet. Leads, payments, assessments and chat messages appear here as they happen.</p>
+{% endif %}

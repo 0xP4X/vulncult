@@ -1,0 +1,8 @@
+{% comment %}Shared header for the three dashboards. Params: active, title, lede.{% endcomment %}
+<header class="vcd-head">
+  <div class="vcd-head-text">
+    <p class="vcd-head-date"><time datetime="{% now 'Y-m-d' %}">{% now "l j F Y" %}</time></p>
+    <h1>{{ title }}</h1>
+    <p class="vcd-head-lede">{{ lede }}</p>
+  </div>
+</header>

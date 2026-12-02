@@ -1824,12 +1824,13 @@ class AdminExperienceTests(TestCase):
         )
         response = self.client.get("/admin/", HTTP_HOST="localhost")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Command center")
-        self.assertContains(response, "Advisory severity")
-        self.assertContains(response, "CVE-2099-7001")
+        self.assertContains(response, "<h1>Operations</h1>", html=True)
+        self.assertContains(response, "Intelligence coverage")
+        # The unchecked known-exploited CVE is surfaced as work to do.
+        self.assertContains(response, "Known-exploited CVEs without a detection check")
         self.assertContains(response, "vulncult-admin.css")
-        self.assertContains(response, "Booked MRR")
-        self.assertContains(response, "Live activity")
+        self.assertContains(response, "Monthly recurring revenue")
+        self.assertContains(response, "Recent activity")
 
     def test_business_control_renders_revenue_and_pipeline(self) -> None:
         plan = Plan.objects.get(slug="business")
@@ -1859,10 +1860,11 @@ class AdminExperienceTests(TestCase):
         BillingRecord.objects.create(amount="79.00", description="Business monthly", paid_on="2026-10-01")
         response = self.client.get("/admin/business/", HTTP_HOST="localhost")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Business control")
-        self.assertContains(response, "Revenue funnel")
+        self.assertContains(response, "<h1>Business</h1>", html=True)
+        self.assertContains(response, "Sales pipeline")
         self.assertContains(response, "Compilers Inc")
-        self.assertContains(response, "Plan performance")
+        self.assertContains(response, "Grace Hopper")
+        self.assertContains(response, "$79")
 
     def test_traffic_control_renders_usage_and_events(self) -> None:
         TrafficEvent.objects.create(
@@ -1880,9 +1882,10 @@ class AdminExperienceTests(TestCase):
         )
         response = self.client.get("/admin/traffic/", HTTP_HOST="localhost")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Traffic and usage control")
+        self.assertContains(response, "<h1>Traffic</h1>", html=True)
         self.assertContains(response, "/pricing")
-        self.assertContains(response, "API response mix")
+        self.assertContains(response, "API responses")
+        self.assertContains(response, "vcd-heat-cell")
 
     def test_chat_persists_messages_and_serializes_api(self) -> None:
         page = self.client.get("/admin/ops-chat/", HTTP_HOST="localhost")

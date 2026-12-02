@@ -92,28 +92,49 @@ class VulnCultAdminSite(AdminSite):
         return TemplateResponse(request, template, context)
 
     def index(self, request, extra_context=None):
+        from .admin_dashboards import needs_attention, overview_kpis
+
+        security = dashboard_context()
+        business = business_snapshot()
+        traffic = traffic_snapshot()
         context = {
-            **dashboard_context(),
-            "business": business_snapshot(),
-            "traffic": traffic_snapshot(),
+            **security,
+            "business": business,
+            "traffic": traffic,
             "activity": activity_feed(10),
+            "kpis": overview_kpis(business, traffic, security.get("dashboard", {})),
+            "attention": needs_attention(),
             **(extra_context or {}),
         }
         return self._render(request, self.index_template, "Dashboard", **context)
 
     def business(self, request, extra_context=None):
+        from .admin_dashboards import business_kpis
+
+        business = business_snapshot()
         context = {
             **dashboard_context(),
-            "business": business_snapshot(),
+            "business": business,
+            "traffic": traffic_snapshot(),
+            "kpis": business_kpis(business),
             "activity": activity_feed(10),
             **(extra_context or {}),
         }
         return self._render(request, "admin/business.html", "Business", **context)
 
     def traffic(self, request, extra_context=None):
+        from .admin_dashboards import bar_rows, hourly_heat, traffic_kpis
+
+        traffic = traffic_snapshot()
         context = {
             **dashboard_context(),
-            "traffic": traffic_snapshot(),
+            "traffic": traffic,
+            "kpis": traffic_kpis(traffic),
+            "heat": hourly_heat(traffic.get("hourly", [])),
+            "path_rows": bar_rows(traffic.get("top_paths", []), "path", "views"),
+            "referrer_rows": bar_rows(traffic.get("referrers", []), "label"),
+            "event_rows": bar_rows(traffic.get("top_events", []), "name"),
+            "status_bar_rows": bar_rows(traffic.get("status_rows", []), "code"),
             "activity": activity_feed(10),
             **(extra_context or {}),
         }

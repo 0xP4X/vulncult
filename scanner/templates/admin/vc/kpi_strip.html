@@ -1,0 +1,20 @@
+<section class="vcd-kpis" aria-label="Key figures">
+  {% for k in kpis %}
+    <{% if k.url %}a href="{{ k.url }}"{% else %}div{% endif %} class="vcd-kpi">
+      <span class="vcd-kpi-label">{{ k.label }}</span>
+      <span class="vcd-kpi-row">
+        <strong class="vcd-kpi-value">{{ k.value }}</strong>
+        {% if k.delta %}<span class="vcd-delta vcd-delta--{{ k.tone }}" title="Change vs previous period">{% if k.tone == 'good' %}▲{% elif k.tone == 'bad' %}▼{% endif %} {{ k.delta }}</span>{% endif %}
+      </span>
+      {% if k.spark %}
+        <svg class="vcd-spark" viewBox="0 0 {{ k.spark.width }} {{ k.spark.height }}" preserveAspectRatio="none" aria-hidden="true">
+          <path class="vcd-spark-area" d="{{ k.spark.area }}"/>
+          <path class="vcd-spark-line" d="{{ k.spark.line }}"/>
+        </svg>
+      {% else %}
+        <span class="vcd-spark vcd-spark--empty" aria-hidden="true"></span>
+      {% endif %}
+      {% if k.detail %}<span class="vcd-kpi-detail">{{ k.detail }}</span>{% endif %}
+    </{% if k.url %}a{% else %}div{% endif %}>
+  {% endfor %}
+</section>
