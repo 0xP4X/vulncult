@@ -74,7 +74,54 @@ export interface ScanSummary {
   target: ScanTarget;
 }
 
+export interface LedgerInfo {
+  seq: number;
+  entry_hash: string;
+  recorded_at: string;
+  key_id: string;
+  shared: boolean;
+  verify_url: string | null;
+  can_share: boolean;
+  checkpointed: boolean;
+}
+
+export interface LedgerReceipt {
+  format: string;
+  seq: number;
+  entry_hash: string;
+  body: string;
+  signature: string;
+  key_id: string;
+  public_key: string;
+  algorithm: string;
+}
+
+export interface LedgerStatement {
+  type: string;
+  run_id: string;
+  target: string;
+  host: string;
+  profile: string;
+  scanned_at: string;
+  finished_at: string;
+  schema_version: string;
+  engine_version: string;
+  result: { risk: string; severity_counts: Record<string, number>; checks: Record<string, [string, string]> };
+  report_sha256: string;
+}
+
+export interface LedgerVerification {
+  valid: boolean;
+  checks: { name: string; ok: boolean | null; detail: string }[];
+  statement?: LedgerStatement;
+  seq?: number;
+  recorded_at?: string;
+  checkpoint?: { seq: number; head: string; created_at: string } | null;
+}
+
 export interface Run {
+  /** Present for the author and their teammates once the report is in the security ledger. */
+  ledger?: LedgerInfo | null;
   id: string;
   created_at: string;
   finished_at: string;

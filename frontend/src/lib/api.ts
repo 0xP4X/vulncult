@@ -1,4 +1,7 @@
 import type {
+  LedgerInfo,
+  LedgerReceipt,
+  LedgerVerification,
   AccountAnalytics,
   AccountResponse,
   AdvisoryDetail,
@@ -225,6 +228,16 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   run: (id: string) => request<Run>(`/api/runs/${encodeURIComponent(id)}`),
+  runLedger: (id: string) =>
+    request<{ entry: LedgerInfo | null; receipt?: LedgerReceipt }>(`/api/runs/${encodeURIComponent(id)}/ledger`),
+  shareRunProof: (id: string) =>
+    request<{ entry: LedgerInfo }>(`/api/runs/${encodeURIComponent(id)}/ledger`, { method: 'POST', body: '{}' }),
+  withdrawRunProof: (id: string) =>
+    request<{ entry: LedgerInfo }>(`/api/runs/${encodeURIComponent(id)}/ledger`, { method: 'DELETE' }),
+  ledgerReceipt: (token: string) =>
+    request<{ receipt: LedgerReceipt; verification: LedgerVerification; shared_at: string | null; verify_url: string }>(
+      `/api/ledger/receipts/${encodeURIComponent(token)}`,
+    ),
   search: (query: string, limit = 20, offset = 0) => {
     const params = new URLSearchParams({
       q: query,

@@ -70,6 +70,16 @@ const covers: Record<string, ReactNode> = {
     </>
   ),
   // Authorized boundary
+  // Linked ledger entries ending in a signed seal
+  'verify-proof': (
+    <>
+      <rect className="dc-line" x="14" y="24" width="18" height="16" rx="2" />
+      <rect className="dc-line" x="42" y="24" width="18" height="16" rx="2" />
+      <path className="dc-line" d="M32 32h10M60 32h10" />
+      <circle className="dc-fill dc-accent" cx="86" cy="32" r="14" />
+      <path className="dc-accent" d="M80 32l4 4 8-8" />
+    </>
+  ),
   'responsible-use': (
     <>
       <rect className="dc-line" x="22" y="8" width="76" height="48" rx="4" strokeDasharray="3 3" />

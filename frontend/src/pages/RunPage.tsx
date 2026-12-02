@@ -6,6 +6,7 @@ import { Container } from '../components/ui/Container';
 import { ButtonLink } from '../components/ui/Button';
 import { Spinner } from '../components/ui/Spinner';
 import { ReportView } from '../components/ReportView';
+import { LedgerProof } from '../components/LedgerProof';
 
 export function RunPage() {
   const { id = '' } = useParams();
@@ -57,7 +58,10 @@ export function RunPage() {
               </ButtonLink>
             </div>
           ) : run.data ? (
-            <ReportView run={run.data} />
+            <>
+              <ReportView run={run.data} />
+              {run.data.ledger ? <LedgerProof runId={run.data.id} ledger={run.data.ledger} /> : null}
+            </>
           ) : null}
         </div>
       </Container>

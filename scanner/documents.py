@@ -51,6 +51,12 @@ DOCUMENTS: tuple[dict[str, object], ...] = (
         "order": 60,
     },
     {
+        "slug": "verify-proof",
+        "title": "Verify a proof of assessment",
+        "category": "Trust",
+        "order": 65,
+    },
+    {
         "slug": "responsible-use",
         "title": "Responsible use",
         "category": "Operations",
@@ -75,6 +81,7 @@ CATEGORIES: tuple[str, ...] = (
     "Product",
     "API",
     "AI and MCP",
+    "Trust",
     "Operations",
     "CLI",
 )

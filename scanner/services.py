@@ -475,6 +475,10 @@ def save_run(report: dict[str, Any], max_runs: int | None = None, owner=None) ->
         for stale_id in stale_ids:
             remove_run(stale_id)
     index_run(run)
+    if owner is not None and getattr(owner, "pk", None):
+        from scanner.ledger import record_run
+
+        record_run(run)
     return run
 
 

@@ -1573,3 +1573,67 @@ class Asset(models.Model):
 
     def __str__(self) -> str:
         return f"{self.hostname} [{self.latest_risk}]"
+
+
+
+class LedgerKey(models.Model):
+    """A public signing key of the security ledger. Kept forever so old receipts stay verifiable."""
+
+    key_id = models.CharField(max_length=32, primary_key=True)
+    algorithm = models.CharField(max_length=16, default="Ed25519")
+    public_key = models.CharField(max_length=128, help_text="Raw public key, base64url")
+    created_at = models.DateTimeField(auto_now_add=True)
+    retired_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.algorithm} {self.key_id}"
+
+
+class LedgerEntry(models.Model):
+    """One signed, hash-chained statement about an assessment.
+
+    ``body`` is the exact canonical JSON that was hashed and signed. Entries are
+    never updated or deleted; they outlive the report they describe.
+    """
+
+    seq = models.PositiveBigIntegerField(primary_key=True)
+    entry_hash = models.CharField(max_length=64, unique=True)
+    prev_hash = models.CharField(max_length=64)
+    body = models.TextField()
+    signature = models.CharField(max_length=128)
+    key = models.ForeignKey(LedgerKey, on_delete=models.PROTECT, related_name="entries")
+    recorded_at = models.DateTimeField()
+    run_id = models.CharField(max_length=64, db_index=True)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    host = models.CharField(max_length=255, db_index=True)
+    share_token = models.CharField(max_length=64, null=True, blank=True, unique=True)
+    shared_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-seq"]
+        verbose_name_plural = "ledger entries"
+
+    def __str__(self) -> str:
+        return f"#{self.seq} {self.host}"
+
+
+class LedgerCheckpoint(models.Model):
+    """A signed statement of the chain head at a point in time, published openly."""
+
+    seq = models.PositiveBigIntegerField(unique=True, help_text="Last entry covered")
+    head_hash = models.CharField(max_length=64)
+    body = models.TextField()
+    signature = models.CharField(max_length=128)
+    key = models.ForeignKey(LedgerKey, on_delete=models.PROTECT, related_name="checkpoints")
+    created_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ["-seq"]
+
+    def __str__(self) -> str:
+        return f"checkpoint {self.seq}"

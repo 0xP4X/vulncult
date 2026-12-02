@@ -277,6 +277,9 @@ REQUIRE_VERIFIED_EMAIL = env_bool("VV_REQUIRE_VERIFIED_EMAIL", ENVIRONMENT == "p
 
 SERVICE_NAME = os.environ.get("VV_SERVICE_NAME", "vulncult.com")
 SERVICE_VERSION = os.environ.get("VV_SERVICE_VERSION", "2.0.0")
+# Security ledger signing key: base64url of a 32-byte Ed25519 seed. When empty,
+# a key is derived from SECRET_KEY (see scanner/ledger.py).
+LEDGER_SIGNING_KEY = os.environ.get("VV_LEDGER_SIGNING_KEY", "")
 TRUST_PROXY = env_bool("VV_TRUST_PROXY", False)
 ANALYTICS_ENABLED = env_bool("VV_ANALYTICS_ENABLED", True)
 ANALYTICS_REQUIRE_CONSENT = env_bool("VV_ANALYTICS_REQUIRE_CONSENT", True)

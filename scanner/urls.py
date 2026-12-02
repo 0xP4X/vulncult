@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.urls import path, include
 
-from scanner import accounts, api_v1, assessments, asset_views, enterprise_views, organizations, payments, sso_views, views
+from scanner import accounts, api_v1, assessments, asset_views, enterprise_views, ledger_views, organizations, payments, sso_views, views
 
 urlpatterns = [
     path("health", views.health, name="health"),
@@ -127,6 +127,14 @@ urlpatterns = [
     path("v1/runs/<str:run_id>", api_v1.run_detail, name="v1-run-detail"),
     path("v1/usage", api_v1.usage, name="v1-usage"),
     path("runs", views.runs, name="runs"),
+    # Security ledger (scanner/ledger.py)
+    path("ledger/keys", ledger_views.keys, name="ledger-keys"),
+    path("ledger/checkpoints", ledger_views.checkpoints, name="ledger-checkpoints"),
+    path("ledger/head", ledger_views.head, name="ledger-head"),
+    path("ledger/verify", ledger_views.verify, name="ledger-verify"),
+    path("ledger/receipts/<str:token>", ledger_views.shared_receipt, name="ledger-receipt"),
+    path("runs/<str:run_id>/ledger", ledger_views.run_entry, name="run-ledger"),
+    path("runs/<str:run_id>/signed-report", ledger_views.run_signed_report, name="run-signed-report"),
     path("runs/<str:run_id>/brief", views.run_brief, name="run-brief"),
     path("runs/<str:run_id>/pdf", views.run_pdf, name="run-pdf"),
     path("runs/<str:run_id>", views.run_detail, name="run-detail"),

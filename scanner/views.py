@@ -858,6 +858,16 @@ def run_detail(request: HttpRequest, run_id: str) -> JsonResponse:
     payload = report_for_viewer(
         report, request.user, owned=owned
     )
+    if owned and run.owner_id:
+        from scanner.ledger_views import entry_public
+        from scanner.models import LedgerEntry
+
+        entry = LedgerEntry.objects.filter(run_id=str(run.id)).first()
+        payload["ledger"] = (
+            entry_public(entry, can_share=bool(request.user.is_authenticated and request.user.pk == run.owner_id))
+            if entry
+            else None
+        )
     response = JsonResponse(payload)
     response["Cache-Control"] = "no-store"
     response["X-Robots-Tag"] = "noindex, nofollow"

@@ -36,6 +36,9 @@ class Command(BaseCommand):
             if now - last_schedule_poll >= schedule_interval:
                 executed = process_due_schedules()
                 last_schedule_poll = now
+                from scanner.ledger import maybe_checkpoint
+
+                maybe_checkpoint()
                 if executed:
                     self.stdout.write(f"Executed {executed} scheduled scan(s).")
             if options["once"]:

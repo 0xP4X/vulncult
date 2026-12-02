@@ -93,6 +93,9 @@ const LegalDocumentPage = lazy(() =>
 const TrustPage = lazy(() =>
   import('./pages/TrustPage').then((module) => ({ default: module.TrustPage })),
 );
+const VerifyPage = lazy(() =>
+  import('./pages/VerifyPage').then((module) => ({ default: module.VerifyPage })),
+);
 const RunPage = lazy(() =>
   import('./pages/RunPage').then((module) => ({ default: module.RunPage })),
 );
@@ -139,6 +142,7 @@ export default function App() {
         <Route path="legal/:slug" element={<LegalDocumentPage />} />
         <Route path="trust" element={<TrustPage />} />
         <Route path="runs/:id" element={<RunPage />} />
+        <Route path="verify/:token" element={<VerifyPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
