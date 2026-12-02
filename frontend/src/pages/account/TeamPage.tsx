@@ -4,9 +4,11 @@ import { api } from '../../lib/api';
 import type { OrganizationMember } from '../../lib/types';
 import { cn } from '../../lib/utils';
 import { Button, ButtonLink } from '../../components/ui/Button';
-import { PageHeader } from '../../components/account/Cards';
+import { Card, EmptyState, PageHeader } from '../../components/account/Cards';
 import { useAccount } from './AccountLayout';
 import { AccountLoading } from './AccountLoading';
+import { Notice } from '../../components/ui/Notice';
+import { DashboardIcon } from '../../components/account/DashboardIcon';
 
 type Mode = 'invite' | 'edit';
 
@@ -70,195 +72,237 @@ export function TeamPage({ organization, memberships, currentUserId, currentUser
 
   if (!org) {
     return (
-      <>
-          <PageHeader title="Team members" description="Manage who has access to your organization and their permissions." />
-          <div className="mt-6 rounded-sm border border-line bg-surface p-6 text-center">
-            <p className="mb-5 text-[0.82rem] text-muted">
-              You don't have an organization yet. Create one to start managing team members.
-            </p>
-            <ButtonLink to="/account/organization" variant="primary">
+      <div className="space-y-5">
+        <PageHeader title="Team members" description="Invite colleagues and decide what each of them can do." />
+        <Card>
+          <EmptyState art="team" title="Create an organization first" body="Teams live inside an organization. Create one, then invite people by email.">
+            <ButtonLink to="/account/organization" size="sm">
               Create organization
             </ButtonLink>
-          </div>
-      </>
+          </EmptyState>
+        </Card>
+      </div>
     );
   }
 
+  const active = members.filter((m) => m.status === 'active').length;
+  const pending = members.filter((m) => m.status === 'pending').length;
+
   return (
-    <>
-        <PageHeader title="Team members" description="Manage who has access to your organization and their permissions." />
+    <div className="space-y-5">
+      <PageHeader
+        title="Team members"
+        description={`${org.name}: ${active} active${pending ? `, ${pending} invited` : ''}.`}
+        actions={
+          canManage && mode !== 'invite' ? (
+            <Button size="sm" onClick={() => setMode('invite')}>
+              <DashboardIcon name="UserPlus" className="h-4 w-4" />
+              Invite member
+            </Button>
+          ) : null
+        }
+      />
 
-        <div className="mt-6 rounded-sm border border-line bg-surface p-6">
-          <div className="mb-6 flex items-center justify-between">
-            <h2 className="text-[0.9rem] font-semibold text-ink">Members</h2>
-            {canManage ? <Button onClick={() => setMode('invite')}>Invite member</Button> : null}
-          </div>
+      {error ? <Notice tone="error">{error}</Notice> : null}
 
-          {error ? (
-            <div className="mb-4 rounded-sm border border-red-200 bg-red-50/60 px-4 py-3 text-[0.82rem] text-red-700 dark:border-red-500/25 dark:bg-red-500/[0.07] dark:text-red-300">
-              {error}
-            </div>
-          ) : null}
-
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_17rem]">
+        <Card>
           {mode === 'invite' && canManage ? (
-            <div className="mb-6 rounded-sm border border-line bg-surface-soft p-4">
-              <h3 className="mb-3 text-[0.84rem] font-medium text-ink">Invite new member</h3>
-              <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+            <form
+              className="grid gap-3 border-b border-line bg-surface-soft/50 p-4 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:items-end"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (email) inviteMutation.mutate({ email, role });
+              }}
+            >
+              <label className="block">
+                <span className="text-[0.78rem] font-medium text-ink">Email</span>
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="member@example.com"
-                  className="h-9 rounded-sm border border-line bg-surface px-3 text-[0.82rem] text-ink outline-none transition focus:border-brand-400"
+                  placeholder="colleague@company.com"
+                  autoFocus
+                  className="mt-1 h-9 w-full rounded-sm border border-line bg-surface px-3 text-[0.82rem] text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15"
                 />
+              </label>
+              <label className="block">
+                <span className="text-[0.78rem] font-medium text-ink">Role</span>
                 <select
                   value={role}
-                  onChange={(e) => setRole(e.target.value as 'owner' | 'admin' | 'member' | 'viewer')}
-                  className="h-9 rounded-sm border border-line bg-surface px-3 text-[0.82rem] text-ink outline-none transition focus:border-brand-400"
+                  onChange={(e) => setRole(e.target.value as Role)}
+                  className="mt-1 h-9 w-full rounded-sm border border-line bg-surface px-2.5 text-[0.82rem] text-ink outline-none focus:border-brand-400"
                 >
-                  <option value="member">Member</option>
-                  <option value="admin">Admin</option>
-                  <option value="viewer">Viewer</option>
-                  <option value="owner">Owner</option>
+                  {(['member', 'admin', 'viewer', 'owner'] as Role[]).map((value) => (
+                    <option key={value} value={value}>
+                      {roleInfo[value].label}
+                    </option>
+                  ))}
                 </select>
-                <div className="flex gap-2">
-                  <Button variant="secondary" onClick={() => setMode('edit')}>
-                    Cancel
-                  </Button>
-                  <Button
-                    onClick={() => inviteMutation.mutate({ email, role })}
-                    disabled={inviteMutation.isPending || !email}
-                  >
-                    {inviteMutation.isPending ? 'Inviting…' : 'Send invite'}
-                  </Button>
-                </div>
+              </label>
+              <div className="flex gap-2">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setMode('edit')}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={inviteMutation.isPending || !email}>
+                  {inviteMutation.isPending ? 'Sending…' : 'Send invite'}
+                </Button>
               </div>
-            </div>
+              <p className="text-[0.74rem] text-muted sm:col-span-3">{roleInfo[role].can}</p>
+            </form>
           ) : null}
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead>
-                <tr className="border-b border-line">
-                  <th className="pb-3 pr-4 text-left text-[0.72rem] font-semibold text-muted">Member</th>
-                  <th className="pb-3 pr-4 text-left text-[0.72rem] font-semibold text-muted">Role</th>
-                  <th className="pb-3 pr-4 text-left text-[0.72rem] font-semibold text-muted">Status</th>
-                  <th className="pb-3 text-right text-[0.72rem] font-semibold text-muted"></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line/50">
-                {members.map((member) => (
-                  <tr key={member.id} className="hover:bg-surface-soft/50">
-                    <td className="py-4 pr-4">
-                      <div>
-                        <p className="truncate font-medium text-ink">
-                          {member.user.name || member.user.email}
-                          {member.userId === currentUser ? (
-                            <span className="ml-1 text-[0.7rem] text-muted">(you)</span>
-                          ) : null}
-                        </p>
-                        <p className="max-w-[220px] truncate text-[0.78rem] text-muted">{member.user.email}</p>
-                      </div>
-                    </td>
-                    <td className="py-4 pr-4">
-                      {editingId === member.id && canManage ? (
-                        <select
-                          value={editingRole}
-                          onChange={(e) => setEditingRole(e.target.value as 'owner' | 'admin' | 'member' | 'viewer')}
-                          className="h-8 w-36 rounded-sm border border-line bg-surface px-2.5 py-1.5 text-sm font-medium text-ink outline-none focus:border-brand-400"
-                        >
-                          <option value="owner">Owner</option>
-                          <option value="admin">Admin</option>
-                          <option value="member">Member</option>
-                          <option value="viewer">Viewer</option>
-                        </select>
-                      ) : (
-                        <span
-                          className={cn(
-                            'inline-flex items-center rounded-sm px-2 py-0.5 text-[0.75rem] font-medium',
-                            member.role === 'owner' && 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-                            member.role === 'admin' && 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300',
-                            member.role === 'member' && 'bg-green-50 text-green-700 dark:bg-green-500/15 dark:text-green-300',
-                            member.role === 'viewer' && 'bg-muted text-muted dark:bg-white/5 dark:text-muted',
-                          )}
-                        >
-                          {member.role.charAt(0).toUpperCase() + member.role.slice(1)}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-4 pr-4">
-                      <span
-                        className={cn(
-                          'inline-flex items-center rounded-sm px-2 py-0.5 text-[0.6875rem] font-medium',
-                          member.status === 'active' && 'bg-green-50 text-green-700 dark:bg-green-500/15 dark:text-green-300',
-                          member.status === 'pending' && 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-                          member.status === 'revoked' && 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300',
-                        )}
+          {members.length ? (
+            <ul className="divide-y divide-line">
+              {members.map((member) => {
+                const you = member.userId === currentUser;
+                const editing = editingId === member.id && canManage;
+                return (
+                  <li key={member.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+                    <Avatar name={member.user.name || member.user.email} muted={member.status !== 'active'} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[0.85rem] font-medium text-ink">
+                        {member.user.name || member.user.email}
+                        {you ? <span className="ml-1.5 text-[0.72rem] font-normal text-muted">you</span> : null}
+                      </p>
+                      <p className="flex items-center gap-1.5 truncate text-[0.75rem] text-muted">
+                        <span className="size-1.5 shrink-0 rounded-full" style={{ background: statusColor[member.status] ?? 'var(--line-strong)' }} aria-hidden="true" />
+                        {member.status === 'pending' ? 'Invite sent' : member.status === 'revoked' ? 'Access removed' : 'Active'}
+                        <span aria-hidden="true">·</span>
+                        <span className="truncate">{member.user.email}</span>
+                      </p>
+                    </div>
+                    {editing ? (
+                      <select
+                        value={editingRole}
+                        onChange={(e) => setEditingRole(e.target.value as Role)}
+                        aria-label={`Role for ${member.user.email}`}
+                        className="h-8 rounded-sm border border-line bg-surface px-2 text-[0.8rem] text-ink outline-none focus:border-brand-400"
                       >
-                        {member.status.charAt(0).toUpperCase() + member.status.slice(1)}
-                      </span>
-                    </td>
-                    <td className="py-4 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        {canManage && member.userId !== currentUser ? (
+                        {(['owner', 'admin', 'member', 'viewer'] as Role[]).map((value) => (
+                          <option key={value} value={value}>
+                            {roleInfo[value].label}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <RolePill role={member.role as Role} />
+                    )}
+                    {canManage && !you ? (
+                      <div className="flex items-center gap-1">
+                        {editing ? (
                           <>
-                            {editingId === member.id ? (
-                              <>
-                                <Button
-                                  variant="secondary"
-                                  size="sm"
-                                  onClick={() => updateMutation.mutate({ id: member.id, role: editingRole })}
-                                  disabled={updateMutation.isPending}
-                                >
-                                  Save
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setEditingId(null)}
-                                  disabled={updateMutation.isPending}
-                                >
-                                  Cancel
-                                </Button>
-                              </>
-                            ) : (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  setEditingId(member.id);
-                                  setEditingRole(member.role);
-                                }}
-                                disabled={updateMutation.isPending}
-                              >
-                                Edit
-                              </Button>
-                            )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => removeMutation.mutate(member.id)}
-                              disabled={removeMutation.isPending}
-                            >
-                              Remove
+                            <Button size="sm" variant="secondary" onClick={() => updateMutation.mutate({ id: member.id, role: editingRole })} disabled={updateMutation.isPending}>
+                              Save
+                            </Button>
+                            <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>
+                              Cancel
                             </Button>
                           </>
-                        ) : null}
+                        ) : (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setEditingId(member.id);
+                                setEditingRole(member.role as Role);
+                              }}
+                            >
+                              Change role
+                            </Button>
+                            <button
+                              type="button"
+                              aria-label={`Remove ${member.user.email}`}
+                              disabled={removeMutation.isPending}
+                              onClick={() => {
+                                if (window.confirm(`Remove ${member.user.email} from ${org.name}? They lose access immediately.`)) {
+                                  removeMutation.mutate(member.id);
+                                }
+                              }}
+                              className="flex size-8 items-center justify-center rounded-sm text-muted transition hover:bg-surface-soft hover:text-[var(--severity-critical)]"
+                            >
+                              <DashboardIcon name="Trash" className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <EmptyState art="team" title="Just you so far" body="Invite colleagues by email. They join once they accept.">
+              {canManage ? (
+                <Button size="sm" onClick={() => setMode('invite')}>
+                  Invite member
+                </Button>
+              ) : null}
+            </EmptyState>
+          )}
+        </Card>
 
-          {members.length === 0 ? (
-            <div className="py-8 text-center text-[0.82rem] text-muted">
-              No team members yet. Invite your first member to get started.
-            </div>
-          ) : null}
-        </div>
-    </>
+        <Card className="h-fit p-5">
+          <p className="text-[0.85rem] font-semibold text-ink">What each role can do</p>
+          <ul className="mt-3 space-y-3">
+            {(['owner', 'admin', 'member', 'viewer'] as Role[]).map((value) => (
+              <li key={value}>
+                <RolePill role={value} />
+                <p className="mt-1 text-[0.75rem] leading-5 text-muted">{roleInfo[value].can}</p>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+type Role = 'owner' | 'admin' | 'member' | 'viewer';
+
+const roleInfo: Record<Role, { label: string; can: string }> = {
+  owner: { label: 'Owner', can: 'Everything, including billing and deleting the organization.' },
+  admin: { label: 'Admin', can: 'Invite and remove people, change roles, run and manage assessments.' },
+  member: { label: 'Member', can: 'Run assessments and work with reports and findings.' },
+  viewer: { label: 'Viewer', can: 'Read reports and findings. Cannot run scans or change settings.' },
+};
+
+const statusColor: Record<string, string> = {
+  active: 'var(--status-pass)',
+  pending: 'var(--severity-medium)',
+  revoked: 'var(--severity-critical)',
+};
+
+/** Access level reads as weight: owner solid, admin tinted, member outlined, viewer quiet. */
+function RolePill({ role }: { role: Role }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center rounded-sm px-2 py-0.5 text-[0.72rem] font-semibold',
+        role === 'owner' && 'bg-brand-500 text-white dark:bg-brand-400 dark:text-[var(--navy-900)]',
+        role === 'admin' && 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200',
+        role === 'member' && 'border border-line-strong text-muted-strong',
+        role === 'viewer' && 'border border-dashed border-line-strong text-muted',
+      )}
+    >
+      {roleInfo[role]?.label ?? role}
+    </span>
+  );
+}
+
+function Avatar({ name, muted }: { name: string; muted?: boolean }) {
+  const initials = name.trim().split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
+  const shades = ['var(--brand-500)', 'var(--brand-400)', 'var(--navy-700)', 'var(--brand-600)'];
+  const shade = shades[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % shades.length];
+  return (
+    <span
+      className={cn('flex size-9 shrink-0 items-center justify-center rounded-full text-[0.75rem] font-semibold text-white', muted && 'opacity-50')}
+      style={{ background: shade }}
+      aria-hidden="true"
+    >
+      {initials || '?'}
+    </span>
   );
 }
 
