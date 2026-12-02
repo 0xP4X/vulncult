@@ -136,7 +136,7 @@ export function LeadCaptureForm({
             onChange={(event) => setRole(event.target.value)}
             autoComplete="organization-title"
             className="mt-1.5 h-11 w-full rounded border border-line bg-surface px-3.5 text-[0.9rem] font-medium text-ink outline-none transition focus:border-brand-300 focus:ring-4 focus:ring-brand-500/10"
-            placeholder="Security, platform, engineering"
+            placeholder="e.g. Security lead"
           />
         </label>
       </div>

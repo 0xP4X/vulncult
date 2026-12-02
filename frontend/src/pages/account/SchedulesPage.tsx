@@ -126,14 +126,14 @@ export function SchedulesPage() {
 
       <Card>
         <form
-          className="flex flex-col gap-3 border-b border-line p-4 lg:flex-row lg:items-end"
+          className="grid gap-3 border-b border-line p-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[minmax(16rem,1fr)_9rem_11rem_7rem_auto] 2xl:items-end"
           onSubmit={(event) => {
             event.preventDefault();
             setCreateError(null);
             create.mutate();
           }}
         >
-          <label className="block min-w-0 flex-1">
+          <label className="block min-w-0 sm:col-span-2 lg:col-span-3 2xl:col-span-1">
             <span className="text-[0.78rem] font-semibold text-muted">Target</span>
             <input
               value={newTarget}
@@ -143,7 +143,7 @@ export function SchedulesPage() {
               className={`${inputClass} mt-1`}
             />
           </label>
-          <label className="block lg:w-40">
+          <label className="block min-w-0">
             <span className="text-[0.78rem] font-semibold text-muted">Frequency</span>
             <select
               value={newFrequency}
@@ -157,7 +157,7 @@ export function SchedulesPage() {
               ))}
             </select>
           </label>
-          <label className="block lg:w-48">
+          <label className="block min-w-0">
             <span className="text-[0.78rem] font-semibold text-muted">Profile</span>
             <select
               value={newProfile}
@@ -171,7 +171,7 @@ export function SchedulesPage() {
               ))}
             </select>
           </label>
-          <label className="block lg:w-32">
+          <label className="block min-w-0">
             <span className="text-[0.78rem] font-semibold text-muted">Path</span>
             <input
               value={newPath}
@@ -180,7 +180,7 @@ export function SchedulesPage() {
               className={`${inputClass} mt-1`}
             />
           </label>
-          <Button type="submit" size="md" disabled={create.isPending} className="shrink-0">
+          <Button type="submit" size="md" disabled={create.isPending} className="self-end sm:col-span-2 lg:col-span-3 lg:justify-self-end 2xl:col-span-1">
             {create.isPending ? 'Creating…' : 'Schedule scan'}
           </Button>
         </form>

@@ -103,7 +103,7 @@ export function ExceptionsPage() {
             create.mutate();
           }}
         >
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
             <label className="block">
               <span className="text-[0.78rem] font-semibold text-muted">Check ID</span>
               <input

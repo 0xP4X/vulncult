@@ -224,42 +224,45 @@ print(response.json()["id"])`;
             <CardHeader
               title="API keys"
               description="Keys are shown once. Revocation takes effect immediately."
-              action={
-                <form
-                  className="flex w-full gap-2 sm:w-auto"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    createKey.mutate();
-                  }}
-                >
-                  <input
-                    value={keyName}
-                    onChange={(event) => setKeyName(event.target.value)}
-                    placeholder="Key name"
-                    aria-label="API key name"
-                    className="h-9 w-full rounded-sm border border-line bg-surface px-3 text-[0.8125rem] text-ink outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 sm:w-44"
-                  />
-                  <select
-                    value={expiresInDays}
-                    onChange={(event) => setExpiresInDays(event.target.value)}
-                    aria-label="API key expiry"
-                    className="h-9 rounded-sm border border-line bg-surface px-2 text-[0.8125rem] font-medium text-ink outline-none focus:border-brand-400"
-                  >
-                    <option value="">No expiry</option>
-                    <option value="30">30 days</option>
-                    <option value="90">90 days</option>
-                    <option value="365">365 days</option>
-                  </select>
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={createKey.isPending || activeKeys.length >= account.limits.max_keys}
-                  >
-                    {createKey.isPending ? 'Creating…' : 'Create'}
-                  </Button>
-                </form>
-              }
             />
+            <form
+              className="flex flex-col gap-2.5 border-b border-line bg-surface-soft/40 px-5 py-4 sm:flex-row sm:items-end"
+              onSubmit={(event) => {
+                event.preventDefault();
+                createKey.mutate();
+              }}
+            >
+              <label className="block min-w-0 flex-1">
+                <span className="text-[0.76rem] font-medium text-ink">New key name</span>
+                <input
+                  value={keyName}
+                  onChange={(event) => setKeyName(event.target.value)}
+                  placeholder="CI pipeline, Claude Code, staging…"
+                  className="mt-1 h-9 w-full rounded-sm border border-line bg-surface px-3 text-[0.8125rem] text-ink outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15"
+                />
+              </label>
+              <label className="block sm:w-40">
+                <span className="text-[0.76rem] font-medium text-ink">Expires</span>
+                <select
+                  value={expiresInDays}
+                  onChange={(event) => setExpiresInDays(event.target.value)}
+                  className="mt-1 h-9 w-full rounded-sm border border-line bg-surface px-2.5 text-[0.8125rem] font-medium text-ink outline-none focus:border-brand-400"
+                >
+                  <option value="">Never</option>
+                  <option value="30">In 30 days</option>
+                  <option value="90">In 90 days</option>
+                  <option value="365">In a year</option>
+                </select>
+              </label>
+              <Button
+                type="submit"
+                size="md"
+                className="shrink-0"
+                disabled={createKey.isPending || activeKeys.length >= account.limits.max_keys}
+              >
+                {createKey.isPending ? 'Creating…' : 'Create key'}
+              </Button>
+            </form>
 
             <div className="space-y-3 p-5">
               {secret ? (

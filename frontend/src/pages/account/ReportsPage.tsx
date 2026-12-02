@@ -6,7 +6,8 @@ import { ButtonLink } from '../../components/ui/Button';
 import { RiskBadge } from '../../components/ui/Badge';
 import { Card, EmptyState, LockedNotice, PageHeader } from '../../components/account/Cards';
 import { Container } from '../../components/ui/Container';
-import { formatDate, targetHostname } from '../../lib/utils';
+import { formatDate,
+  formatRelative, targetHostname } from '../../lib/utils';
 import { AccountLoading } from './AccountLoading';
 import { RiskMark } from '../../components/account/RiskMark';
 import { ReportTimeline } from '../../components/account/ReportTimeline';
@@ -27,7 +28,7 @@ const pageSize = 15;
 type SortKey = 'date' | 'risk' | 'findings';
 
 const selectClass =
-  'h-9 rounded-sm border border-line bg-surface px-2.5 text-[0.8125rem] font-medium text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15';
+  'h-9 min-w-[10rem] rounded-sm border border-line bg-surface px-2.5 text-[0.8125rem] font-medium text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15';
 
 export function AccountReportsPage() {
   const { account } = useAccount();
@@ -120,9 +121,9 @@ export function AccountReportsPage() {
 
       <Card>
         <div className="flex flex-col gap-3 border-b border-line p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3">
             <SearchInput
-              className="sm:max-w-sm"
+              className="max-w-none"
               value={query}
               onChange={(value) => {
                 setQuery(value);
@@ -194,7 +195,7 @@ export function AccountReportsPage() {
                         Date
                       </button>
                     </th>
-                    <th scope="col" className="px-3 py-2.5 text-[0.75rem] font-semibold text-muted">
+                    <th scope="col" className="hidden px-3 py-2.5 text-[0.75rem] font-semibold text-muted xl:table-cell">
                       Profile
                     </th>
                     <th scope="col" className="px-3 py-2.5 text-[0.75rem] font-semibold text-muted">
@@ -230,14 +231,14 @@ export function AccountReportsPage() {
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-[0.8125rem] text-muted">
-                        {formatDate(report.created_at)}
+                        {formatRelative(report.created_at)}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-[0.8125rem] text-muted">
+                      <td className="hidden whitespace-nowrap px-3 py-3 text-[0.8125rem] text-muted xl:table-cell">
                         {profileLabels[report.profile ?? ''] ?? report.profile ?? 'Assessment'}
                       </td>
                       <td className="px-3 py-3">
                         {report.risk ? (
-                          <RiskBadge risk={report.risk} className="px-2 py-1 text-[0.6875rem]" />
+                          <RiskBadge risk={report.risk} className="whitespace-nowrap px-2 py-1 text-[0.6875rem]" />
                         ) : (
                           <span className="text-[0.8125rem] text-muted">—</span>
                         )}
@@ -273,7 +274,7 @@ export function AccountReportsPage() {
                         </p>
                       </div>
                       {report.risk ? (
-                        <RiskBadge risk={report.risk} className="px-2 py-1 text-[0.6875rem]" />
+                        <RiskBadge risk={report.risk} className="whitespace-nowrap px-2 py-1 text-[0.6875rem]" />
                       ) : null}
                     </div>
                   </Link>

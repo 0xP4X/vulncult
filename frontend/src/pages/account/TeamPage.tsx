@@ -109,46 +109,54 @@ export function TeamPage({ organization, memberships, currentUserId, currentUser
         <Card>
           {mode === 'invite' && canManage ? (
             <form
-              className="grid gap-3 border-b border-line bg-surface-soft/50 p-4 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:items-end"
+              className="space-y-3 border-b border-line bg-surface-soft/50 p-4 sm:p-5"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (email) inviteMutation.mutate({ email, role });
               }}
             >
-              <label className="block">
-                <span className="text-[0.78rem] font-medium text-ink">Email</span>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="colleague@company.com"
-                  autoFocus
-                  className="mt-1 h-9 w-full rounded-sm border border-line bg-surface px-3 text-[0.82rem] text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15"
-                />
-              </label>
-              <label className="block">
-                <span className="text-[0.78rem] font-medium text-ink">Role</span>
-                <select
-                  value={role}
-                  onChange={(e) => setRole(e.target.value as Role)}
-                  className="mt-1 h-9 w-full rounded-sm border border-line bg-surface px-2.5 text-[0.82rem] text-ink outline-none focus:border-brand-400"
-                >
-                  {(['member', 'admin', 'viewer', 'owner'] as Role[]).map((value) => (
-                    <option key={value} value={value}>
-                      {roleInfo[value].label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="flex gap-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setMode('edit')}>
-                  Cancel
-                </Button>
-                <Button type="submit" size="sm" disabled={inviteMutation.isPending || !email}>
-                  {inviteMutation.isPending ? 'Sending…' : 'Send invite'}
-                </Button>
+              <p className="text-[0.85rem] font-semibold text-ink">Invite someone to {org.name}</p>
+              <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_12rem]">
+                <label className="block min-w-0">
+                  <span className="text-[0.78rem] font-medium text-ink">Email address</span>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="colleague@company.com"
+                    autoFocus
+                    autoComplete="off"
+                    className="mt-1 h-10 w-full rounded-sm border border-line bg-surface px-3 text-[0.85rem] text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[0.78rem] font-medium text-ink">Role</span>
+                  <select
+                    value={role}
+                    onChange={(e) => setRole(e.target.value as Role)}
+                    className="mt-1 h-10 w-full rounded-sm border border-line bg-surface px-2.5 text-[0.85rem] text-ink outline-none focus:border-brand-400"
+                  >
+                    {(['member', 'admin', 'viewer', 'owner'] as Role[]).map((value) => (
+                      <option key={value} value={value}>
+                        {roleInfo[value].label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
-              <p className="text-[0.74rem] text-muted sm:col-span-3">{roleInfo[role].can}</p>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-[0.76rem] text-muted">
+                  <span className="font-medium text-muted-strong">{roleInfo[role].label}:</span> {roleInfo[role].can}
+                </p>
+                <div className="flex shrink-0 gap-2">
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setMode('edit')}>
+                    Cancel
+                  </Button>
+                  <Button type="submit" size="sm" disabled={inviteMutation.isPending || !email}>
+                    {inviteMutation.isPending ? 'Sending…' : 'Send invite'}
+                  </Button>
+                </div>
+              </div>
             </form>
           ) : null}
 
@@ -281,7 +289,7 @@ function RolePill({ role }: { role: Role }) {
       className={cn(
         'inline-flex items-center rounded-sm px-2 py-0.5 text-[0.72rem] font-semibold',
         role === 'owner' && 'bg-brand-500 text-white dark:bg-brand-400 dark:text-[var(--navy-900)]',
-        role === 'admin' && 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-200',
+        role === 'admin' && 'border border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-400/50 dark:bg-brand-400/15 dark:text-[var(--ink)]',
         role === 'member' && 'border border-line-strong text-muted-strong',
         role === 'viewer' && 'border border-dashed border-line-strong text-muted',
       )}

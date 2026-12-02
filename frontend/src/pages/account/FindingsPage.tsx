@@ -15,7 +15,7 @@ import { SearchInput } from '../../components/SearchInput';
 const filterOptions: Array<'all' | Severity> = ['all', 'critical', 'high', 'medium', 'low', 'info'];
 
 const selectClass =
-  'h-9 max-w-[190px] rounded-sm border border-line bg-surface px-2.5 text-[0.8125rem] font-medium text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15';
+  'h-9 w-full min-w-[12rem] rounded-sm border border-line bg-surface px-2.5 text-[0.8125rem] font-medium text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15';
 
 export function FindingsPage() {
   const { account } = useAccount();
@@ -103,9 +103,27 @@ export function FindingsPage() {
       ) : null}
 
       <Card>
-        <div className="flex flex-col gap-3 border-b border-line p-4 lg:flex-row lg:items-center lg:justify-between">
-          <SearchInput className="lg:max-w-xs" value={query} onChange={setQuery} placeholder="Search findings or assets" label="Search findings" />
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="space-y-3 border-b border-line p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <SearchInput className="max-w-none flex-1" value={query} onChange={setQuery} placeholder="Search findings or assets" label="Search findings" />
+            <label className="flex shrink-0 items-center gap-2 text-[0.8125rem] text-muted">
+              <span>Module</span>
+              <select
+                value={module}
+                onChange={(event) => setModule(event.target.value)}
+                aria-label="Filter by module"
+                className={selectClass}
+              >
+                <option value="all">All modules</option>
+                {modules.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by severity">
             {filterOptions.map((option) => (
               <button
                 key={option}
@@ -133,22 +151,6 @@ export function FindingsPage() {
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-2 text-[0.8125rem] text-muted">
-            <span>Module</span>
-            <select
-              value={module}
-              onChange={(event) => setModule(event.target.value)}
-              aria-label="Filter by module"
-              className={selectClass}
-            >
-              <option value="all">All modules</option>
-              {modules.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
 
         {analytics.isLoading ? (
