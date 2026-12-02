@@ -5,6 +5,8 @@ import { cn, formatDate, formatRelative } from '../../lib/utils';
 import { Button } from '../../components/ui/Button';
 import { Card, EmptyState, PageHeader } from '../../components/account/Cards';
 import { AccountLoading } from './AccountLoading';
+import { DashboardIcon, type DashboardIconName } from '../../components/account/DashboardIcon';
+import { SearchInput } from '../../components/SearchInput';
 
 const PAGE_SIZE = 50;
 
@@ -85,51 +87,53 @@ export function AuditPage() {
 
       <Card>
         <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:justify-between">
-          <label className="block min-w-0 flex-1 sm:max-w-xs">
-            <input
-              value={needle}
-              onChange={(event) => setNeedle(event.target.value)}
-              placeholder="Search actions or resources"
-              aria-label="Search audit log"
-              className={inputClass}
-            />
-          </label>
+          <SearchInput className="sm:max-w-xs" value={needle} onChange={setNeedle} placeholder="Search actions or resources" label="Search audit log" />
           <span className="text-[0.78rem] text-muted">
-            {auditQuery.data?.total ?? 0} event{(auditQuery.data?.total ?? 0) === 1 ? '' : 's'} · page{' '}
+            {auditQuery.data?.total ?? 0} event{(auditQuery.data?.total ?? 0) === 1 ? '' : 's'}, page{' '}
             {Math.floor(offset / PAGE_SIZE) + 1}
           </span>
         </div>
 
         {filtered.length ? (
-          <div className="divide-y divide-line">
-            {filtered.map((event) => {
-              const label = actionLabels[event.action] ?? event.action;
-              const resource = resourceLabels[event.resource_type] ?? event.resource_type;
-              return (
-                <div
-                  key={event.id}
-                  className="flex flex-col gap-1.5 px-4 py-3 transition hover:bg-surface-soft/40 sm:flex-row sm:items-center sm:gap-3"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[0.84rem] font-semibold text-ink">{label}</p>
-                    {event.resource_id ? (
-                      <p className="mt-0.5 truncate font-mono text-[0.7rem] text-muted">
-                        {resource} · {event.resource_id}
-                      </p>
-                    ) : (
-                      <p className="mt-0.5 text-[0.7rem] text-muted">{resource}</p>
-                    )}
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="text-[0.76rem] font-medium text-muted-strong">{formatRelative(event.created_at)}</p>
-                    <p className={cn('text-[0.7rem] text-muted')}>{formatDate(event.created_at)}</p>
-                  </div>
-                </div>
-              );
-            })}
+          <div className="px-4 py-2">
+            {groupByDay(filtered).map(([day, events]) => (
+              <section key={day} className="py-3">
+                <h3 className="mb-2 text-[0.75rem] font-semibold text-muted">{day}</h3>
+                <ol className="relative ml-4 border-l border-line">
+                  {events.map((event) => {
+                    const label = actionLabels[event.action] ?? event.action.replace(/_/g, ' ');
+                    const resource = resourceLabels[event.resource_type] ?? event.resource_type;
+                    const failed = /failed|revoked/.test(event.action);
+                    return (
+                      <li key={event.id} className="relative pb-3 pl-6 last:pb-0">
+                        <span
+                          className="absolute -left-[13px] top-0 flex size-6 items-center justify-center rounded-full border border-line bg-surface"
+                          style={failed ? { color: 'var(--severity-high)' } : { color: 'var(--brand-500)' }}
+                          aria-hidden="true"
+                        >
+                          <DashboardIcon name={resourceIcon[event.resource_type] ?? 'ClockCounterClockwise'} weight="duotone" className="h-3.5 w-3.5" />
+                        </span>
+                        <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+                          <p className="text-[0.84rem] font-medium text-ink">{label}</p>
+                          <time dateTime={event.created_at} title={formatDate(event.created_at)} className="shrink-0 text-[0.74rem] text-muted">
+                            {new Date(event.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </time>
+                        </div>
+                        <p className="mt-0.5 truncate text-[0.74rem] text-muted">
+                          <span className="capitalize">{resource}</span>
+                          {event.resource_id ? <span className="font-mono"> {event.resource_id}</span> : null}
+                          {event.ip ? <span> from {event.ip}</span> : null}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            ))}
           </div>
         ) : (
           <EmptyState
+            art={needle ? 'search' : 'audit'}
             title={needle ? 'No events match that search' : 'No audit events yet'}
             body={
               needle
@@ -157,4 +161,37 @@ export function AuditPage() {
       </Card>
     </div>
   );
+}
+
+const resourceIcon: Record<string, DashboardIconName> = {
+  run: 'Scan',
+  scan_schedule: 'CalendarDots',
+  exception: 'ShieldSlash',
+  report: 'DownloadSimple',
+  api_key: 'Key',
+  subscription: 'Receipt',
+  user: 'UserCircle',
+  sso_connection: 'LockKey',
+  setting: 'GearSix',
+  webhook_delivery: 'PlugsConnected',
+  asset: 'Crosshair',
+};
+
+function groupByDay<T extends { created_at: string }>(events: T[]): [string, T[]][] {
+  const today = new Date();
+  const key = (d: Date) => d.toDateString();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  const label = (d: Date) =>
+    key(d) === key(today)
+      ? 'Today'
+      : key(d) === key(yesterday)
+        ? 'Yesterday'
+        : new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+  const groups = new Map<string, T[]>();
+  for (const event of events) {
+    const name = label(new Date(event.created_at));
+    groups.set(name, [...(groups.get(name) ?? []), event]);
+  }
+  return [...groups.entries()];
 }

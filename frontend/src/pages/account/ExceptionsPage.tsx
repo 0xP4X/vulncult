@@ -6,6 +6,8 @@ import { cn, formatDay } from '../../lib/utils';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { Card, EmptyState, PageHeader } from '../../components/account/Cards';
 import { AccountLoading } from './AccountLoading';
+import { DashboardIcon } from '../../components/account/DashboardIcon';
+import { Notice } from '../../components/ui/Notice';
 
 const kindLabels: Record<FindingException['kind'], string> = {
   false_positive: 'False positive',
@@ -15,7 +17,7 @@ const kindLabels: Record<FindingException['kind'], string> = {
 
 const statusTone: Record<FindingException['status'], string> = {
   active: 'border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300',
-  expired: 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300',
+  expired: 'border-line-strong bg-surface-soft text-muted-strong',
   revoked: 'border-line bg-surface-soft text-muted',
 };
 
@@ -30,6 +32,13 @@ export function ExceptionsPage() {
   const [reason, setReason] = useState('');
   const [days, setDays] = useState('30');
   const [error, setError] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const suggestions = useQuery({
+    queryKey: ['account-analytics', 30],
+    queryFn: () => api.accountAnalytics(30),
+    staleTime: 60_000,
+  });
+  const checkOptions = (suggestions.data?.findings ?? []).map((finding) => ({ id: finding.check_id, title: finding.title }));
 
   const exceptionsQuery = useQuery({
     queryKey: ['account-exceptions'],
@@ -57,6 +66,7 @@ export function ExceptionsPage() {
       setReason('');
       setDays('30');
       setError(null);
+      setFormOpen(false);
     },
     onError: (err) => setError(err instanceof Error ? err.message : 'Could not add exception.'),
   });
@@ -71,11 +81,22 @@ export function ExceptionsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Exceptions" description="Waive findings that don't apply to your environment." />
+      <PageHeader
+        title="Exceptions"
+        description="Waive findings that don't apply to your environment. Every exception expires and is logged."
+        actions={
+          formOpen ? null : (
+            <Button size="sm" onClick={() => setFormOpen(true)}>
+              Add exception
+            </Button>
+          )
+        }
+      />
 
       <Card>
+        {formOpen ? (
         <form
-          className="border-b border-line p-4"
+          className="border-b border-line bg-surface-soft/40 p-4"
           onSubmit={(event) => {
             event.preventDefault();
             setError(null);
@@ -90,8 +111,17 @@ export function ExceptionsPage() {
                 onChange={(event) => setCheckId(event.target.value)}
                 placeholder="security_headers"
                 required
+                list="exception-check-ids"
+                autoFocus
                 className={`${inputClass} mt-1 font-mono`}
               />
+              <datalist id="exception-check-ids">
+                {checkOptions.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.title}
+                  </option>
+                ))}
+              </datalist>
             </label>
             <label className="block">
               <span className="text-[0.78rem] font-semibold text-muted">Target (optional)</span>
@@ -141,67 +171,97 @@ export function ExceptionsPage() {
                 className={`${inputClass} mt-1`}
               />
             </label>
-            <Button type="submit" size="md" disabled={create.isPending} className="shrink-0">
-              {create.isPending ? 'Adding…' : 'Add exception'}
-            </Button>
+            <div className="flex shrink-0 gap-2">
+              <Button type="button" variant="ghost" size="md" onClick={() => setFormOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="md" disabled={create.isPending}>
+                {create.isPending ? 'Adding…' : 'Add exception'}
+              </Button>
+            </div>
           </div>
-          {error ? (
-            <p
-              role="alert"
-              className="mt-3 rounded-sm border border-red-200 bg-red-50 px-3 py-2 text-[0.78rem] font-medium text-red-700 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300"
-            >
-              {error}
-            </p>
-          ) : null}
+          {error ? <Notice tone="error" className="mt-3">{error}</Notice> : null}
         </form>
+        ) : null}
 
         {exceptions.length ? (
           <div className="divide-y divide-line">
-            {exceptions.map((exception) => (
-              <div
-                key={exception.id}
-                className="flex flex-col gap-2 px-4 py-3.5 transition hover:bg-surface-soft/40 sm:flex-row sm:items-center"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[0.8rem] font-semibold text-ink">{exception.check_id}</span>
-                    <span
-                      className={cn(
-                        'rounded-sm border px-1.5 py-0.5 text-[0.62rem] font-bold uppercase tracking-[0.05em]',
-                        statusTone[exception.status],
-                      )}
-                    >
-                      {exception.status}
-                    </span>
-                    <span className="text-[0.72rem] text-muted">{kindLabels[exception.kind]}</span>
-                  </div>
-                  <p className="mt-1 truncate text-[0.78rem] text-muted">
-                    {exception.reason || 'No reason recorded'}
-                    {exception.target_pattern ? ` · ${exception.target_pattern}` : ' · all targets'}
-                  </p>
-                  <p className="mt-0.5 text-[0.72rem] text-muted">
-                    {exception.expires_at ? `Expires ${formatDay(exception.expires_at)}` : 'No expiry'}
-                  </p>
-                </div>
-                {exception.status === 'active' ? (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={revoke.isPending}
-                    onClick={() => revoke.mutate(exception.id)}
-                    className="shrink-0"
+            {exceptions.map((exception) => {
+              const life = lifetime(exception.created_at, exception.expires_at);
+              const tone =
+                exception.status !== 'active'
+                  ? 'var(--line-strong)'
+                  : life === null
+                    ? 'var(--brand-500)'
+                    : life.left <= 0.15
+                      ? 'var(--severity-medium)'
+                      : 'var(--brand-500)';
+              return (
+                <div key={exception.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+                  <span
+                    className="flex size-9 shrink-0 items-center justify-center rounded-full border"
+                    style={{ color: tone, borderColor: `color-mix(in srgb, ${tone} 40%, var(--line))` }}
+                    aria-hidden="true"
                   >
-                    Revoke
-                  </Button>
-                ) : null}
-              </div>
-            ))}
+                    <DashboardIcon name="ShieldSlash" weight="duotone" className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[0.82rem] font-semibold text-ink">{exception.check_id}</span>
+                      <span className={cn('rounded-sm border px-1.5 py-0.5 text-[0.68rem] font-semibold', statusTone[exception.status])}>
+                        {exception.status === 'active' ? 'Active' : exception.status === 'expired' ? 'Expired' : 'Revoked'}
+                      </span>
+                      <span className="text-[0.74rem] text-muted">{kindLabels[exception.kind]}</span>
+                    </div>
+                    <p className="mt-1 truncate text-[0.78rem] text-muted-strong">{exception.reason || 'No reason recorded'}</p>
+                    <p className="mt-0.5 text-[0.72rem] text-muted">
+                      {exception.target_pattern ? `Applies to ${exception.target_pattern}` : 'Applies to all targets'}
+                      {exception.approved_by ? `, added by ${exception.approved_by}` : ''}
+                    </p>
+                    {life ? (
+                      <div className="mt-2 flex max-w-sm items-center gap-2">
+                        <div className="h-1 flex-1 overflow-hidden rounded-full bg-surface-soft">
+                          <div className="h-full rounded-full" style={{ width: `${Math.max(2, life.left * 100)}%`, background: tone }} />
+                        </div>
+                        <span className="shrink-0 text-[0.7rem] text-muted">
+                          {exception.status !== 'active'
+                            ? `Ended ${formatDay(exception.expires_at!)}`
+                            : life.daysLeft <= 0
+                              ? 'Expires today'
+                              : `${life.daysLeft} ${life.daysLeft === 1 ? 'day' : 'days'} left`}
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-[0.7rem] text-muted">No expiry</p>
+                    )}
+                  </div>
+                  {exception.status === 'active' ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={revoke.isPending}
+                      onClick={() => {
+                        if (window.confirm(`Revoke the exception for ${exception.check_id}? The finding will count again in reports.`)) {
+                          revoke.mutate(exception.id);
+                        }
+                      }}
+                      className="shrink-0"
+                    >
+                      Revoke
+                    </Button>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         ) : (
           <EmptyState
             title="No exceptions yet"
-            body="Add one above to waive a finding. Exceptions are scoped to your account and expire on the date you set."
+            body="Waive a finding that doesn't apply, with a reason and an expiry date. Reports recompute; stored evidence is never changed."
           >
+            <Button size="sm" onClick={() => setFormOpen(true)}>
+              Add exception
+            </Button>
             <ButtonLink to="/account/findings" variant="secondary" size="sm">
               Review findings
             </ButtonLink>
@@ -216,4 +276,14 @@ export function ExceptionsPage() {
       </p>
     </div>
   );
+}
+
+/** Share of an exception's life still remaining, and whole days left. */
+function lifetime(created: string, expires: string | null) {
+  if (!expires) return null;
+  const start = Date.parse(created);
+  const end = Date.parse(expires);
+  const total = Math.max(end - start, 1);
+  const left = Math.min(Math.max((end - Date.now()) / total, 0), 1);
+  return { left, daysLeft: Math.max(0, Math.ceil((end - Date.now()) / 86_400_000)) };
 }
