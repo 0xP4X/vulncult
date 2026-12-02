@@ -900,8 +900,21 @@ def run_pdf(request: HttpRequest, run_id: str) -> HttpResponse:
         return failure
     if not _can_view_full_run(run, request.user):
         return error("run not found", 404)
-    payload = report_for_viewer(run.report, request.user)
-    response = HttpResponse(render_report_pdf(payload), content_type="application/pdf")
+    from scanner.enterprise_views import _effective_report
+    from scanner.ledger_views import entry_public
+    from scanner.models import LedgerEntry
+    from scanner.organizations import current_membership
+
+    # The author's accepted exceptions apply, as on the report page.
+    effective, _ = _effective_report(run, run.owner) if run.owner_id else (run.report, 0)
+    payload = report_for_viewer(effective, request.user)
+    entry = LedgerEntry.objects.filter(run_id=str(run.id)).first()
+    ledger = entry_public(entry, can_share=False) if entry else None
+    membership = current_membership(run.owner) if run.owner_id else None
+    prepared_for = membership.organization.name if membership else ""
+    response = HttpResponse(
+        render_report_pdf(payload, ledger=ledger, prepared_for=prepared_for), content_type="application/pdf"
+    )
     response["Content-Disposition"] = f'attachment; filename="vulncult-{run.id}.pdf"'
     response["Cache-Control"] = "no-store"
     response["X-Robots-Tag"] = "noindex, nofollow"

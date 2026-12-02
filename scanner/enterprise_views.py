@@ -199,11 +199,16 @@ def export_report(request: HttpRequest, run_id: str, fmt: str) -> HttpResponse |
         return denial
     if not entitlements["report_export"] or not entitlements["full_report"]:
         return error("report export is not available on your plan", 403)
-    run = Run.objects.filter(id=run_id, owner=user).first()
-    if run is None:
+    from scanner.views import _can_view_full_run, _run_for_viewer
+
+    run, failure = _run_for_viewer(request, run_id)
+    if failure is not None:
+        return failure
+    if not run.owner_id or not _can_view_full_run(run, user):
         return error("run not found", 404)
 
-    report, _count = _effective_report(run, user)
+    # The author's accepted exceptions apply, so every export matches the report page.
+    report, _count = _effective_report(run, run.owner)
     audit.log_audit(
         "report_exported",
         resource_type="report",
@@ -214,18 +219,22 @@ def export_report(request: HttpRequest, run_id: str, fmt: str) -> HttpResponse |
     )
     fmt = (fmt or "").lower()
     if fmt == "sarif":
-        body = json.dumps(to_sarif(report, run_id=run.id), indent=2)
-        response = HttpResponse(body, content_type="application/json")
+        body = json.dumps(to_sarif(report, run_id=run.id), indent=2, ensure_ascii=False)
+        response = HttpResponse(body, content_type="application/sarif+json; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="vulncult-{run.id}.sarif"'
         return response
     if fmt == "csv":
         body = to_csv(report)
-        response = HttpResponse(body, content_type="text/csv")
+        response = HttpResponse(body, content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="vulncult-{run.id}.csv"'
         return response
     if fmt == "json":
-        body = to_json(report)
-        response = HttpResponse(body, content_type="application/json")
+        from scanner import ledger as security_ledger
+        from scanner.models import LedgerEntry
+
+        entry = LedgerEntry.objects.select_related("key").filter(run_id=str(run.id)).first()
+        body = to_json(report, ledger=security_ledger.receipt(entry) if entry else None, exceptions_applied=_count)
+        response = HttpResponse(body, content_type="application/json; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="vulncult-{run.id}.json"'
         return response
     return error("unsupported format; use sarif, csv, or json", 400)

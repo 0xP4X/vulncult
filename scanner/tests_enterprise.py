@@ -306,3 +306,34 @@ class AssetTests(TestCase):
         seed_asset_from_run(self.user, run)
         asset.refresh_from_db()
         self.assertEqual(asset.scan_count, 2)
+
+
+class ExportRedesignTests(TestCase):
+    def test_csv_neutralises_formulas_and_keeps_contract(self):
+        check = _check("security_headers")
+        check["summary"] = '=HYPERLINK("http://evil.test","click")'
+        body = to_csv(_report([check]))
+        self.assertTrue(body.startswith("﻿run_id,target,check_id,title,module,module_name,severity,status"))
+        self.assertIn("'=HYPERLINK", body)
+
+    def test_json_export_block(self):
+        body = json.loads(to_json(_report([_check("security_headers")]), exceptions_applied=2))
+        self.assertEqual(body["target"], "https://example.com/")
+        self.assertEqual(body["_export"]["format"], "vulncult-report/v1")
+        self.assertEqual(body["_export"]["exceptions_applied"], 2)
+        self.assertIn(body["_export"]["posture"]["grade"], "ABCDF")
+
+    def test_sarif_fingerprints_are_stable_per_host(self):
+        a = to_sarif(_report([_check("security_headers")]), run_id="r1")
+        b = to_sarif(_report([_check("security_headers")]), run_id="r2")
+        fa = a["runs"][0]["results"][0]["partialFingerprints"]
+        self.assertEqual(fa, b["runs"][0]["results"][0]["partialFingerprints"])
+        self.assertTrue(a["runs"][0]["automationDetails"]["id"].startswith("vulncult/"))
+
+    def test_pdf_builds_with_cover_findings_and_proof(self):
+        from scanner.report_pdf import build_report_html
+
+        ledger = {"seq": 4, "entry_hash": "a" * 64, "recorded_at": "2026-12-02T10:00:00+00:00", "key_id": "k", "verify_url": "https://x.test/verify/t"}
+        html_text = build_report_html(_report([_check("security_headers")]), ledger=ledger, prepared_for="Acme")
+        for text in ("Security assessment report", "Executive summary", "What needs attention", "Entry #4", "Acme", "data:image/png;base64"):
+            self.assertIn(text, html_text)

@@ -44,6 +44,19 @@ def _rule_id(check: dict[str, Any]) -> str:
     return str(check.get("id") or "unknown")
 
 
+def _host(report: dict[str, Any]) -> str:
+    from urllib.parse import urlsplit
+
+    uri = _target_uri(report)
+    return urlsplit(uri).hostname or uri
+
+
+def _fingerprint(report: dict[str, Any], rule_id: str) -> str:
+    import hashlib
+
+    return hashlib.sha256(f"{_host(report)}|{rule_id}".encode("utf-8")).hexdigest()
+
+
 def _target_uri(report: dict[str, Any]) -> str:
     meta = report.get("meta") or {}
     return str(meta.get("url") or report.get("target") or "")
@@ -73,6 +86,7 @@ def to_sarif(report: dict[str, Any], *, run_id: str = "") -> dict[str, Any]:
                     "text": str(check.get("recommendation") or ""),
                     "markdown": str(check.get("recommendation") or ""),
                 },
+                "helpUri": "https://vulncult.com/docs/module-reference",
                 "defaultConfiguration": {
                     "level": SEVERITY_TO_LEVEL.get(severity, "note"),
                 },
@@ -86,7 +100,18 @@ def to_sarif(report: dict[str, Any], *, run_id: str = "") -> dict[str, Any]:
         result: dict[str, Any] = {
             "ruleId": rule_id,
             "level": SEVERITY_TO_LEVEL.get(severity, "note"),
-            "message": {"text": str(check.get("summary") or check.get("title") or rule_id)},
+            "message": {
+                "text": " ".join(
+                    part
+                    for part in (
+                        str(check.get("summary") or check.get("title") or rule_id),
+                        f"Fix: {check.get('recommendation')}" if check.get("recommendation") else "",
+                    )
+                    if part
+                )
+            },
+            # Stable across scans of the same host, so code scanning tracks one alert per issue.
+            "partialFingerprints": {"vulncultFinding/v1": _fingerprint(report, rule_id)},
             "locations": [
                 {
                     "physicalLocation": {
@@ -111,11 +136,15 @@ def to_sarif(report: dict[str, Any], *, run_id: str = "") -> dict[str, Any]:
             ]
         results.append(result)
 
+    from django.conf import settings
+
     sarif_run: dict[str, Any] = {
+        "automationDetails": {"id": f"vulncult/{_host(report)}/"},
         "tool": {
             "driver": {
                 "name": "VulnCult",
-                "version": str(report.get("report_version") or "2026.10"),
+                "version": str(getattr(settings, "SERVICE_VERSION", "") or "2.0.0"),
+                "semanticVersion": str(getattr(settings, "SERVICE_VERSION", "") or "2.0.0"),
                 "informationUri": "https://vulncult.com",
                 "rules": list(rules.values()),
             }
@@ -124,6 +153,7 @@ def to_sarif(report: dict[str, Any], *, run_id: str = "") -> dict[str, Any]:
         "invocations": [
             {
                 "executionSuccessful": True,
+                "startTimeUtc": str(report.get("created_at") or ""),
                 "endTimeUtc": str(report.get("finished_at") or ""),
                 "properties": {"run_id": run_id or str(report.get("id") or "")},
             }
@@ -136,10 +166,51 @@ def to_sarif(report: dict[str, Any], *, run_id: str = "") -> dict[str, Any]:
     }
 
 
+STATUS_LABEL = {
+    "fail": "Failed",
+    "confirmed": "Confirmed",
+    "warn": "Warning",
+    "pass": "Passed",
+    "info": "Info",
+    "unknown": "Not assessed",
+}
+SEVERITY_RANK = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
+ACTIONABLE = {"fail", "warn", "confirmed"}
+
+
+def _cell(value: Any) -> str:
+    """Neutralise spreadsheet formulas: scan text can come from the target site."""
+    text = "" if value is None else str(value)
+    text = text.replace("\r", " ").replace("\n", " ")
+    if text[:1] in ("=", "+", "-", "@", "\t"):
+        return "'" + text
+    return text
+
+
+def _evidence_text(evidence: Any, limit: int = 300) -> str:
+    if not isinstance(evidence, dict):
+        return ""
+    parts = []
+    for key, value in evidence.items():
+        if value in (None, "", [], {}):
+            continue
+        if isinstance(value, (list, tuple)):
+            value = ", ".join(str(v) for v in list(value)[:6]) + (" …" if len(value) > 6 else "")
+        elif isinstance(value, dict):
+            value = ", ".join(f"{k}={v}" for k, v in list(value.items())[:6])
+        parts.append(f"{key}: {value}")
+    text = "; ".join(parts)
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
 def to_csv(report: dict[str, Any]) -> str:
-    """Flatten findings to CSV for spreadsheet/GRC import. Stable column order."""
+    """One row per check, open issues first, for spreadsheets and GRC tools.
+
+    UTF-8 with a byte-order mark so Excel shows non-ASCII text correctly.
+    """
     buffer = io.StringIO()
-    writer = csv.writer(buffer, lineterminator="\n")
+    writer = csv.writer(buffer, lineterminator="\r\n")
+    # The first 13 columns and their order are a stable contract for importers; new ones go at the end.
     writer.writerow(
         [
             "run_id",
@@ -155,31 +226,77 @@ def to_csv(report: dict[str, Any]) -> str:
             "summary",
             "recommendation",
             "exception_applied",
+            "result",
+            "evidence",
+            "exception_reason",
+            "host",
+            "scanned_at",
         ]
     )
     run_id = str(report.get("id") or "")
     target = _target_uri(report)
-    for check in _findings(report):
+    host = _host(report)
+    scanned = str(report.get("created_at") or "")
+    checks = sorted(
+        _findings(report),
+        key=lambda c: (
+            0 if c.get("status") in ACTIONABLE and not isinstance(c.get("_exception"), dict) else 1,
+            SEVERITY_RANK.get(str(c.get("severity") or "info"), 5),
+            str(c.get("title") or ""),
+        ),
+    )
+    for check in checks:
         exception = check.get("_exception")
         writer.writerow(
             [
-                run_id,
-                target,
-                _rule_id(check),
-                str(check.get("title") or ""),
-                str(check.get("module") or ""),
-                str(check.get("module_name") or ""),
-                str(check.get("severity") or ""),
-                str(check.get("status") or ""),
-                str(check.get("confidence") or ""),
+                _cell(run_id),
+                _cell(target),
+                _cell(_rule_id(check)),
+                _cell(check.get("title")),
+                _cell(check.get("module")),
+                _cell(check.get("module_name")),
+                _cell(check.get("severity")),
+                _cell(check.get("status")),
+                _cell(check.get("confidence")),
                 "" if check.get("impact_score") is None else check.get("impact_score"),
-                str(check.get("summary") or ""),
-                str(check.get("recommendation") or ""),
+                _cell(check.get("summary")),
+                _cell(check.get("recommendation")),
                 "yes" if isinstance(exception, dict) else "no",
+                _cell(STATUS_LABEL.get(str(check.get("status") or ""), check.get("status"))),
+                _cell(_evidence_text(check.get("evidence"))),
+                _cell(exception.get("reason")) if isinstance(exception, dict) else "",
+                _cell(host),
+                _cell(scanned),
             ]
         )
-    return buffer.getvalue()
+    return "\ufeff" + buffer.getvalue()
 
 
-def to_json(report: dict[str, Any]) -> str:
-    return json.dumps(report, indent=2, sort_keys=True, default=str)
+def to_json(report: dict[str, Any], *, ledger: dict[str, Any] | None = None, exceptions_applied: int = 0) -> str:
+    """The full report plus an ``_export`` block: when, score, exceptions and ledger receipt.
+
+    Report fields are unchanged, so existing consumers keep working.
+    """
+    from datetime import datetime, timezone as dt_timezone
+
+    from scanner.report_pdf import grade_for, posture_score
+
+    open_findings = [
+        c for c in _findings(report) if c.get("status") in ACTIONABLE and not isinstance(c.get("_exception"), dict)
+    ]
+    score = posture_score(open_findings)
+    document = dict(report)
+    document.pop("_effective", None)
+    document["_export"] = {
+        "format": "vulncult-report/v1",
+        "exported_at": datetime.now(dt_timezone.utc).isoformat(timespec="seconds"),
+        "posture": {"score": score, "grade": grade_for(score)},
+        "open_findings": len(open_findings),
+        "exceptions_applied": exceptions_applied,
+        "ledger_receipt": ledger,
+        "note": (
+            "Checks marked _exception are accepted risks. The ledger receipt fingerprints the report as first stored; "
+            "download the signed report from the report page to compare byte for byte."
+        ),
+    }
+    return json.dumps(document, indent=2, sort_keys=True, default=str, ensure_ascii=False)
