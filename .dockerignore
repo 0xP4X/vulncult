@@ -17,3 +17,9 @@ Dockerfile
 .dockerignore
 README.md
 target/
+# Local tooling and build artefacts not needed in the image
+.worktrees/
+.opencode/
+.superpowers/
+dist/
+awesome-claude-corporate-skills/
