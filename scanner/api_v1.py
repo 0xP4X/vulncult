@@ -6,7 +6,7 @@ from datetime import datetime
 from django.http import HttpRequest, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST, require_safe
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from scanner.api_auth import (
     ApiAuthError,
@@ -14,14 +14,36 @@ from scanner.api_auth import (
     authenticate_api_key,
     record_api_request,
 )
+from scanner import ledger
 from scanner.brief import build_assessment_brief
 from scanner.compare import build_change_review
 from scanner.entitlements import has_full_report
-from scanner.models import Run
+from scanner.models import ComplianceProgramme, Run
+from scanner.organizations import current_membership
+from scanner.regulatory.coverage import coverage_matrix
 from scanner.orchestrator import build_orchestration
 from scanner.report_access import report_for_viewer
 from scanner.services import api_limiter
+from scanner.ledger_views import entry_public
+from scanner.models import LedgerEntry
+from scanner.posture import assess as posture_assess
 from scanner.views import _execute_verification, error
+
+
+def _summary_with_grade(run: Run) -> dict:
+    posture = posture_assess((run.report or {}).get("checks") or [])
+    return {**run.to_summary(), "grade": posture["grade"], "score": posture["score"], "posture_headline": posture["headline"]}
+
+
+def _finish(key, request, response: JsonResponse, started: float, run=None) -> JsonResponse:
+    record_api_request(
+        key,
+        request,
+        status_code=response.status_code,
+        duration_ms=round((time.perf_counter() - started) * 1000),
+        run=run,
+    )
+    return _rate_headers(key, response)
 
 
 def _rate_headers(key, response: JsonResponse) -> JsonResponse:
@@ -71,7 +93,11 @@ def run_detail(request: HttpRequest, run_id: str) -> JsonResponse:
         report = run.report
         if not report.get("orchestration"):
             report = {**report, "orchestration": build_orchestration(report)}
-        response = JsonResponse(report_for_viewer(report, key.user))
+        payload = report_for_viewer(report, key.user)
+        payload["summary"] = {**(payload.get("summary") or {}), "posture": posture_assess(report.get("checks") or [])}
+        entry = LedgerEntry.objects.filter(run_id=str(run.id)).first()
+        payload["ledger"] = entry_public(entry, can_share=True) if entry else None
+        response = JsonResponse(payload)
     duration_ms = round((time.perf_counter() - started) * 1000)
     record_api_request(
         key,
@@ -141,7 +167,7 @@ def runs(request: HttpRequest) -> JsonResponse:
     rows = rows[:limit]
     response = JsonResponse(
         {
-            "runs": [run.to_summary() for run in rows],
+            "runs": [_summary_with_grade(run) for run in rows],
             "limit": limit,
             "next_before": (
                 rows[-1].created_at.isoformat() if has_more and rows else None
@@ -247,3 +273,55 @@ def usage(request: HttpRequest) -> JsonResponse:
         }
     )
     return _rate_headers(key, response)
+
+
+@csrf_exempt
+@require_http_methods(["GET", "POST"])
+def run_receipt(request: HttpRequest, run_id: str) -> JsonResponse:
+    """GET: the signed ledger receipt for a run (signed now if it never was)."""
+    return _ledger_entry(request, run_id, share=False)
+
+
+@csrf_exempt
+@require_POST
+def run_share(request: HttpRequest, run_id: str) -> JsonResponse:
+    """Create (or return) the public proof link for a run."""
+    return _ledger_entry(request, run_id, share=True)
+
+
+def _ledger_entry(request: HttpRequest, run_id: str, *, share: bool) -> JsonResponse:
+    try:
+        key = authenticate_api_key(request, scope="reports")
+    except ApiAuthError as exc:
+        return auth_error_response(exc)
+    started = time.perf_counter()
+    run = Run.objects.filter(id=run_id, owner=key.user).first()
+    if run is None:
+        return _finish(key, request, error("run not found", 404), started)
+    entry = LedgerEntry.objects.select_related("key").filter(run_id=str(run.id)).first() or ledger.record_run(run)
+    if entry is None:
+        return _finish(key, request, error("This report could not be signed. Try again.", 503), started, run)
+    if share and not entry.share_token:
+        entry.share_token = ledger.new_share_token()
+        entry.shared_at = timezone.now()
+        entry.save(update_fields=["share_token", "shared_at"])
+    response = JsonResponse({"entry": entry_public(entry, can_share=True), "receipt": ledger.receipt(entry)})
+    response["Cache-Control"] = "no-store"
+    return _finish(key, request, response, started, run)
+
+
+@require_safe
+def compliance(request: HttpRequest) -> JsonResponse:
+    """Regulator Autopilot coverage matrix for the key owner's organization."""
+    try:
+        key = authenticate_api_key(request, scope="reports")
+    except ApiAuthError as exc:
+        return auth_error_response(exc)
+    started = time.perf_counter()
+    membership = current_membership(key.user)
+    programme = (
+        ComplianceProgramme.objects.filter(organization=membership.organization).first() if membership else None
+    )
+    if programme is None:
+        return _finish(key, request, error("No compliance programme yet. Set one up under Account > Compliance.", 404), started)
+    return _finish(key, request, JsonResponse(coverage_matrix(programme)), started)
