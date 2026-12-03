@@ -735,7 +735,19 @@ class CatalogueSync(models.Model):
 
     @classmethod
     def latest_ok(cls) -> CatalogueSync | None:
-        return cls.objects.filter(status=cls.Status.OK).order_by("-started_at").first()
+        """Newest finished sync that refreshed data: status ok or partial, by finished_at.
+
+        Partial counts because one failing source must not make the whole catalogue
+        look stale while the other feeds are current. Running and failed rows, and
+        rows without finished_at, are never returned.
+        """
+        return (
+            cls.objects.filter(
+                status__in=[cls.Status.OK, cls.Status.PARTIAL], finished_at__isnull=False
+            )
+            .order_by("-finished_at")
+            .first()
+        )
 
 
 class ExposureAlert(models.Model):

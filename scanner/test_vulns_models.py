@@ -58,17 +58,30 @@ class CatalogueModelTests(TestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             DailyTaskRun.objects.create(name="catalogue_sync", day=date(2026, 12, 3))
 
-    def test_latest_ok_returns_newest_successful_sync(self):
+    def _sync(self, status, days_ago, finished=True):
+        at = timezone.now() - timezone.timedelta(days=days_ago)
+        return CatalogueSync.objects.create(
+            started_at=at, finished_at=at if finished else None, status=status
+        )
+
+    def test_latest_ok_returns_newer_ok_of_two(self):
         self.assertIsNone(CatalogueSync.latest_ok())
-        now = timezone.now()
-        older = CatalogueSync.objects.create(
-            started_at=now - timezone.timedelta(days=2), status=CatalogueSync.Status.OK
-        )
-        CatalogueSync.objects.create(
-            started_at=now - timezone.timedelta(days=1), status=CatalogueSync.Status.FAILED
-        )
-        CatalogueSync.objects.create(started_at=now, status=CatalogueSync.Status.RUNNING)
-        self.assertEqual(CatalogueSync.latest_ok(), older)
+        self._sync(CatalogueSync.Status.OK, 2)
+        newer = self._sync(CatalogueSync.Status.OK, 1)
+        self.assertEqual(CatalogueSync.latest_ok(), newer)
+
+    def test_latest_ok_prefers_newer_partial_over_older_ok(self):
+        self._sync(CatalogueSync.Status.OK, 3)
+        partial = self._sync(CatalogueSync.Status.PARTIAL, 2)
+        self.assertEqual(CatalogueSync.latest_ok(), partial)
+
+    def test_latest_ok_never_returns_running_or_failed(self):
+        self._sync(CatalogueSync.Status.FAILED, 1)
+        self._sync(CatalogueSync.Status.RUNNING, 0, finished=False)
+        self._sync(CatalogueSync.Status.RUNNING, 0)
+        self.assertIsNone(CatalogueSync.latest_ok())
+        ok = self._sync(CatalogueSync.Status.OK, 5)
+        self.assertEqual(CatalogueSync.latest_ok(), ok)
 
     def test_vulnerability_alert_event_type(self):
         self.assertEqual(WebhookSubscription.EventType.VULNERABILITY_ALERT, "vulnerability_alert")
