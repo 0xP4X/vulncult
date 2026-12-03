@@ -1,15 +1,11 @@
 from django.db import migrations, models
 
-# framework ids removed from the catalogue
-RETIRED_FRAMEWORK_IDS = ("bog-cisd-2026",)
-
-
 def pause_retired_schedules(apps, schema_editor):
-    """Stop scheduled scans for programmes whose framework was retired. Rows are kept."""
+    """Stop scheduled scans for every existing programme: no framework is registered any more. Rows are kept."""
     ProgrammeAsset = apps.get_model("scanner", "ProgrammeAsset")
     ScanSchedule = apps.get_model("scanner", "ScanSchedule")
     ids = (
-        ProgrammeAsset.objects.filter(programme__framework__in=RETIRED_FRAMEWORK_IDS)
+        ProgrammeAsset.objects.exclude(programme__framework="")
         .exclude(schedule=None)
         .values_list("schedule_id", flat=True)
     )

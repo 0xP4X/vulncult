@@ -43,7 +43,7 @@ class Migration(migrations.Migration):
             name='ComplianceProgramme',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('framework', models.CharField(default='bog-cisd-2026', max_length=32)),
+                ('framework', models.CharField(default='', max_length=32)),
                 ('catalogue_version', models.CharField(max_length=16)),
                 ('tier', models.PositiveSmallIntegerField(validators=[django.core.validators.MinValueValidator(1), django.core.validators.MaxValueValidator(5)])),
                 ('institution_type', models.CharField(max_length=64)),

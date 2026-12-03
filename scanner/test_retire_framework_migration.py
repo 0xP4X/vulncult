@@ -1,4 +1,4 @@
-"""Migration 0042: schedules of programmes on a retired framework are paused; no rows are deleted."""
+"""Migration 0042: every existing programme's schedules are paused (no framework is registered); no rows are deleted."""
 from __future__ import annotations
 
 import importlib
@@ -9,7 +9,6 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from scanner.models import Asset, ComplianceProgramme, Organization, ProgrammeAsset, RegisterEntry
-from scanner.regulatory.testing import TEST_FRAMEWORK_ID
 from scanner.scheduler import create_schedule
 
 migration = importlib.import_module("scanner.migrations.0042_retire_regional_framework")
@@ -33,8 +32,8 @@ class RetireFrameworkMigrationTests(TestCase):
         return schedule
 
     def test_retired_programme_schedules_are_paused_and_nothing_is_deleted(self):
-        retired = self.programme_with_schedule("old", migration.RETIRED_FRAMEWORK_IDS[0])
-        kept = self.programme_with_schedule("new", TEST_FRAMEWORK_ID)
+        retired = self.programme_with_schedule("old", "legacy-framework")
+        kept = self.programme_with_schedule("new", "")
         unrelated = create_schedule(User.objects.get(email="new@x.test"), "https://other.test", frequency="weekly")
 
         migration.pause_retired_schedules(apps, None)
@@ -49,7 +48,3 @@ class RetireFrameworkMigrationTests(TestCase):
         self.assertEqual(ComplianceProgramme.objects.count(), 2)
         self.assertEqual(ProgrammeAsset.objects.count(), 2)
         self.assertEqual(RegisterEntry.objects.count(), 2)
-
-    def test_retired_ids_are_opaque_strings(self):
-        self.assertTrue(migration.RETIRED_FRAMEWORK_IDS)
-        self.assertTrue(all(isinstance(i, str) for i in migration.RETIRED_FRAMEWORK_IDS))
