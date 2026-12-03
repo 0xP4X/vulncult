@@ -123,7 +123,7 @@ class DetectTests(SimpleTestCase):
 
     def test_gateway_markers_are_presence(self):
         cases = {
-            "fortios": '<form action="/remote/logincheck">',
+            "fortios": '<title>FortiGate</title><form action="/remote/logincheck">',
             "panos": '<a href="/global-protect/login.esp">GlobalProtect Portal</a>',
             "citrix_gateway": '<script src="/vpn/js/gateway_login_view.js"></script><a href="/vpn/index.html">',
             "ivanti_ics": '<form action="/dana-na/auth/url_default/login.cgi">',
@@ -144,6 +144,49 @@ class DetectTests(SimpleTestCase):
     def test_versioned_beats_versionless_at_equal_confidence(self):
         body = '<link href="/wp-content/themes/x/style.css"><link href="/wp-includes/css/a.css?ver=6.2">'
         self.assertEqual(one(detect({"headers": {}, "body_head": body}), "wordpress").version, "6.2")
+
+    def test_wordpress_version_ignores_vendored_assets(self):
+        body = ('<script src="/wp-includes/js/dist/vendor/wp-polyfill.min.js?ver=3.15.0"></script>'
+                '<script src="/wp-includes/js/wp-embed.min.js?ver=6.4.2"></script>')
+        d = one(detect({"headers": {}, "body_head": body}), "wordpress")
+        self.assertEqual(d.version, "6.4.2")
+        only_vendor = '<script src="/wp-includes/js/dist/vendor/wp-polyfill.min.js?ver=3.15.0"></script>'
+        self.assertIsNone(one(detect({"headers": {}, "body_head": only_vendor}), "wordpress").version)
+
+    def test_meta_generator_overrides_query_string_wordpress_version(self):
+        body = ('<meta name="generator" content="WordPress 6.4.3">'
+                '<link href="/wp-includes/css/a.css?ver=6.4.2"><link href="/wp-includes/css/b.css?ver=6.4.2">')
+        self.assertEqual(one(detect({"headers": {}, "body_head": body}), "wordpress").version, "6.4.3")
+
+    def test_library_query_version_outside_wp_includes_is_low(self):
+        d = one(detect({"headers": {}, "body_head": '<script src="/js/bootstrap.min.js?v=4.6.2"></script>'}),
+                "bootstrap")
+        self.assertEqual((d.version, d.confidence), ("4.6.2", "low"))
+        d = one(detect({"headers": {}, "body_head": '<script src="/wp-includes/js/jquery/jquery.min.js?ver=3.7.1">'}),
+                "jquery")
+        self.assertEqual((d.version, d.confidence), ("3.7.1", "medium"))
+
+    def test_library_query_cache_busters_are_discarded(self):
+        d = one(detect({"headers": {}, "body_head": '<script src="/js/chart.min.js?v=1"></script>'}), "chartjs")
+        self.assertEqual((d.version, d.confidence, d.source), (None, "medium", "asset:filename"))
+        body = ('<meta name="generator" content="WordPress 6.4.2">'
+                '<script src="/wp-content/themes/t/js/bootstrap.min.js?ver=6.4.2"></script>')
+        d = one(detect({"headers": {}, "body_head": body}), "bootstrap")
+        self.assertIsNone(d.version)
+
+    def test_library_file_without_version_is_presence(self):
+        d = one(detect({"headers": {}, "body_head": '<script src="/assets/jquery.min.js"></script>'}), "jquery")
+        self.assertEqual((d.version, d.source, d.confidence), (None, "asset:filename", "medium"))
+
+    def test_bare_gateway_paths_on_the_main_page_are_not_presence(self):
+        body = ('<a href="/remote/login">Customer login</a><link href="/vpn/resources/x.css">'
+                '<a href="/global-protect/login.esp">')
+        keys = {d.product_key for d in detect({"headers": {}, "body_head": body})}
+        self.assertFalse(keys & {"fortios", "citrix_adc", "citrix_gateway", "panos"})
+        page = {"url": "https://bank.test:10443/remote/login", "headers": {},
+                "body_head": '<form action="/remote/logincheck">'}
+        keys = {d.product_key for d in detect({"headers": {}, "body_head": "", "extra_pages": [page]})}
+        self.assertIn("fortios", keys)
 
     def test_odd_input_never_raises(self):
         for meta in ({}, {"headers": None, "body_head": None}, {"headers": "x", "body_head": 42},

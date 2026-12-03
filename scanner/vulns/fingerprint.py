@@ -143,24 +143,37 @@ _PATH_RULES: tuple[tuple[str, str], ...] = (
     (r"/static/version\d+/frontend/", "magento"),
 )
 
-_CITRIX = r"/vpn/(?:index\.html|js/gateway_login|resources/)|NetScaler Gateway|Citrix Gateway"
+# WordPress core assets whose ?ver= is the WordPress version (vendored and library files excluded).
+_WP_CORE_RX = re.compile(
+    r"/wp-includes/(?:css/(?!dist/vendor/)[^?#]*\.css|js/wp-emoji-release(?:\.min)?\.js|js/wp-embed(?:\.min)?\.js)$",
+    re.IGNORECASE,
+)
 
-# Page markers (presence only): (pattern, product).
-_MARKER_RULES: tuple[tuple[str, str], ...] = (
-    (r"/remote/(?:login|logincheck)\b|fgt_lang|ftnt-fortinet|<title>\s*FortiGate", "fortios"),
-    (r"/global-protect/(?:login\.esp|portal)|GlobalProtect Portal", "panos"),
+_CITRIX = r"NetScaler Gateway|Citrix Gateway|/vpn/js/gateway_login"
+_CITRIX_PATHS = r"/vpn/(?:index\.html|resources/)"
+
+# Page markers (presence only): (pattern, product, probe_only). Vendor-specific tokens apply
+# to every page; bare login paths only to extra pages (what probe_gateways fetched), since an
+# ordinary site may link to "/remote/login" or "/vpn/" for its own reasons.
+_MARKER_RULES: tuple[tuple[str, str, bool], ...] = (
+    (r"fgt_lang|ftnt-fortinet|<title>\s*FortiGate", "fortios", False),
+    (r"/remote/(?:login|logincheck)\b", "fortios", True),
+    (r"GlobalProtect Portal", "panos", False),
+    (r"/global-protect/(?:login\.esp|portal)", "panos", True),
     # A NetScaler login page is served by an ADC running the Gateway role; CVEs list both.
-    (_CITRIX, "citrix_gateway"),
-    (_CITRIX, "citrix_adc"),
-    (r"/dana-na/|/dana-cached/|Pulse Connect Secure|Ivanti Connect Secure", "ivanti_ics"),
-    (r"/owa/auth/(?:logon\.aspx|[\d.]+/themes/)", "exchange"),
+    (_CITRIX, "citrix_gateway", False),
+    (_CITRIX, "citrix_adc", False),
+    (_CITRIX_PATHS, "citrix_gateway", True),
+    (_CITRIX_PATHS, "citrix_adc", True),
+    (r"/dana-na/|/dana-cached/|Pulse Connect Secure|Ivanti Connect Secure", "ivanti_ics", False),
+    (r"/owa/auth/(?:logon\.aspx|[\d.]+/themes/)", "exchange", False),
 )
 
 _C = re.IGNORECASE
 _HEADER_RX = tuple((h, re.compile(p, _C), k) for h, p, k in _HEADER_RULES)
 _GENERATOR_RX = tuple((re.compile(p, _C), k) for p, k in _GENERATOR_RULES)
 _PATH_RX = tuple((re.compile(p, _C), k) for p, k in _PATH_RULES)
-_MARKER_RX = tuple((re.compile(p, _C), k) for p, k in _MARKER_RULES)
+_MARKER_RX = tuple((re.compile(p, _C), k, probe_only) for p, k, probe_only in _MARKER_RULES)
 _STEM_ALT = "|".join(re.escape(s) for s in sorted(_FILE_STEMS, key=len, reverse=True))
 _FILE_VERSION_RX = re.compile(rf"(?:^|/)({_STEM_ALT})[-.@]v?{_V}(?:\.(?:slim|bundle|full|min))*\.(?:js|css)$", _C)
 _FILE_NAME_RX = re.compile(rf"(?:^|/)({_STEM_ALT})(?:\.(?:slim|bundle|full|min))*\.(?:js|css)$", _C)
@@ -177,7 +190,7 @@ _META_CONTENT_RX = re.compile(r"""\bcontent\s*=\s*(["'])(.{0,300}?)\1""", _C | r
 def rule_product_keys() -> set[str]:
     """Every product key a rule can emit (tests check they are registered)."""
     keys = {k for _, _, k in _HEADER_RULES} | {k for _, k in _GENERATOR_RULES}
-    keys |= {k for _, k in _PATH_RULES} | {k for _, k in _MARKER_RULES}
+    keys |= {k for _, k in _PATH_RULES} | {k for _, k, _ in _MARKER_RULES}
     return keys | set(_FILE_STEMS.values()) | set(_CDN_ALIASES.values()) | set(_NPM.values())
 
 
@@ -246,8 +259,15 @@ def _from_url(url, where):
     match = _FILE_NAME_RX.search(path)
     if match and not library:
         library = True
-        if query_match:
-            yield _det(_FILE_STEMS[match.group(1).lower()], query_match.group(1), "asset:query", url, "medium", where)
+        key = _FILE_STEMS[match.group(1).lower()]
+        qver = _version(query_match.group(1)) if query_match else None
+        if qver:
+            # WordPress bundles real library versions under /wp-includes/js/; elsewhere ?ver= is
+            # often a site cache-buster (detect() also drops one equal to the WordPress version).
+            conf = "medium" if "/wp-includes/js/" in path.lower() else "low"
+            yield _det(key, qver, "asset:query", url, conf, where)
+        else:
+            yield _det(key, None, "asset:filename", url, "medium", where)
     for rx in (_JQUERY_CDN_RX, _CDN_LIBS_RX, _CDN_NPM_RX):
         for match in rx.finditer(url):
             name = match.group(1).lower()
@@ -259,12 +279,12 @@ def _from_url(url, where):
         match = rx.search(url)
         if match:
             version = match.group(1) if rx.groups else None
-            if key == "wordpress" and query_match and not library and "/wp-includes/" in path:
+            if key == "wordpress" and query_match and not library and _WP_CORE_RX.search(path):
                 version = query_match.group(1)
             yield _det(key, version, "asset:query" if version else "asset:path", url, "medium", where)
 
 
-def _from_body(body, where):
+def _from_body(body, where, probed):
     for tag in _META_RX.finditer(body):
         if _META_GEN_RX.search(tag.group(0)):
             content = _META_CONTENT_RX.search(tag.group(0))
@@ -274,29 +294,22 @@ def _from_body(body, where):
         if count >= _MAX_URLS:
             break
         yield from _from_url(match.group(1), where)
-    for rx, key in _MARKER_RX:
-        match = rx.search(body)
+    for rx, key, probe_only in _MARKER_RX:
+        match = rx.search(body) if probed or not probe_only else None
         if match:
             yield _det(key, None, "body:marker", match.group(0), "medium", where)
 
 
 def _pages(meta: dict):
-    yield "", meta.get("headers"), meta.get("body_head")
+    yield "", meta.get("headers"), meta.get("body_head"), False
     extra = meta.get("extra_pages")
     if isinstance(extra, (list, tuple)):
         for page in extra:
             if isinstance(page, dict):
-                yield _text(page.get("url"), 512) or "extra page", page.get("headers"), page.get("body_head")
+                yield _text(page.get("url"), 512) or "extra page", page.get("headers"), page.get("body_head"), True
 
 
-def detect(meta: dict[str, Any]) -> list[Detection]:
-    """One detection per product: highest confidence, then versioned, then most-seen version."""
-    if not isinstance(meta, dict):
-        return []
-    found: list[Detection] = []
-    for where, headers, body in _pages(meta):
-        found.extend(_from_headers(_headers(headers), where))
-        found.extend(_from_body(_text(body, _MAX_BODY), where))
+def _best(found: list[Detection]) -> dict[str, Detection]:
     seen = Counter((d.product_key, d.version) for d in found)
     best: dict[str, Detection] = {}
     for d in found:
@@ -305,6 +318,28 @@ def detect(meta: dict[str, Any]) -> list[Detection]:
         if current is None or score > (CONFIDENCE_RANK[current.confidence], current.version is not None,
                                        seen[(current.product_key, current.version)]):
             best[d.product_key] = d
+    return best
+
+
+def _drop_cache_busters(found: list[Detection]) -> list[Detection]:
+    """A library ?ver= equal to the page's WordPress version is WordPress's, not the library's."""
+    wp = _best([d for d in found if d.product_key == "wordpress"]).get("wordpress")
+    if wp is None or wp.version is None:
+        return found
+    return [Detection(d.product_key, None, "asset:filename", d.evidence, "medium")
+            if d.source == "asset:query" and d.product_key != "wordpress" and d.version == wp.version else d
+            for d in found]
+
+
+def detect(meta: dict[str, Any]) -> list[Detection]:
+    """One detection per product: highest confidence, then versioned, then most-seen version."""
+    if not isinstance(meta, dict):
+        return []
+    found: list[Detection] = []
+    for where, headers, body, probed in _pages(meta):
+        found.extend(_from_headers(_headers(headers), where))
+        found.extend(_from_body(_text(body, _MAX_BODY), where, probed))
+    best = _best(_drop_cache_busters(found))
     return [best[key] for key in sorted(best)]
 
 
