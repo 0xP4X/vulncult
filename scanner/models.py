@@ -7,6 +7,7 @@ import uuid
 from datetime import date, datetime, timedelta
 
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
@@ -1540,6 +1541,18 @@ class Asset(models.Model):
         help_text="Authorization attested for scans of this asset",
     )
     authorization_reference = models.CharField(max_length=255, blank=True)
+    # Domain ownership verification (Regulator Autopilot and active testing).
+    verification_token = models.CharField(max_length=64, blank=True)
+    verification_method = models.CharField(
+        max_length=8, blank=True, choices=[("dns", "DNS TXT record"), ("file", "Well-known file")]
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
+    verification_checked_at = models.DateTimeField(null=True, blank=True)
+    verification_error = models.CharField(max_length=255, blank=True)
+
+    @property
+    def is_verified(self) -> bool:
+        return self.verified_at is not None
 
     class Meta:
         ordering = ["-last_seen_at"]
@@ -1637,3 +1650,77 @@ class LedgerCheckpoint(models.Model):
 
     def __str__(self) -> str:
         return f"checkpoint {self.seq}"
+
+
+
+class ComplianceProgramme(models.Model):
+    """An organization's regulatory compliance programme (Regulator Autopilot)."""
+
+    organization = models.OneToOneField(
+        Organization, on_delete=models.CASCADE, related_name="compliance_programme"
+    )
+    framework = models.CharField(max_length=32, default="bog-cisd-2026")
+    catalogue_version = models.CharField(max_length=16)
+    tier = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    institution_type = models.CharField(max_length=64)
+    quarter_start_month = models.PositiveSmallIntegerField(
+        default=1, validators=[MinValueValidator(1), MaxValueValidator(12)]
+    )
+    provider_name = models.CharField(max_length=200, blank=True)
+    provider_licence_no = models.CharField(max_length=64, blank=True)
+    ai_opt_in = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return f"{self.organization} · {self.framework} tier {self.tier}"
+
+
+class ProgrammeAsset(models.Model):
+    programme = models.ForeignKey(ComplianceProgramme, on_delete=models.CASCADE, related_name="assets")
+    asset = models.ForeignKey(Asset, on_delete=models.CASCADE, related_name="programme_links")
+    schedule = models.ForeignKey(ScanSchedule, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    added_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["programme", "asset"], name="uniq_programme_asset")]
+
+    def __str__(self) -> str:
+        return f"{self.programme_id} · {self.asset.hostname}"
+
+
+class RegisterEntry(models.Model):
+    """The institution's own record for a directive section VulnCult cannot fully test."""
+
+    class Status(models.TextChoices):
+        NOT_STARTED = "not_started", "Not started"
+        IN_PROGRESS = "in_progress", "In progress"
+        IMPLEMENTED = "implemented", "Implemented"
+        NOT_APPLICABLE = "not_applicable", "Not applicable"
+        EXEMPT = "exempt_proportionality", "Exempt (proportionality)"
+
+    programme = models.ForeignKey(ComplianceProgramme, on_delete=models.CASCADE, related_name="register")
+    ref = models.CharField(max_length=16)
+    status = models.CharField(max_length=24, choices=Status.choices, default=Status.NOT_STARTED)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    notes = models.TextField(blank=True)
+    last_reviewed_on = models.DateField(null=True, blank=True)
+    approved_by = models.CharField(max_length=150, blank=True)
+    approved_on = models.DateField(null=True, blank=True)
+    approval_ref = models.CharField(max_length=120, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["programme", "ref"], name="uniq_register_ref")]
+        verbose_name_plural = "register entries"
+
+    def __str__(self) -> str:
+        return f"{self.programme_id} §{self.ref} {self.status}"

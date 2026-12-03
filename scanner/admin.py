@@ -43,7 +43,10 @@ from .models import (
     SsoConnection,
     Subscription,
     Organization,
+    ComplianceProgramme,
     OrganizationInvitation,
+    ProgrammeAsset,
+    RegisterEntry,
     OrganizationMembership,
     TrafficEvent,
     WebhookDelivery,
@@ -1019,3 +1022,30 @@ class OrganizationInvitationAdmin(admin.ModelAdmin):
     def revoke_invitations(self, request, queryset):
         count = queryset.filter(pk__in=OrganizationInvitation.open().values("pk")).update(revoked_at=timezone.now())
         self.message_user(request, f"Revoked {count} invitation{'s' if count != 1 else ''}.")
+
+
+
+@admin.register(ComplianceProgramme, site=admin_site)
+class ComplianceProgrammeAdmin(admin.ModelAdmin):
+    list_display = ("organization", "framework", "tier", "institution_type", "ai_opt_in", "updated_at")
+    list_filter = ("framework", "tier", "ai_opt_in")
+    search_fields = ("organization__name", "provider_name", "provider_licence_no")
+    list_select_related = ("organization",)
+    readonly_fields = ("created_at", "updated_at")
+
+
+@admin.register(ProgrammeAsset, site=admin_site)
+class ProgrammeAssetAdmin(admin.ModelAdmin):
+    list_display = ("programme", "asset", "schedule", "added_at")
+    search_fields = ("asset__hostname", "programme__organization__name")
+    list_select_related = ("programme__organization", "asset")
+    raw_id_fields = ("asset", "schedule", "added_by")
+
+
+@admin.register(RegisterEntry, site=admin_site)
+class RegisterEntryAdmin(admin.ModelAdmin):
+    list_display = ("programme", "ref", "status", "owner", "approved_on", "updated_at")
+    list_filter = ("status",)
+    search_fields = ("ref", "programme__organization__name", "notes")
+    list_select_related = ("programme__organization", "owner")
+    raw_id_fields = ("owner", "updated_by")
