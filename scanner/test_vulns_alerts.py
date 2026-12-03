@@ -133,7 +133,8 @@ class EvaluateAlertsTests(TestCase):
         alert = ExposureAlert.objects.get()
         self.assertEqual((alert.advisory.cve_id, alert.reason), ("CVE-2099-0002", "epss"))
 
-    def test_programme_admins_also_alerted(self):  # verified programme asset bank.test
+    def _programme_org(self, *, verified=True):
+        """Org 'Bank' (admin ciso@, viewer viewer@) with a programme asset bank.test."""
         admin = User.objects.create_user("ciso@bank.test", "ciso@bank.test", "x" * 16)
         viewer = User.objects.create_user("viewer@bank.test", "viewer@bank.test", "x" * 16)
         org = Organization.objects.create(name="Bank", slug="bank", owner=admin)
@@ -142,14 +143,52 @@ class EvaluateAlertsTests(TestCase):
         programme = ComplianceProgramme.objects.create(organization=org, catalogue_version="1.0", tier=1,
                                                        institution_type="bank")
         asset = Asset.objects.create(owner=admin, hostname="bank.test", target="https://bank.test",
-                                     verified_at=NOW - timedelta(days=30))
+                                     verified_at=NOW - timedelta(days=30) if verified else None)
         ProgrammeAsset.objects.create(programme=programme, asset=asset)
-        saved_run(owner=self.user, host="bank.test", server="Apache/2.4.49")
+        return org
+
+    def test_programme_admins_also_alerted(self):  # scanner is a member of the org owning verified bank.test
+        org = self._programme_org()
+        OrganizationMembership.objects.create(organization=org, user=self.user, role="member", status="active")
+        run = saved_run(owner=self.user, host="bank.test", server="Apache/2.4.49")
 
         self.assertEqual(evaluate_alerts({"CVE-2021-41773"}), 2)
         self.assertEqual(sorted(ExposureAlert.objects.values_list("owner__email", flat=True)),
                          ["ciso@bank.test", "ops@bank.test"])
         self.assertEqual(sorted(m.to[0] for m in mail.outbox), ["ciso@bank.test", "ops@bank.test"])
+        admin_mail = next(m for m in mail.outbox if m.to == ["ciso@bank.test"])
+        self.assertIn("A recent VulnCult scan of bank.test by ops@bank.test in Bank", admin_mail.body)
+        self.assertNotIn("Your most recent", admin_mail.body)
+        self.assertIn(f"/runs/{run.id}", admin_mail.body)
+        own_mail = next(m for m in mail.outbox if m.to == ["ops@bank.test"])
+        self.assertIn("Your most recent VulnCult scan of bank.test", own_mail.body)
+
+    def test_non_member_scan_of_programme_host_alerts_nobody_in_org(self):
+        self._programme_org()
+        saved_run(owner=self.user, host="bank.test", server="Apache/2.4.49")  # self.user is not a member
+        self.assertEqual(evaluate_alerts({"CVE-2021-41773"}), 1)
+        self.assertEqual(ExposureAlert.objects.get().owner, self.user)
+        self.assertEqual([m.to for m in mail.outbox], [["ops@bank.test"]])
+
+    def test_inactive_membership_does_not_share_alerts(self):
+        org = self._programme_org()
+        OrganizationMembership.objects.create(organization=org, user=self.user, role="member", status="pending")
+        saved_run(owner=self.user, host="bank.test", server="Apache/2.4.49")
+        self.assertEqual(evaluate_alerts({"CVE-2021-41773"}), 1)
+        self.assertEqual(ExposureAlert.objects.get().owner, self.user)
+
+    def test_email_failure_does_not_stop_other_alerts(self):
+        other = User.objects.create_user("x@else.test", "x@else.test", "x" * 16)
+        saved_run(owner=self.user, host="bank.test", server="Apache/2.4.49")
+        saved_run(owner=other, host="else.test", server="Apache/2.4.49")
+        WebhookSubscription.objects.create(customer=self.user, event_type="vulnerability_alert",
+                                           url="https://hooks.bank.test/vc", secret="s" * 32)
+        with mock.patch("scanner.vulns.alerts.send_mail", side_effect=ValueError("bad header")) as send:
+            with self.assertLogs("scanner.vulns.alerts", level="ERROR"):
+                self.assertEqual(evaluate_alerts({"CVE-2021-41773"}), 2)
+        self.assertEqual(send.call_count, 2)
+        self.assertEqual(ExposureAlert.objects.count(), 2)
+        self.assertEqual(WebhookDelivery.objects.count(), 1)  # webhook still queued after the email failed
 
     def test_unverified_programme_asset_does_not_add_recipients(self):
         admin = User.objects.create_user("ciso@bank.test", "ciso@bank.test", "x" * 16)

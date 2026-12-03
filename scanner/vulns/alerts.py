@@ -8,8 +8,10 @@ run target), only the latest saved run that carries a ``software_inventory``
 check counts; its detections are re-matched against the catalogue. Each
 (owner, hostname, CVE) is alerted at most once, ever: by email, by the
 ``vulnerability_alert`` webhook and in the dashboard list. Ownerless runs
-never alert. Owners and admins of organizations whose verified programme
-asset has that hostname receive their own copy.
+never alert. When the scanning user is an active member of an organization
+whose verified programme asset has that hostname, that organization's owners
+and admins (teammates who can already open the report) get their own copy;
+a non-member's scan alerts only its own owner.
 """
 from __future__ import annotations
 
@@ -96,14 +98,31 @@ def _latest_inventories():
         yield run.owner_id, host, run, detections
 
 
-def _programme_admin_ids(hostname: str) -> set[int]:
-    org_ids = (ProgrammeAsset.objects
-               .filter(asset__hostname__iexact=hostname, asset__verified_at__isnull=False)
-               .values_list("programme__organization_id", flat=True))
-    return set(OrganizationMembership.objects
-               .filter(organization_id__in=list(org_ids), role__in=_ADMIN_ROLES,
-                       status=OrganizationMembership.Status.ACTIVE)
-               .values_list("user_id", flat=True))
+def _programme_admins(hostname: str, scanner_id: int) -> dict[int, str]:
+    """Owners/admins (user id -> organization name) to alert alongside the scanner.
+
+    Only organizations with a verified programme asset for ``hostname`` *and* in
+    which the scanning user is an active member count: their admins are teammates
+    who can already open the report. A non-member's scan alerts nobody else.
+    """
+    org_ids = set(ProgrammeAsset.objects
+                  .filter(asset__hostname__iexact=hostname, asset__verified_at__isnull=False)
+                  .values_list("programme__organization_id", flat=True))
+    if not org_ids:
+        return {}
+    member_orgs = set(OrganizationMembership.objects
+                      .filter(organization_id__in=list(org_ids), user_id=scanner_id,
+                              status=OrganizationMembership.Status.ACTIVE)
+                      .values_list("organization_id", flat=True))
+    admins: dict[int, str] = {}
+    for uid, org_name in (OrganizationMembership.objects
+                          .filter(organization_id__in=list(member_orgs), role__in=_ADMIN_ROLES,
+                                  status=OrganizationMembership.Status.ACTIVE)
+                          .exclude(user_id=scanner_id)
+                          .order_by("organization_id")
+                          .values_list("user_id", "organization__name")):
+        admins.setdefault(uid, org_name)
+    return admins
 
 
 def _product_name(key: str) -> str:
@@ -117,7 +136,12 @@ def _subject(advisory: Advisory, reason: str, hostname: str) -> str:
     return f"{advisory.cve_id} is likely to be exploited — {hostname} may be affected"
 
 
-def _body(alert: ExposureAlert, *, product: str, version: str, fixed: str) -> str:
+def _scanner_label(user) -> str:
+    name = (user.get_full_name() or "").strip() if hasattr(user, "get_full_name") else ""
+    return name or user.email or user.get_username()
+
+
+def _body(alert: ExposureAlert, *, product: str, version: str, fixed: str, scan_by: str = "") -> str:
     advisory = alert.advisory
     name = _product_name(product)
     if alert.reason == ExposureAlert.Reason.KEV:
@@ -128,7 +152,7 @@ def _body(alert: ExposureAlert, *, product: str, version: str, fixed: str) -> st
            else "No fixed version is recorded yet; check the vendor's security advisories.")
     return (
         f"{advisory.cve_id} ({advisory.title}) {signal}.\n\n"
-        f"Your most recent VulnCult scan of {alert.hostname} detected {name} {version}, "
+        f"{scan_by or 'Your most recent VulnCult scan of ' + alert.hostname} detected {name} {version}, "
         f"a version this CVE affects.\n\n"
         f"Product: {name}\n"
         f"Detected version: {version}\n"
@@ -140,15 +164,19 @@ def _body(alert: ExposureAlert, *, product: str, version: str, fixed: str) -> st
     )
 
 
-def _notify(alert: ExposureAlert, user, *, product: str, version: str, fixed: str) -> None:
+def _notify(alert: ExposureAlert, user, *, product: str, version: str, fixed: str, scan_by: str = "") -> None:
+    """Email and webhook for one new alert; a failure on either never stops the remaining alerts."""
     if user.email:
-        send_mail(
-            _subject(alert.advisory, alert.reason, alert.hostname),
-            _body(alert, product=product, version=version, fixed=fixed),
-            settings.DEFAULT_FROM_EMAIL,
-            [user.email],
-            fail_silently=True,
-        )
+        try:
+            send_mail(
+                _subject(alert.advisory, alert.reason, alert.hostname),
+                _body(alert, product=product, version=version, fixed=fixed, scan_by=scan_by),
+                settings.DEFAULT_FROM_EMAIL,
+                [user.email],
+                fail_silently=True,
+            )
+        except Exception:  # e.g. a malformed header or encoding error for this one recipient
+            logger.exception("could not email exposure alert %s", alert.pk)
     try:
         emit_vulnerability_alert(alert=alert, product=product, detected_version=version, fixed_version=fixed)
     except Exception:  # a webhook queue failure must not stop the remaining alerts
@@ -175,7 +203,7 @@ def evaluate_alerts(cve_ids: set[str]) -> int:
 
     User = get_user_model()
     users: dict[int, Any] = {}
-    admins_by_host: dict[str, set[int]] = {}
+    admins_by_host: dict[tuple[str, int], dict[int, str]] = {}
     matches: dict[tuple[str, str], list[dict[str, Any]]] = {}
     created_count = 0
 
@@ -191,9 +219,10 @@ def evaluate_alerts(cve_ids: set[str]) -> int:
             hits = matches[key]
             if not hits:
                 continue
-            if host not in admins_by_host:
-                admins_by_host[host] = _programme_admin_ids(host)
-            recipients = {owner_id} | admins_by_host[host]
+            if (host, owner_id) not in admins_by_host:
+                admins_by_host[(host, owner_id)] = _programme_admins(host, owner_id)
+            org_admins = admins_by_host[(host, owner_id)]
+            recipients = {owner_id} | set(org_admins)
             missing = [uid for uid in recipients if uid not in users]
             if missing:
                 users.update((u.pk, u) for u in User.objects.filter(pk__in=missing))
@@ -214,6 +243,12 @@ def evaluate_alerts(cve_ids: set[str]) -> int:
                     if not created:
                         continue
                     created_count += 1
+                    scan_by = ""
+                    if uid != owner_id:
+                        scanner = users.get(owner_id)
+                        scan_by = (f"A recent VulnCult scan of {host} by "
+                                   f"{_scanner_label(scanner) if scanner else 'a teammate'} "
+                                   f"in {org_admins[uid]}")
                     _notify(alert, user, product=det.product_key, version=det.version,
-                            fixed=cve.get("fixed_version") or "")
+                            fixed=cve.get("fixed_version") or "", scan_by=scan_by)
     return created_count
