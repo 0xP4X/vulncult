@@ -3,6 +3,13 @@
 from django.db import migrations, models
 
 
+def mark_programme_schedules(apps, schema_editor):
+    ProgrammeAsset = apps.get_model("scanner", "ProgrammeAsset")
+    ScanSchedule = apps.get_model("scanner", "ScanSchedule")
+    ids = ProgrammeAsset.objects.exclude(schedule=None).values_list("schedule_id", flat=True)
+    ScanSchedule.objects.filter(pk__in=list(ids)).update(compliance=True)
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -20,4 +27,5 @@ class Migration(migrations.Migration):
             name='verification_retries',
             field=models.PositiveSmallIntegerField(default=0),
         ),
+        migrations.RunPython(mark_programme_schedules, migrations.RunPython.noop),
     ]

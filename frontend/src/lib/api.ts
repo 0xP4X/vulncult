@@ -60,6 +60,12 @@ function csrfToken(): string {
   return match ? decodeURIComponent(match[1]) : '';
 }
 
+let complianceOrg: number | null = null;
+
+function orgHeaders(): Record<string, string> {
+  return complianceOrg === null ? {} : { 'X-VulnCult-Org': String(complianceOrg) };
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? 'GET').toUpperCase();
   const headers = new Headers(init?.headers);
@@ -231,26 +237,35 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  /** The organization the compliance page was loaded for; mutations carry it so a stale tab can't write elsewhere. */
+  setComplianceOrg: (id: number | null) => {
+    complianceOrg = id;
+  },
   complianceFrameworks: () => request<{ frameworks: ComplianceFramework[] }>('/api/compliance/frameworks'),
-  complianceProgramme: () => request<{ programme: ComplianceProgramme | null; role: string }>('/api/compliance/programme'),
+  complianceProgramme: () =>
+    request<{ programme: ComplianceProgramme | null; role: string; organization_id: number; organization_name: string }>(
+      '/api/compliance/programme',
+    ),
   createComplianceProgramme: (body: { framework: string; tier: number; institution_type: string }) =>
-    request<{ programme: ComplianceProgramme }>('/api/compliance/programme', { method: 'POST', body: JSON.stringify(body) }),
+    request<{ programme: ComplianceProgramme }>('/api/compliance/programme', { method: 'POST', body: JSON.stringify(body), headers: orgHeaders() }),
   updateComplianceProgramme: (body: Partial<ComplianceProgramme>) =>
-    request<{ programme: ComplianceProgramme }>('/api/compliance/programme', { method: 'PATCH', body: JSON.stringify(body) }),
+    request<{ programme: ComplianceProgramme }>('/api/compliance/programme', { method: 'PATCH', body: JSON.stringify(body), headers: orgHeaders() }),
   complianceMatrix: () => request<ComplianceMatrix>('/api/compliance/matrix'),
   complianceAssets: () => request<{ assets: ComplianceAsset[] }>('/api/compliance/assets'),
   addComplianceAsset: (target: string) =>
-    request<{ asset: ComplianceAsset }>('/api/compliance/assets', { method: 'POST', body: JSON.stringify({ target }) }),
+    request<{ asset: ComplianceAsset }>('/api/compliance/assets', { method: 'POST', body: JSON.stringify({ target }), headers: orgHeaders() }),
   verifyComplianceAsset: (id: number) =>
     request<{ result: { ok: boolean; method: string; detail: string }; asset: ComplianceAsset }>(
       `/api/compliance/assets/${id}/verify`,
-      { method: 'POST', body: '{}' },
+      { method: 'POST', body: '{}', headers: orgHeaders() },
     ),
-  removeComplianceAsset: (id: number) => request<{ ok: boolean }>(`/api/compliance/assets/${id}`, { method: 'DELETE' }),
+  removeComplianceAsset: (id: number) =>
+    request<{ ok: boolean }>(`/api/compliance/assets/${id}`, { method: 'DELETE', headers: orgHeaders() }),
   updateRegisterEntry: (ref: string, body: Record<string, unknown>) =>
     request<{ entry: { ref: string; status: string } }>(`/api/compliance/register/${encodeURIComponent(ref)}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
+      headers: orgHeaders(),
     }),
   run: (id: string) => request<Run>(`/api/runs/${encodeURIComponent(id)}`),
   runLedger: (id: string) =>

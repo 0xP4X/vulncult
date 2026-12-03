@@ -12,9 +12,9 @@ const field =
   'h-9 min-w-0 flex-1 rounded-sm border border-line bg-surface px-3 text-[0.82rem] text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15';
 
 /** The institution's internet-facing sites: ownership proof and monthly scans. */
-export function AssetsPanel({ canManage }: { canManage: boolean }) {
+export function AssetsPanel({ canManage, orgId }: { canManage: boolean; orgId: number }) {
   const queryClient = useQueryClient();
-  const assets = useQuery({ queryKey: ['compliance-assets'], queryFn: api.complianceAssets });
+  const assets = useQuery({ queryKey: ['compliance-assets', orgId], queryFn: api.complianceAssets });
   const [target, setTarget] = useState('');
   const [error, setError] = useState('');
   const refresh = () => {
@@ -79,7 +79,11 @@ function AssetRow({ asset, canManage, onChange }: { asset: ComplianceAsset; canM
     },
     onError: (err) => setMessage(err instanceof Error ? err.message : 'Check failed'),
   });
-  const remove = useMutation({ mutationFn: () => api.removeComplianceAsset(asset.id), onSuccess: onChange });
+  const remove = useMutation({
+    mutationFn: () => api.removeComplianceAsset(asset.id),
+    onSuccess: onChange,
+    onError: (err) => setMessage(err instanceof Error ? err.message : 'Could not remove the site'),
+  });
   const verified = Boolean(asset.verified_at);
   const paused = asset.schedule?.status === 'paused';
 
