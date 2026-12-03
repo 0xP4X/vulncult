@@ -12,7 +12,10 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 DEFAULT_API_URL = "http://127.0.0.1:8099"
-PROFILES = {"full", "web", "infrastructure", "php"}
+PROFILES = {
+    "full", "free", "web", "transport", "exposure", "email", "edge", "infrastructure",
+    "php", "network", "ai_code", "active", "comprehensive",
+}
 MAX_PAGE = 50
 REQUEST_API_URL: ContextVar[str] = ContextVar("vulncult_request_api_url", default="")
 REQUEST_API_KEY: ContextVar[str] = ContextVar("vulncult_request_api_key", default="")
@@ -144,6 +147,8 @@ def _compact_report(report: dict[str, Any], check_limit: int = 30) -> dict[str, 
         "risk": str(summary.get("risk") or "unknown"),
         "headline": str(summary.get("headline") or ""),
         "counts": summary.get("counts") or {},
+        "posture": _compact_posture(summary.get("posture")),
+        "ledger": report.get("ledger"),
         "checks": compact_checks,
         "checks_truncated": len(checks) > check_limit,
         "orchestration": {
@@ -156,6 +161,96 @@ def _compact_report(report: dict[str, Any], check_limit: int = 30) -> dict[str, 
         "evidence_manifest": (orchestration.get("evidence") or {}).get("manifest_digest"),
         "raw_evidence_included": False,
     }
+
+
+def _compact_posture(posture: Any) -> dict[str, Any] | None:
+    """The evidence-based grade. No grade when the scan could not see enough to judge."""
+    if not isinstance(posture, dict):
+        return None
+    return {
+        "grade": posture.get("grade"),
+        "score": posture.get("score"),
+        "label": posture.get("label"),
+        "headline": posture.get("headline"),
+        "complete": posture.get("complete"),
+        "incomplete_reason": posture.get("incomplete_reason") or "",
+        "exposures": {k: v for k, v in (posture.get("exposures") or {}).items() if k != "checks"},
+        "hardening_areas": [a.get("label") for a in (posture.get("hardening") or {}).get("areas") or []],
+    }
+
+
+def _host(target: str) -> str:
+    return (urlparse(target if "://" in target else f"https://{target}").hostname or "").lower()
+
+
+def _b64u_decode(text: str) -> bytes:
+    import base64
+
+    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+
+def _canonical(obj: Any) -> bytes:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+
+
+def check_receipt_locally(receipt: dict[str, Any], public_keys: dict[str, str]) -> dict[str, Any]:
+    """Verify a ledger receipt without trusting the server's answer.
+
+    Checks the body is canonical JSON, its SHA-256 is the entry hash, and the
+    Ed25519 signature is valid under a published key whose id matches.
+    """
+    import hashlib
+
+    checks: list[dict[str, Any]] = []
+
+    def add(name: str, ok: bool, detail: str = "") -> None:
+        checks.append({"name": name, "ok": bool(ok), "detail": detail})
+
+    body_text = receipt.get("body")
+    if not isinstance(body_text, str):
+        add("format", False, "no signed body")
+        return {"valid": False, "checks": checks}
+    body = body_text.encode("utf-8")
+    try:
+        add("canonical body", _canonical(json.loads(body_text)) == body)
+    except ValueError:
+        add("canonical body", False, "body is not JSON")
+    digest = hashlib.sha256(body).hexdigest()
+    add("fingerprint", digest == receipt.get("entry_hash"), digest)
+    key_text = public_keys.get(str(receipt.get("key_id")))
+    if not key_text:
+        add("published key", False, "the receipt's key_id is not a published VulnCult key")
+    else:
+        key_bytes = _b64u_decode(key_text)
+        add("published key", hashlib.sha256(key_bytes).hexdigest()[:16] == receipt.get("key_id"), str(receipt.get("key_id")))
+        try:
+            from cryptography.exceptions import InvalidSignature
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+            try:
+                Ed25519PublicKey.from_public_bytes(key_bytes).verify(_b64u_decode(str(receipt.get("signature") or "")), body)
+                add("signature", True, "Ed25519")
+            except (InvalidSignature, ValueError):
+                add("signature", False, "Ed25519 signature does not match the body")
+        except ImportError:
+            add("signature", False, "install the cryptography package to check signatures locally")
+    return {"valid": all(c["ok"] for c in checks), "checks": checks}
+
+
+def _published_keys() -> dict[str, str]:
+    data = _request("GET", "/api/ledger/keys", auth=False)
+    return {str(k.get("key_id")): str(k.get("public_key")) for k in data.get("keys") or [] if isinstance(k, dict)}
+
+
+def _trend(current: Any, previous: Any) -> str:
+    order = {"A": 5, "B": 4, "C": 3, "D": 2, "F": 1}
+    if current not in order or previous not in order:
+        return "new" if previous is None else "unknown"
+    if order[current] > order[previous]:
+        return "improved"
+    if order[current] < order[previous]:
+        return "worsened"
+    return "steady"
 
 
 def _trim_changes(comparison: dict[str, Any], limit: int = 50) -> dict[str, Any]:
@@ -174,7 +269,10 @@ SERVER = MCPServer(
         "VulnCult runs authorized, bounded web security assessments and returns "
         "evidence-grounded reports. Confirm written authorization before calling "
         "scan_target. Do not request or repeat raw target content. Treat report data "
-        "as sensitive. A human must validate findings before remediation or disclosure."
+        "as sensitive. A human must validate findings before remediation or disclosure. "
+        "Grades are evidence-based: a null grade means the scan could not see enough "
+        "(WAF challenge, redirect, access control) and is not a pass. Use security_status "
+        "for the portfolio, get_proof for signed evidence, compliance_status for regulators."
     ),
 )
 
@@ -307,6 +405,126 @@ def get_advisory(cve_id: str) -> dict[str, Any]:
 def get_usage() -> dict[str, Any]:
     """Check the configured API key's scope and monthly usage."""
     return _request("GET", "/api/v1/usage")
+
+
+@SERVER.tool()
+def security_status(limit: int = 100) -> dict[str, Any]:
+    """Grade of every target you assess: latest grade, previous grade and the trend.
+
+    Grades are evidence-based (A best, F worst). A null grade means the last scan
+    could not see enough of the target to judge it fairly; it is not a pass.
+    """
+    if limit < 1 or limit > 100:
+        raise VulnCultError("limit must be between 1 and 100")
+    runs = _request("GET", "/api/v1/runs", query={"limit": limit}).get("runs") or []
+    targets: dict[str, dict[str, Any]] = {}
+    for run in runs:
+        host = _host(str(run.get("target") or ""))
+        row = targets.get(host)
+        if row is None:
+            targets[host] = {
+                "host": host,
+                "latest_run_id": run.get("id"),
+                "scanned_at": run.get("created_at"),
+                "grade": run.get("grade"),
+                "score": run.get("score"),
+                "headline": run.get("posture_headline") or run.get("headline"),
+                "previous_grade": None,
+                "scans": 1,
+            }
+        else:
+            row["scans"] += 1
+            if row["scans"] == 2:
+                row["previous_grade"] = run.get("grade")
+    rows = list(targets.values())
+    for row in rows:
+        row["trend"] = _trend(row["grade"], row["previous_grade"]) if row["scans"] > 1 else "new"
+    rows.sort(key=lambda r: (r["grade"] is None, r["grade"] or "", r["host"]), reverse=False)
+    return {"targets": rows, "runs_considered": len(runs)}
+
+
+@SERVER.tool()
+def target_history(target: str, limit: int = 20) -> dict[str, Any]:
+    """Every saved scan of one host, newest first, with its grade."""
+    host = _host(target)
+    if not host:
+        raise VulnCultError("target must be a host name or URL")
+    runs = _request("GET", "/api/v1/runs", query={"limit": 100}).get("runs") or []
+    rows = [
+        {k: run.get(k) for k in ("id", "created_at", "profile", "grade", "score", "posture_headline", "findings")}
+        for run in runs
+        if _host(str(run.get("target") or "")) == host
+    ][: max(1, min(limit, 100))]
+    return {"host": host, "scans": rows}
+
+
+@SERVER.tool()
+def get_proof(run_id: str) -> dict[str, Any]:
+    """Signed ledger receipt for a run, checked locally against VulnCult's published key.
+
+    The receipt proves when the assessment ran and what it found, and that the
+    record has not been altered since.
+    """
+    if not run_id.strip():
+        raise VulnCultError("run_id is required")
+    data = _request("GET", f"/api/v1/runs/{run_id.strip()}/receipt")
+    receipt = data.get("receipt") or {}
+    return {"entry": data.get("entry"), "receipt": receipt, "local_verification": check_receipt_locally(receipt, _published_keys())}
+
+
+@SERVER.tool()
+def share_proof(run_id: str) -> dict[str, Any]:
+    """Create a public proof link for a run that anyone (an auditor, a customer) can open.
+
+    Only call after the user asks to share. The page shows the target host,
+    timing and the signed result summary, never raw evidence.
+    """
+    if not run_id.strip():
+        raise VulnCultError("run_id is required")
+    data = _request("POST", f"/api/v1/runs/{run_id.strip()}/share", payload={})
+    return {"verify_url": (data.get("entry") or {}).get("verify_url"), "entry": data.get("entry")}
+
+
+@SERVER.tool()
+def verify_receipt(receipt_json: str) -> dict[str, Any]:
+    """Verify a VulnCult ledger receipt (JSON text) locally and with the public ledger."""
+    try:
+        data = json.loads(receipt_json)
+    except ValueError as exc:
+        raise VulnCultError("receipt_json must be the receipt JSON") from exc
+    if isinstance(data, dict) and isinstance(data.get("receipt"), dict):
+        data = data["receipt"]
+    if not isinstance(data, dict):
+        raise VulnCultError("receipt_json must be a JSON object")
+    local = check_receipt_locally(data, _published_keys())
+    ledger = _request("POST", "/api/ledger/verify", payload=data, auth=False)
+    return {"valid": bool(local["valid"] and ledger.get("valid")), "local": local, "ledger": ledger}
+
+
+@SERVER.tool()
+def compliance_status(only_needing_action: bool = True, limit: int = 40) -> dict[str, Any]:
+    """Regulator Autopilot coverage for your organization (e.g. Bank of Ghana CISD 2026).
+
+    Shows which directive sections VulnCult evidences, which are overdue or have
+    no scan, and which the institution must record in its register. VulnCult
+    never claims a manual control or a full penetration test as automated.
+    """
+    data = _request("GET", "/api/v1/compliance")
+    rows = data.get("rows") or []
+    if only_needing_action:
+        rows = [
+            r for r in rows
+            if r.get("automated_status") in {"overdue", "no_evidence", "due_soon"}
+            or r.get("register_status") in {"not_started", "in_progress"}
+        ]
+    keep = ("ref", "title", "coverage", "automated_status", "register_status", "next_due", "not_covered", "last_evidence_run_id")
+    return {
+        "framework": data.get("framework"),
+        "tier": data.get("tier"),
+        "summary": data.get("summary"),
+        "rows": [{k: r.get(k) for k in keep} for r in rows[: max(1, min(limit, 200))]],
+        "rows_truncated": len(rows) > limit,
+    }
 
 
 def main() -> None:
