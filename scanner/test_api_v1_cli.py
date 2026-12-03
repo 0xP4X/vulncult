@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from scanner.models import ApiKey, ComplianceProgramme, Organization
+from scanner.regulatory.testing import TEST_FRAMEWORK_ID, registered
 from scanner.services import save_run
 from scanner.test_ledger import report
 from scanner.tests import subscribe
@@ -53,10 +54,20 @@ class ApiV1CliTests(TestCase):
 
     def test_compliance_matrix_for_keys_organization(self):
         org = Organization.objects.get(owner=self.user)
-        ComplianceProgramme.objects.create(organization=org, catalogue_version="2026.03", tier=2, institution_type="bank")
-        data = self.get("compliance").json()
+        ComplianceProgramme.objects.create(
+            organization=org, framework=TEST_FRAMEWORK_ID, catalogue_version="1.0", tier=2, institution_type="bank"
+        )
+        with registered():
+            data = self.get("compliance").json()
         self.assertEqual(data["tier"], 2)
         self.assertIn("summary", data)
+
+    def test_compliance_on_retired_framework_is_404(self):
+        org = Organization.objects.get(owner=self.user)
+        ComplianceProgramme.objects.create(
+            organization=org, framework="retired-framework", catalogue_version="1", tier=2, institution_type="bank"
+        )
+        self.assertEqual(self.get("compliance").status_code, 404)
 
     def test_requires_key(self):
         self.assertEqual(self.client.get("/api/v1/compliance").status_code, 401)

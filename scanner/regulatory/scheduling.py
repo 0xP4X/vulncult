@@ -1,6 +1,6 @@
 """Monthly assessments for a programme's verified assets.
 
-Monthly meets or exceeds every tier's §116 scanning frequency. Each run is
+Each verified asset gets a monthly full-profile assessment. Each run is
 preceded by a fresh ownership check (see scanner.scheduler.execute_schedule).
 """
 from __future__ import annotations

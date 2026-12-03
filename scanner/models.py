@@ -1665,7 +1665,7 @@ class ComplianceProgramme(models.Model):
     organization = models.OneToOneField(
         Organization, on_delete=models.CASCADE, related_name="compliance_programme"
     )
-    framework = models.CharField(max_length=32, default="bog-cisd-2026")
+    framework = models.CharField(max_length=32, default="")
     catalogue_version = models.CharField(max_length=16)
     tier = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
     institution_type = models.CharField(max_length=64)

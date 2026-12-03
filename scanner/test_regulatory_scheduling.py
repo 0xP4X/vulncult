@@ -10,6 +10,7 @@ from django.test import TestCase
 from scanner.domain_verification import VerificationResult
 from scanner.models import AssessmentJob, Asset, ComplianceProgramme, Organization, ProgrammeAsset, ScanSchedule
 from scanner.regulatory.scheduling import ensure_schedule, remove_schedule
+from scanner.regulatory.testing import TEST_FRAMEWORK_ID
 from scanner.scheduler import create_schedule, execute_schedule
 
 User = get_user_model()
@@ -19,7 +20,9 @@ class SchedulingTests(TestCase):
     def setUp(self):
         self.owner = User.objects.create_user("ciso@bank.test", "ciso@bank.test", "x" * 16)
         org = Organization.objects.create(name="Bank", slug="bank", owner=self.owner)
-        programme = ComplianceProgramme.objects.create(organization=org, catalogue_version="2026.03", tier=2, institution_type="bank")
+        programme = ComplianceProgramme.objects.create(
+            organization=org, framework=TEST_FRAMEWORK_ID, catalogue_version="1.0", tier=2, institution_type="bank"
+        )
         self.asset = Asset.objects.create(
             owner=self.owner, hostname="bank.test", target="https://bank.test",
             verified_at=datetime(2026, 1, 1, tzinfo=dt_timezone.utc),

@@ -1,4 +1,4 @@
-"""Regulator Autopilot API (phase 1): programme, assets, verification, matrix, register.
+"""Compliance programme API: programme, assets, verification, matrix, register.
 
 Everything is scoped to the organization the signed-in user is currently
 viewing. Owners and admins configure; members edit the register; viewers read.
@@ -26,7 +26,7 @@ from scanner.models import (
 )
 from scanner.organizations import current_membership
 from scanner.regulatory.catalogue import FRAMEWORKS, get_framework
-from scanner.regulatory.coverage import coverage_matrix
+from scanner.regulatory.coverage import active_programme, coverage_matrix
 from scanner.regulatory.scheduling import ensure_schedule, remove_schedule
 from scanner.views import _payload, error, require_same_origin
 
@@ -48,8 +48,7 @@ def _context(request):
         return None, None, error(
             "You switched organization in another tab. Reload this page before making changes.", 409
         )
-    programme = ComplianceProgramme.objects.filter(organization=membership.organization).first()
-    return membership, programme, None
+    return membership, active_programme(membership.organization), None
 
 
 def _audit(request, programme, change: str, **meta):
@@ -147,9 +146,13 @@ def programme_view(request: HttpRequest) -> JsonResponse:
             return error("This organization already has a compliance programme.", 409)
         if not user_entitlements(request.user)["full_report"]:
             return error("Regulator Autopilot is available on paid plans.", 402)
-        framework_id = str(payload.get("framework") or "bog-cisd-2026")
+        framework_id = str(payload.get("framework") or "")
         if framework_id not in FRAMEWORKS:
-            return error("Unknown framework.", 400)
+            return error("This framework is not available.", 400)
+        if ComplianceProgramme.objects.filter(organization=membership.organization).exists():
+            return error(
+                "This organization already has a compliance programme for a framework that is no longer available.", 409
+            )
         programme = ComplianceProgramme(
             organization=membership.organization,
             framework=framework_id,
