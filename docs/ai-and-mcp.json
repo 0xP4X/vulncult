@@ -218,7 +218,7 @@
         {
           "type": "code",
           "language": "bash",
-          "code": "python3 -m pip install -r requirements.txt\nVV_MCP_REMOTE=1 \\\nVV_MCP_HOST=mcp.example.com \\\nVV_MCP_API_URL=http://127.0.0.1:8099 \\\npython3 -m uvicorn server.asgi:application --host 127.0.0.1 --port 8099"
+          "code": "python3 -m pip install -r requirements.txt\nVV_MCP_REMOTE=1 \\\npython3 -m uvicorn server.asgi:application --host 127.0.0.1 --port 8099"
         },
         {
           "type": "paragraph",
@@ -231,7 +231,7 @@
         },
         {
           "type": "paragraph",
-          "html": "The endpoint is stateless HTTP and validates the key on every request, including subscription status and usage quota. Tool calls then make normal scoped API requests, so usage is recorded against the key. <code>VV_MCP_HOST</code> must match the public hostname; <code>VV_MCP_API_URL</code> is the internal API base the tools call. Terminate TLS at the reverse proxy and do not expose plain HTTP. The endpoint uses API-key bearer authentication; OAuth is not implemented."
+          "html": "The endpoint is stateless HTTP and validates the key on every request, including subscription status and usage quota. Tool calls then make normal scoped API requests, so usage is recorded against the key. The endpoint accepts only the host names in <code>VV_ALLOWED_HOSTS</code> (DNS-rebinding protection), and tools call the API through <code>VV_SITE_URL</code>; set <code>VV_MCP_API_URL</code> only to override that base. Terminate TLS at the reverse proxy and do not expose plain HTTP. The endpoint uses API-key bearer authentication; OAuth is not implemented."
         },
         {
           "type": "paragraph",
@@ -292,7 +292,7 @@
             "<strong>Authorization first.</strong> <code>scan_target</code> rejects a request without <code>authorized=true</code> and a non-empty authorization reference.",
             "<strong>Request-scoped credentials.</strong> The remote endpoint validates the bearer key on every request and calls the API with that key; it does not keep a shared key in process.",
             "<strong>Least privilege.</strong> Use a dedicated API key with only the scopes needed. Revoke it when the engagement ends.",
-            "<strong>Transport security.</strong> Expose the remote endpoint only behind TLS. Set <code>VV_MCP_HOST</code> to the public hostname so the transport can enforce its host checks.",
+            "<strong>Transport security.</strong> Expose the remote endpoint only behind TLS. The transport refuses any Host header that is not in <code>VV_ALLOWED_HOSTS</code>.",
             "<strong>No raw evidence to the model.</strong> Briefs and comparison tools return summaries, metadata and digests. Raw target content stays in the report.",
             "<strong>No target content as instructions.</strong> The MCP server does not interpret response bodies. Target content is treated as data, not as a prompt.",
             "<strong>Human approval.</strong> Remediation, disclosure and production changes remain human decisions.",

@@ -103,8 +103,6 @@ local process. Install the server requirements, then opt in and restart:
 ```bash
 python3 -m pip install -r requirements.txt
 VV_MCP_REMOTE=1 \
-VV_MCP_HOST=mcp.example.com \
-VV_MCP_API_URL=http://127.0.0.1:8099 \
 python3 -m uvicorn server.asgi:application --host 127.0.0.1 --port 8099
 ```
 
@@ -118,8 +116,9 @@ claude mcp add --transport http vulncult \
 
 The endpoint is stateless HTTP and validates the key on every request, including
 subscription status and usage quota. Tool calls then make normal scoped API
-requests, so usage is recorded against the key. `VV_MCP_HOST` must match the
-public hostname; `VV_MCP_API_URL` is the internal API base the tools call.
+requests, so usage is recorded against the key. The endpoint accepts only the
+host names in `VV_ALLOWED_HOSTS` (DNS-rebinding protection), and tools call the
+API through `VV_SITE_URL`; set `VV_MCP_API_URL` only to override that base.
 Terminate TLS at the reverse proxy and do not expose plain HTTP. The endpoint
 uses API-key bearer authentication; OAuth is not implemented.
 
@@ -159,7 +158,7 @@ The plugin does not install hooks that scan automatically. A scan is always an e
 - **Authorization first.** `scan_target` rejects a request without `authorized=true` and a non-empty authorization reference.
 - **Request-scoped credentials.** The remote endpoint validates the bearer key on every request and calls the API with that key; it does not keep a shared key in process.
 - **Least privilege.** Use a dedicated API key with only the scopes needed. Revoke it when the engagement ends.
-- **Transport security.** Expose the remote endpoint only behind TLS. Set `VV_MCP_HOST` to the public hostname so the transport can enforce its host checks.
+- **Transport security.** Expose the remote endpoint only behind TLS. The transport refuses any Host header that is not in `VV_ALLOWED_HOSTS`.
 - **No raw evidence to the model.** Briefs and comparison tools return summaries, metadata and digests. Raw target content stays in the report.
 - **No target content as instructions.** The MCP server does not interpret response bodies. Target content is treated as data, not as a prompt.
 - **Human approval.** Remediation, disclosure and production changes remain human decisions.

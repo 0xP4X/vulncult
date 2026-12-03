@@ -32,9 +32,19 @@ def _bearer_token(scope: Scope) -> str:
 
 
 def _internal_url(scope: Scope) -> str:
+    """Where tools call the API: VV_MCP_API_URL, else the public site URL.
+
+    The public URL passes Django's allowed-host and HTTPS-redirect checks; a
+    loopback URL would be redirected or refused in production.
+    """
     override = os.environ.get("VV_MCP_API_URL", "").strip()
     if override:
         return override.rstrip("/")
+    from django.conf import settings
+
+    site = str(getattr(settings, "SITE_URL", "") or "").strip()
+    if site:
+        return site.rstrip("/")
 
     server = scope.get("server") or ("127.0.0.1", 8099)
     host = str(server[0] or "127.0.0.1")
@@ -72,12 +82,33 @@ async def _reject(
     await send({"type": "http.response.body", "body": body})
 
 
+def _transport_security():
+    """DNS-rebinding protection that accepts this deployment's own host names.
+
+    Hosts come from Django's ALLOWED_HOSTS and origins from SITE_URL and
+    CSRF_TRUSTED_ORIGINS, so the hosted endpoint answers on the production
+    domain while other Host headers are refused.
+    """
+    from django.conf import settings
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    names = [str(h).strip() for h in settings.ALLOWED_HOSTS if str(h).strip()]
+    if "*" in names:
+        return TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    hosts: list[str] = []
+    for name in names:
+        base = name.lstrip(".")
+        hosts += [base, f"{base}:*"]
+    origins = [str(o).rstrip("/") for o in [getattr(settings, "SITE_URL", ""), *getattr(settings, "CSRF_TRUSTED_ORIGINS", [])] if o]
+    return TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=hosts, allowed_origins=origins)
+
+
 def _build_mcp_app() -> ASGIApp:
     return SERVER.streamable_http_app(
         streamable_http_path="/mcp",
         stateless_http=True,
         json_response=False,
-        host=os.environ.get("VV_MCP_HOST", "127.0.0.1"),
+        transport_security=_transport_security(),
     )
 
 
