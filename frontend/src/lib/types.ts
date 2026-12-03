@@ -980,7 +980,7 @@ export interface ComplianceRow {
   coverage: CoverageLevel;
   not_covered: string;
   frequency_days: number | null;
-  pending_annexure_h: boolean;
+  frequency_pending: boolean;
   automated_status: AutomatedStatus | null;
   last_evidence_at: string | null;
   last_evidence_run_id: string | null;

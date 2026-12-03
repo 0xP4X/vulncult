@@ -9,7 +9,7 @@ import { Notice } from '../../../components/ui/Notice';
 const field =
   'h-10 w-full rounded-sm border border-line bg-surface px-3 text-[0.85rem] text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15';
 
-/** First run: choose the directive and the institution's tier. */
+/** First run: choose the framework and the institution's tier. */
 export function ComplianceSetup({ canManage, onCreated }: { canManage: boolean; onCreated: () => void }) {
   const frameworks = useQuery({ queryKey: ['compliance-frameworks'], queryFn: api.complianceFrameworks });
   const framework = frameworks.data?.frameworks[0];
@@ -26,7 +26,7 @@ export function ComplianceSetup({ canManage, onCreated }: { canManage: boolean; 
     return (
       <Card className="p-6">
         <p className="text-[0.9rem] font-semibold text-ink">Compliance hasn’t been set up yet</p>
-        <p className="mt-1 text-[0.8rem] text-muted">Ask an owner or admin of your organization to set the regulator and tier.</p>
+        <p className="mt-1 text-[0.8rem] text-muted">Ask an owner or admin of your organization to set the framework and tier.</p>
       </Card>
     );
   }
@@ -36,7 +36,12 @@ export function ComplianceSetup({ canManage, onCreated }: { canManage: boolean; 
       <p className="text-[0.72rem] font-semibold uppercase tracking-[0.06em] text-muted">Step 1 of 2</p>
       <h2 className="mt-1 text-[1rem] font-semibold text-ink">Which rules apply to you?</h2>
       <p className="mt-1 max-w-2xl text-[0.8rem] leading-5 text-muted">
-        {framework ? `${framework.name} (${framework.version}).` : 'Loading…'} Your tier sets how often each test is due. You can change it later.
+        {framework
+          ? `${framework.name} (${framework.version}).`
+          : frameworks.isLoading
+            ? 'Loading…'
+            : 'No compliance frameworks are available yet.'}{' '}
+        Your tier sets how often each test is due. You can change it later.
       </p>
       {error ? <Notice tone="error" className="mt-4">{error}</Notice> : null}
       <fieldset className="mt-5">

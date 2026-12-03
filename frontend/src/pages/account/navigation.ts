@@ -20,7 +20,6 @@ export function getNavigation(hasOrganization: boolean): { label: string; items:
         { label: 'Assets', to: '/account/assets', icon: 'Crosshair' as DashboardIconName },
         { label: 'Exceptions', to: '/account/exceptions', icon: 'ShieldSlash' as DashboardIconName },
         { label: 'Scheduled scans', to: '/account/schedules', icon: 'CalendarDots' as DashboardIconName },
-        { label: 'Compliance', to: '/account/compliance', icon: 'SealCheck' as DashboardIconName },
       ],
     },
     {

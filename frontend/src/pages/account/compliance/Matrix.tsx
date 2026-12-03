@@ -33,7 +33,7 @@ const AUTO_TONE: Record<AutomatedStatus, string> = {
 const COVERAGE_LABEL: Record<CoverageLevel, string> = { automated: 'VulnCult', partial: 'Partly VulnCult', none: 'Register' };
 
 function autoLabel(row: ComplianceRow) {
-  if (row.automated_status === 'not_scheduled' && !row.pending_annexure_h) return 'Evidence on file';
+  if (row.automated_status === 'not_scheduled' && !row.frequency_pending) return 'Evidence on file';
   return AUTO_LABEL[row.automated_status!];
 }
 
@@ -42,7 +42,7 @@ function needsAction(row: ComplianceRow) {
   return ['not_started', 'in_progress'].includes(row.register_status);
 }
 
-/** Every directive section with what VulnCult proves and what the institution records. */
+/** Every framework requirement with what VulnCult proves and what the institution records. */
 export function Matrix({ matrix, onEdit }: { matrix: ComplianceMatrix; onEdit: (row: ComplianceRow) => void }) {
   const [filter, setFilter] = useState<Filter>('action');
   const rows = useMemo(
@@ -99,7 +99,7 @@ export function Matrix({ matrix, onEdit }: { matrix: ComplianceMatrix; onEdit: (
         <table className="w-full min-w-[720px] text-left text-[0.8rem]">
           <thead className="border-y border-line bg-surface-soft/60 text-[0.72rem] text-muted">
             <tr>
-              <th className="w-14 px-5 py-2 font-medium">§</th>
+              <th className="w-14 px-5 py-2 font-medium">Ref</th>
               <th className="px-2 py-2 font-medium">Requirement</th>
               <th className="px-2 py-2 font-medium">Covered by</th>
               <th className="px-2 py-2 font-medium">Status</th>
@@ -141,7 +141,7 @@ export function Matrix({ matrix, onEdit }: { matrix: ComplianceMatrix; onEdit: (
                       <span className="text-muted">—</span>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-5 py-2.5 text-[0.74rem] text-muted">{row.next_due ? formatDay(row.next_due) : row.pending_annexure_h ? 'Annexure H' : '—'}</td>
+                  <td className="whitespace-nowrap px-5 py-2.5 text-[0.74rem] text-muted">{row.next_due ? formatDay(row.next_due) : row.frequency_pending ? 'Pending' : '—'}</td>
                 </tr>
               ))}
             </tbody>
