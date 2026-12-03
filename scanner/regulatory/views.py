@@ -43,6 +43,11 @@ def _context(request):
     membership = current_membership(user, request)
     if membership is None:
         return None, None, error("Create or join an organization first.", 403)
+    claimed = request.headers.get("X-VulnCult-Org", "").strip()
+    if request.method not in ("GET", "HEAD") and claimed and claimed != str(membership.organization_id):
+        return None, None, error(
+            "You switched organization in another tab. Reload this page before making changes.", 409
+        )
     programme = ComplianceProgramme.objects.filter(organization=membership.organization).first()
     return membership, programme, None
 
@@ -123,12 +128,19 @@ def programme_view(request: HttpRequest) -> JsonResponse:
     if failure:
         return failure
     if request.method == "GET":
-        return JsonResponse({"programme": _programme_public(programme), "role": membership.role})
+        return JsonResponse({
+            "programme": _programme_public(programme),
+            "role": membership.role,
+            "organization_id": membership.organization_id,
+            "organization_name": membership.organization.name,
+        })
     if membership.role not in MANAGERS:
         return error("Only owners and admins can change the compliance programme.", 403)
     payload, failure = _body(request)
     if failure:
         return failure
+    if isinstance(payload.get("tier"), bool):
+        return error("tier must be a number from 1 to 5.", 400)
 
     if request.method == "POST":
         if programme is not None:
@@ -274,7 +286,7 @@ def register_entry(request: HttpRequest, ref: str) -> JsonResponse:
     payload, failure = _body(request)
     if failure:
         return failure
-    entry, _ = RegisterEntry.objects.get_or_create(programme=programme, ref=ref)
+    entry = RegisterEntry.objects.filter(programme=programme, ref=ref).first() or RegisterEntry(programme=programme, ref=ref)
     if "status" in payload:
         if payload["status"] not in RegisterEntry.Status.values:
             return error("Unknown status.", 400)
@@ -284,6 +296,10 @@ def register_entry(request: HttpRequest, ref: str) -> JsonResponse:
         if owner_id in (None, ""):
             entry.owner = None
         else:
+            try:
+                owner_id = int(owner_id)
+            except (TypeError, ValueError):
+                return error("owner_id must be a member's id.", 400)
             member = OrganizationMembership.objects.filter(
                 organization=programme.organization, user_id=owner_id, status=OrganizationMembership.Status.ACTIVE
             ).select_related("user").first()

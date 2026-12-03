@@ -157,3 +157,34 @@ class RegulatoryApiTests(TestCase):
         response = client.post(f"/api/account/assets/{asset_id}/delete", data="{}", content_type="application/json")
         self.assertEqual(response.status_code, 409, response.content)
         self.assertEqual(ScanSchedule.objects.count(), 1)
+
+    def test_mutation_for_another_organization_is_rejected(self):
+        programme = self.create_programme()
+        _, client = self.call(self.owner, "get", "programme")
+        stale = client.patch(
+            "/api/compliance/register/47", data='{"status": "implemented"}', content_type="application/json",
+            HTTP_X_VULNCULT_ORG=str(programme.organization_id + 999),
+        )
+        self.assertEqual(stale.status_code, 409)
+        self.assertFalse(RegisterEntry.objects.exists())
+        ok = client.patch(
+            "/api/compliance/register/47", data='{"status": "implemented"}', content_type="application/json",
+            HTTP_X_VULNCULT_ORG=str(programme.organization_id),
+        )
+        self.assertEqual(ok.status_code, 200)
+
+    def test_programme_response_names_its_organization(self):
+        programme = self.create_programme()
+        response, _ = self.call(self.owner, "get", "programme")
+        self.assertEqual(response.json()["organization_id"], programme.organization_id)
+
+    def test_bad_owner_id_is_400_and_creates_nothing(self):
+        self.create_programme()
+        response, _ = self.call(self.owner, "patch", "register/47", {"owner_id": "abc"})
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(RegisterEntry.objects.exists())
+
+    def test_boolean_tier_rejected(self):
+        self.create_programme()
+        response, _ = self.call(self.owner, "patch", "programme", {"tier": True})
+        self.assertEqual(response.status_code, 400)
