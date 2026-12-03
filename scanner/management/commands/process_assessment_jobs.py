@@ -50,7 +50,8 @@ class Command(BaseCommand):
 
                 maybe_checkpoint()
                 try:
-                    run_daily_tasks()
+                    # --once exits right after this poll, so run the day inline.
+                    run_daily_tasks(background=not options["once"])
                 except Exception:  # daily maintenance must never stop the worker loop
                     logger.exception("daily tasks raised in the worker loop")
                 if executed:

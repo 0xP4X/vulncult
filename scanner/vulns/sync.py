@@ -14,7 +14,7 @@ import json
 import os
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 import requests
 from django.utils import timezone
@@ -131,12 +131,15 @@ def sync_catalogue(
     since: datetime | None = None,
     sources: Iterable[str] | None = None,
     request_delay: float | None = None,
+    on_start: Callable[[CatalogueSync], None] | None = None,
 ) -> CatalogueSync:
     """Run the sources in order NVD, OSV, KEV, EPSS and return the saved sync row.
 
     ``since`` limits NVD to records modified after it (the other feeds are read in
     full). ``request_delay`` is the pause between NVD requests; by default 6 s
     without ``VV_NVD_API_KEY`` (0.6 s with one) for live fetches, none otherwise.
+    ``on_start`` is called with the new ``running`` row as soon as it is saved, so
+    a caller can find (and fail) its own row if the sync is interrupted.
     """
     selected = [name for name in SOURCES if sources is None or name in set(sources)]
     if request_delay is None:
@@ -145,6 +148,8 @@ def sync_catalogue(
 
     kev_before, epss_before = _known_exploited(), _epss_high()
     sync = CatalogueSync.objects.create(status=CatalogueSync.Status.RUNNING, counts={}, errors={})
+    if on_start is not None:
+        on_start(sync)
 
     def run_nvd() -> int:
         result = sync_nvd(fetch, since, request_delay)

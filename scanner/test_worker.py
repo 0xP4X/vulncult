@@ -22,6 +22,13 @@ class WorkerCommandTests(SimpleTestCase):
         daily.assert_called_once()
 
     @mock.patch("scanner.ledger.maybe_checkpoint")
+    @mock.patch("scanner.management.commands.process_assessment_jobs.run_daily_tasks", return_value=False)
+    @mock.patch("scanner.management.commands.process_assessment_jobs.process_due_schedules", return_value=0)
+    def test_once_runs_the_daily_tasks_inline(self, due, daily, checkpoint):
+        call_command("process_assessment_jobs", "--once", "--schedules-only")
+        daily.assert_called_once_with(background=False)
+
+    @mock.patch("scanner.ledger.maybe_checkpoint")
     @mock.patch(
         "scanner.management.commands.process_assessment_jobs.run_daily_tasks",
         side_effect=RuntimeError("daily broke"),

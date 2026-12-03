@@ -16,6 +16,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.db import DatabaseError
 from django.db.models import Count, Q
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse
 from django.utils import timezone
@@ -201,7 +202,11 @@ CATALOGUE_STALE_AFTER = timedelta(days=3)
 
 def catalogue_health() -> dict:
     """When the vulnerability catalogue last refreshed (ok or partial), in one query."""
-    latest = CatalogueSync.latest_ok()
+    try:
+        latest = CatalogueSync.latest_ok()
+    except DatabaseError:
+        logger.exception("health: catalogue sync lookup failed")
+        return {"synced_at": None, "stale": True}
     synced_at = latest.finished_at if latest else None
     return {
         "synced_at": synced_at.isoformat(timespec="seconds") if synced_at else None,

@@ -27,6 +27,7 @@ def finished_sync(status="ok", changed=(), **fields):
 
 class RunDailyTasksTests(TestCase):
     def setUp(self):
+        daily._recovered = False
         patcher = mock.patch("scanner.daily.sync_catalogue", side_effect=lambda **kw: finished_sync())
         self.sync = patcher.start()
         self.addCleanup(patcher.stop)
@@ -56,7 +57,7 @@ class RunDailyTasksTests(TestCase):
 
     def test_sync_exception_is_contained(self):
         def crash(**kwargs):
-            CatalogueSync.objects.create(status=CatalogueSync.Status.RUNNING)
+            kwargs["on_start"](CatalogueSync.objects.create(status=CatalogueSync.Status.RUNNING))
             raise RuntimeError("boom")
 
         self.sync.side_effect = crash
@@ -68,6 +69,20 @@ class RunDailyTasksTests(TestCase):
         self.assertIsNotNone(row.finished_at)
         self.assertIn("RuntimeError: boom", str(row.errors))
         self.alerts.assert_not_called()
+
+    def test_in_process_failure_fails_only_its_own_row(self):
+        manual = CatalogueSync.objects.create(status=CatalogueSync.Status.RUNNING)  # a manual sync running
+
+        def crash(**kwargs):
+            kwargs["on_start"](CatalogueSync.objects.create(status=CatalogueSync.Status.RUNNING))
+            raise RuntimeError("boom")
+
+        self.sync.side_effect = crash
+        with self.assertLogs("scanner.daily", "ERROR"):
+            daily.run_daily_tasks(now=DAY, background=False)
+        manual.refresh_from_db()
+        self.assertEqual(manual.status, "running")
+        self.assertEqual(CatalogueSync.objects.filter(status="failed").count(), 1)
 
     def test_claim_failure_never_raises(self):
         with mock.patch.object(DailyTaskRun.objects, "get_or_create", side_effect=RuntimeError("db down")):
@@ -115,11 +130,75 @@ class RunDailyTasksTests(TestCase):
         self.assertIsNone(self.sync.call_args.kwargs["since"])
 
 
+class RestartRecoveryTests(TestCase):
+    """A worker killed mid-sync (every deploy) must not lose the day or leave rows running."""
+
+    def setUp(self):
+        daily._recovered = False
+        patcher = mock.patch("scanner.daily.sync_catalogue", side_effect=lambda **kw: finished_sync())
+        self.sync = patcher.start()
+        self.addCleanup(patcher.stop)
+        patcher = mock.patch("scanner.daily.evaluate_alerts", return_value=0)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.now = timezone.now()
+        self.day = self.now.astimezone(dt_timezone.utc).date()
+
+    def _killed_run(self, age):
+        DailyTaskRun.objects.create(name="vuln_catalogue", day=self.day)
+        row = CatalogueSync.objects.create(status="running")
+        CatalogueSync.objects.filter(pk=row.pk).update(started_at=self.now - age)
+        DailyTaskRun.objects.filter(day=self.day).update(created_at=self.now - age - timedelta(seconds=1))
+        return row
+
+    def test_stale_running_row_is_failed_and_the_day_runs_again(self):
+        row = self._killed_run(timedelta(hours=4))
+        with self.assertLogs("scanner.daily", "WARNING"):
+            self.assertTrue(daily.run_daily_tasks(now=self.now, background=False))
+        row.refresh_from_db()
+        self.assertEqual(row.status, "failed")
+        self.assertIsNotNone(row.finished_at)
+        self.assertEqual(row.errors["daily"], "interrupted (worker restarted)")
+        self.sync.assert_called_once()
+        self.assertEqual(DailyTaskRun.objects.filter(day=self.day).count(), 1)
+
+    def test_fresh_running_row_is_left_alone(self):
+        row = self._killed_run(timedelta(hours=1))
+        self.assertFalse(daily.run_daily_tasks(now=self.now, background=False))
+        row.refresh_from_db()
+        self.assertEqual(row.status, "running")
+        self.sync.assert_not_called()
+
+    def test_fresh_row_goes_stale_later_and_the_day_still_runs(self):
+        row = self._killed_run(timedelta(hours=1))
+        self.assertFalse(daily.run_daily_tasks(now=self.now, background=False))
+        later = self.now + timedelta(hours=2, minutes=1)
+        with self.assertLogs("scanner.daily", "WARNING"):
+            self.assertTrue(daily.run_daily_tasks(now=later, background=False))
+        row.refresh_from_db()
+        self.assertEqual(row.status, "failed")
+        self.sync.assert_called_once()
+
+    def test_claim_without_any_sync_row_is_released_on_restart(self):
+        DailyTaskRun.objects.create(name="vuln_catalogue", day=self.day)
+        DailyTaskRun.objects.filter(day=self.day).update(created_at=self.now - timedelta(minutes=5))
+        with self.assertLogs("scanner.daily", "WARNING"):
+            self.assertTrue(daily.run_daily_tasks(now=self.now, background=False))
+        self.sync.assert_called_once()
+
+    def test_finished_day_is_not_rerun_after_restart(self):
+        DailyTaskRun.objects.create(name="vuln_catalogue", day=self.day)
+        DailyTaskRun.objects.filter(day=self.day).update(created_at=self.now - timedelta(hours=1))
+        CatalogueSync.objects.create(status="ok", finished_at=self.now)
+        self.assertFalse(daily.run_daily_tasks(now=self.now, background=False))
+        self.sync.assert_not_called()
+
+
 class BackgroundRunTests(TestCase):
     def test_background_run_keeps_one_in_flight_and_releases(self):
         started, release = threading.Event(), threading.Event()
 
-        def slow_work(day):
+        def slow_work(*args):
             started.set()
             release.wait(5)
 
@@ -214,6 +293,15 @@ class HealthTests(TestCase):
         CatalogueSync.objects.create(status="failed", finished_at=timezone.now())
         body = self.client.get("/api/health").json()
         self.assertFalse(body["catalogue"]["stale"])
+
+    def test_health_survives_a_database_error(self):
+        from django.db import DatabaseError
+
+        with mock.patch.object(CatalogueSync, "latest_ok", side_effect=DatabaseError("gone")):
+            with self.assertLogs("scanner.views", "ERROR"):
+                response = self.client.get("/api/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["catalogue"], {"synced_at": None, "stale": True})
 
     def test_health_is_one_query(self):
         self.client.get("/api/health")  # warm up anything lazy
