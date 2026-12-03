@@ -87,11 +87,11 @@ Verification checks that the body is canonical, that its SHA-256 is the entry ha
 ## Regulator Autopilot
 
 ```bash
-vulncult compliance          # directive sections overdue or without a VulnCult scan
-vulncult compliance --all    # also the register sections your institution still has to record
+vulncult compliance          # framework requirements overdue or without a VulnCult scan
+vulncult compliance --all    # also the register requirements your organization still has to record
 ```
 
-It exits 1 while any VulnCult-tested section is overdue or has no evidence, so it can run on a schedule.
+It exits 1 while any VulnCult-tested requirement is overdue or has no evidence, so it can run on a schedule. Until a compliance framework is available it says so and exits 0.
 
 ## Advisories
 

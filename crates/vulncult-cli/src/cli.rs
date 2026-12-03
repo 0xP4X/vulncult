@@ -97,7 +97,7 @@ pub enum Commands {
         #[arg(long)]
         key: Option<String>,
     },
-    /// Regulator Autopilot: directive sections overdue or missing evidence
+    /// Regulator Autopilot: compliance requirements overdue or missing evidence
     Compliance {
         /// Also list register sections still to record
         #[arg(long)]

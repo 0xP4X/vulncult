@@ -11,7 +11,7 @@ import { REGISTER_LABEL } from './Matrix';
 const field =
   'mt-1 h-9 w-full rounded-sm border border-line bg-surface px-3 text-[0.82rem] text-ink outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/15 disabled:opacity-60';
 
-/** Side panel for one directive section: what VulnCult proves, and the institution's own record. */
+/** Side panel for one framework requirement: what VulnCult proves, and the institution's own record. */
 export function RegisterEditor({
   row,
   members,
@@ -55,7 +55,7 @@ export function RegisterEditor({
       <aside className="h-full w-full max-w-md overflow-y-auto border-l border-line bg-surface p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="font-mono text-[0.74rem] text-muted">§{row.ref} · {row.part}</p>
+            <p className="font-mono text-[0.74rem] text-muted">{row.ref} · {row.part}</p>
             <h2 id="register-title" className="mt-1 text-[1rem] font-semibold text-ink">{row.title}</h2>
           </div>
           <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
@@ -68,7 +68,7 @@ export function RegisterEditor({
               {row.last_evidence_run_id ? (
                 <>Last evidence: <Link to={`/runs/${row.last_evidence_run_id}`} className="text-brand-600 hover:underline dark:text-brand-300">scan on {formatDay(row.last_evidence_at)}</Link>. </>
               ) : 'No qualifying scan yet. '}
-              {row.frequency_days ? `Required every ${row.frequency_days} days for your tier.` : row.pending_annexure_h ? 'Frequency for your tier is set in Annexure H.' : ''}
+              {row.frequency_days ? `Required every ${row.frequency_days} days for your tier.` : row.frequency_pending ? 'Frequency for your tier is pending.' : ''}
             </p>
             {row.not_covered ? <p className="mt-1 text-muted"><span className="font-medium text-ink">Still needed from you:</span> {row.not_covered}</p> : null}
           </div>

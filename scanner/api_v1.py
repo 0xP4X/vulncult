@@ -18,9 +18,9 @@ from scanner import ledger
 from scanner.brief import build_assessment_brief
 from scanner.compare import build_change_review
 from scanner.entitlements import has_full_report
-from scanner.models import ComplianceProgramme, Run
+from scanner.models import Run
 from scanner.organizations import current_membership
-from scanner.regulatory.coverage import coverage_matrix
+from scanner.regulatory.coverage import active_programme, coverage_matrix
 from scanner.orchestrator import build_orchestration
 from scanner.report_access import report_for_viewer
 from scanner.services import api_limiter
@@ -312,16 +312,14 @@ def _ledger_entry(request: HttpRequest, run_id: str, *, share: bool) -> JsonResp
 
 @require_safe
 def compliance(request: HttpRequest) -> JsonResponse:
-    """Regulator Autopilot coverage matrix for the key owner's organization."""
+    """Compliance coverage matrix for the key owner's organization."""
     try:
         key = authenticate_api_key(request, scope="reports")
     except ApiAuthError as exc:
         return auth_error_response(exc)
     started = time.perf_counter()
     membership = current_membership(key.user)
-    programme = (
-        ComplianceProgramme.objects.filter(organization=membership.organization).first() if membership else None
-    )
+    programme = active_programme(membership.organization) if membership else None
     if programme is None:
-        return _finish(key, request, error("No compliance programme yet. Set one up under Account > Compliance.", 404), started)
+        return _finish(key, request, error("No compliance programme yet.", 404), started)
     return _finish(key, request, JsonResponse(coverage_matrix(programme)), started)

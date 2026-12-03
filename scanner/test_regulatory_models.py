@@ -8,6 +8,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from scanner.models import Asset, ComplianceProgramme, Organization, ProgrammeAsset, RegisterEntry
+from scanner.regulatory.testing import TEST_FRAMEWORK_ID
 
 User = get_user_model()
 
@@ -23,7 +24,8 @@ def make_org(owner=None, slug="bank"):
 
 def make_programme(org=None, tier=2):
     return ComplianceProgramme.objects.create(
-        organization=org or make_org(), catalogue_version="2026.03", tier=tier, institution_type="bank"
+        organization=org or make_org(), framework=TEST_FRAMEWORK_ID, catalogue_version="1.0", tier=tier,
+        institution_type="bank",
     )
 
 
@@ -35,24 +37,24 @@ class RegulatoryModelTests(TestCase):
             make_programme(org, tier=3)
 
     def test_invalid_tier_rejected_by_full_clean(self):
-        programme = ComplianceProgramme(organization=make_org(), catalogue_version="2026.03", tier=6, institution_type="bank")
+        programme = ComplianceProgramme(organization=make_org(), framework=TEST_FRAMEWORK_ID, catalogue_version="1.0", tier=6, institution_type="bank")
         with self.assertRaises(ValidationError):
             programme.full_clean()
 
     def test_defaults(self):
+        self.assertEqual(ComplianceProgramme._meta.get_field("framework").default, "")
         programme = make_programme()
-        self.assertEqual(programme.framework, "bog-cisd-2026")
         self.assertFalse(programme.ai_opt_in)
         self.assertEqual(programme.quarter_start_month, 1)
 
     def test_register_ref_unique_per_programme(self):
         programme = make_programme()
-        RegisterEntry.objects.create(programme=programme, ref="47")
+        RegisterEntry.objects.create(programme=programme, ref="2")
         with self.assertRaises(IntegrityError), transaction.atomic():
-            RegisterEntry.objects.create(programme=programme, ref="47")
+            RegisterEntry.objects.create(programme=programme, ref="2")
 
     def test_register_default_status(self):
-        self.assertEqual(RegisterEntry.objects.create(programme=make_programme(), ref="5").status, "not_started")
+        self.assertEqual(RegisterEntry.objects.create(programme=make_programme(), ref="1").status, "not_started")
 
     def test_programme_asset_unique(self):
         programme = make_programme()

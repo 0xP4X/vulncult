@@ -13,7 +13,7 @@ import { Matrix } from './compliance/Matrix';
 import { RegisterEditor } from './compliance/RegisterEditor';
 import { ProgrammeSettings } from './compliance/ProgrammeSettings';
 
-/** Regulator Autopilot: directive coverage, verified sites and the institution's register. */
+/** Regulator Autopilot: framework coverage, verified sites and the institution's register. */
 export function CompliancePage() {
   const { account } = useAccount();
   const queryClient = useQueryClient();
@@ -44,7 +44,7 @@ export function CompliancePage() {
   if (!account.organization) {
     return (
       <div className="space-y-5">
-        <PageHeader title="Compliance" description="Regulator Autopilot for Bank of Ghana CISD 2026." />
+        <PageHeader title="Compliance" description="Regulator Autopilot" />
         <Notice tone="info">Create or join an organization first; compliance programmes belong to an organization.</Notice>
       </div>
     );
@@ -62,8 +62,8 @@ export function CompliancePage() {
         title="Compliance"
         description={
           p
-            ? `${account.organization.name} · Bank of Ghana CISD 2026 · Tier ${p.tier} (${p.institution_type})`
-            : 'Know what the directive requires, what VulnCult already proves, and what is still yours to record.'
+            ? [account.organization.name, matrix.data?.framework.name, `Tier ${p.tier} (${p.institution_type})`].filter(Boolean).join(' · ')
+            : 'Know what your framework requires, what VulnCult already proves, and what is still yours to record.'
         }
       />
       {!p ? (
@@ -95,8 +95,8 @@ export function CompliancePage() {
             <AccountLoading label="Loading coverage" />
           )}
           <p className="text-[0.72rem] leading-5 text-muted">
-            VulnCult tests from the internet only. Sections marked “Register” and the “Still needed” parts are the institution’s own record.
-            Frequencies set only in Annexure H are shown as pending until transcribed.
+            VulnCult tests from the internet only. Requirements marked “Register” and the “Still needed” parts are the institution’s own record.
+            Frequencies the framework has not yet set for your tier are shown as pending.
           </p>
         </>
       )}

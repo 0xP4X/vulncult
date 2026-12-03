@@ -1,9 +1,12 @@
-"""Versioned regulatory catalogues.
+"""Versioned compliance framework catalogues.
 
-A catalogue lists a directive's sections, what VulnCult can evidence for each
-(``coverage``), and the testing frequency per institution tier where the
-directive's text states one. Data is seeded from code so every report and
-examiner pack can name the exact catalogue version it used.
+A catalogue lists a framework's requirements, what VulnCult can evidence for
+each (``coverage``), and the testing frequency per tier where the framework
+states one. Data is seeded from code so every report can name the exact
+catalogue version it used.
+
+No frameworks are built in yet; ``FRAMEWORKS`` is empty until global
+frameworks are added. Every framework registered here is validated at import.
 """
 from __future__ import annotations
 
@@ -24,7 +27,7 @@ class Requirement:
     summary: str = ""
     coverage: Coverage = "none"
     frequency_days: dict[int, int | None] = field(default_factory=lambda: {t: None for t in TIERS})
-    pending_annexure_h: bool = False
+    frequency_pending: bool = False  # the framework sets a frequency not yet transcribed
     check_ids: tuple[str, ...] = ()
     modules: tuple[str, ...] = ()
     not_covered: str = ""
@@ -47,7 +50,7 @@ class Framework:
         raise KeyError(ref)
 
 
-def _validate(framework: Framework) -> Framework:
+def validate_framework(framework: Framework) -> Framework:
     refs = [r.ref for r in framework.requirements]
     if len(refs) != len(set(refs)):
         raise ValueError(f"{framework.id}: duplicate requirement refs")
@@ -59,10 +62,11 @@ def _validate(framework: Framework) -> Framework:
     return framework
 
 
-def _load() -> dict[str, Framework]:
-    from scanner.regulatory.bog_cisd_2026 import FRAMEWORK as bog
+BUILT_IN: tuple[Framework, ...] = ()
 
-    return {fw.id: _validate(fw) for fw in (bog,)}
+
+def _load() -> dict[str, Framework]:
+    return {fw.id: validate_framework(fw) for fw in BUILT_IN}
 
 
 FRAMEWORKS: dict[str, Framework] = _load()

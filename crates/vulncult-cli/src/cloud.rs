@@ -731,7 +731,7 @@ pub fn compliance(api: &Api, all: bool, json_out: bool) -> Result<i32> {
     let m = match api.get("/api/v1/compliance") {
         Ok(m) => m,
         Err(e) if e.downcast_ref::<ApiError>().map(|a| a.status == 404).unwrap_or(false) => {
-            println!("{}", panel("Regulator Autopilot", &[String::new(), "No compliance programme for your organization yet.".into(), dim(&format!("Set one up at {}", api.url("/account/compliance"))), String::new()]));
+            println!("{}", panel("Regulator Autopilot", &[String::new(), "Compliance frameworks are not available yet.".into(), dim("Your organization's compliance coverage will show here once its framework is supported."), String::new()]));
             return Ok(0);
         }
         Err(e) => return Err(e),
@@ -750,7 +750,7 @@ pub fn compliance(api: &Api, all: bool, json_out: bool) -> Result<i32> {
         String::new(),
         rule("Tested by VulnCult"),
         format!(
-            "{}  {} of {} sections",
+            "{}  {} of {} requirements",
             ui::stacked(&[(c("current"), ui::green), (c("due_soon"), ui::yellow), (c("overdue"), ui::red), (c("no_evidence"), |t| ui::red(t)), (0, ui::dim)], 30),
             bold(&c("current").to_string()),
             c("automated_or_partial")
@@ -763,12 +763,12 @@ pub fn compliance(api: &Api, all: bool, json_out: bool) -> Result<i32> {
             red(&format!("□ {}", c("no_evidence")))
         ),
         String::new(),
-        rule("Institution's register"),
-        format!("{}  {} of {} sections recorded", ui::stacked(&[(register_done, ui::cyan), (c("total") - register_done, ui::dim)], 30), bold(&register_done.to_string()), c("total")),
+        rule("Organization's register"),
+        format!("{}  {} of {} requirements recorded", ui::stacked(&[(register_done, ui::cyan), (c("total") - register_done, ui::dim)], 30), bold(&register_done.to_string()), c("total")),
         String::new(),
     ];
     let mut rows = m["rows"].as_array().cloned().unwrap_or_default();
-    // Sections missing VulnCult evidence first: they are fixed by scanning, today.
+    // Requirements missing VulnCult evidence first: they are fixed by scanning, today.
     rows.sort_by_key(|r| match s(r, &["automated_status"]) {
         "overdue" => 0,
         "no_evidence" => 1,
@@ -789,7 +789,7 @@ pub fn compliance(api: &Api, all: bool, json_out: bool) -> Result<i32> {
                 _ => dim(if reg == "in_progress" { "in prog. " } else { "to record" }),
             };
             let due = opt(r, "next_due").map(|d| dim(&format!(" due {d}"))).unwrap_or_default();
-            listed.push(format!("{} {}  {}{}", pad(&violet(&format!("§{}", s(r, &["ref"]))), 6), label, clip(s(r, &["title"]), width - 34), due));
+            listed.push(format!("{} {}  {}{}", pad(&violet(s(r, &["ref"])), 6), label, clip(s(r, &["title"]), width - 34), due));
         }
     }
     if listed.is_empty() {
@@ -805,7 +805,7 @@ pub fn compliance(api: &Api, all: bool, json_out: bool) -> Result<i32> {
     lines.push(String::new());
     println!("{}", panel("◆ Regulator Autopilot", &lines));
     if !all {
-        hint("`vulncult compliance --all` also lists register sections still to record");
+        hint("`vulncult compliance --all` also lists register requirements still to record");
     }
     Ok(i32::from(c("overdue") + c("no_evidence") > 0))
 }
@@ -900,7 +900,7 @@ pub fn mcp_setup(api: &Api, local: bool, repo: Option<&str>) -> Result<()> {
         ("get_scan / get_assessment_brief", "report and review brief"),
         ("compare_scans / target_history", "what changed, over time"),
         ("get_proof / share_proof / verify_receipt", "signed ledger evidence"),
-        ("compliance_status", "regulator coverage"),
+        ("compliance_status", "compliance coverage"),
         ("search_advisories / get_advisory", "CVE, KEV and EPSS"),
     ];
     for (name, what) in tools {

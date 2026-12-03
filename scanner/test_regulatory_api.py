@@ -17,14 +17,15 @@ from scanner.models import (
     RegisterEntry,
     ScanSchedule,
 )
-from scanner.regulatory.catalogue import get_framework
+from scanner.regulatory.testing import MONITORING, TEST_FRAMEWORK, TEST_FRAMEWORK_ID, TestFrameworkMixin
 from scanner.tests import subscribe
 
 User = get_user_model()
 
 
-class RegulatoryApiTests(TestCase):
+class RegulatoryApiTests(TestFrameworkMixin, TestCase):
     def setUp(self):
+        super().setUp()
         self.owner = User.objects.create_user("ciso@bank.test", "ciso@bank.test", "x" * 16)
         subscribe(self.owner)
         self.org = Organization.objects.get(owner=self.owner)
@@ -43,7 +44,7 @@ class RegulatoryApiTests(TestCase):
         return getattr(client, method)(f"/api/compliance/{path}", **kwargs), client
 
     def create_programme(self, tier=2):
-        response, _ = self.call(self.owner, "post", "programme", {"framework": "bog-cisd-2026", "tier": tier, "institution_type": "bank"})
+        response, _ = self.call(self.owner, "post", "programme", {"framework": TEST_FRAMEWORK_ID, "tier": tier, "institution_type": "bank"})
         self.assertEqual(response.status_code, 201, response.content)
         return ComplianceProgramme.objects.get(organization=self.org)
 
@@ -53,7 +54,7 @@ class RegulatoryApiTests(TestCase):
     def test_frameworks_listed(self):
         response, _ = self.call(self.owner, "get", "frameworks")
         fw = response.json()["frameworks"][0]
-        self.assertEqual(fw["id"], "bog-cisd-2026")
+        self.assertEqual(fw["id"], TEST_FRAMEWORK_ID)
         self.assertEqual(sorted(fw["tiers"]), ["1", "2", "3", "4", "5"])
 
     def test_owner_creates_programme_and_reads_matrix(self):
@@ -61,15 +62,15 @@ class RegulatoryApiTests(TestCase):
         self.assertIsNone(response.json()["programme"])
         self.create_programme()
         matrix, _ = self.call(self.owner, "get", "matrix")
-        self.assertEqual(len(matrix.json()["rows"]), len(get_framework("bog-cisd-2026").requirements))
+        self.assertEqual(len(matrix.json()["rows"]), len(TEST_FRAMEWORK.requirements))
 
     def test_invalid_tier_rejected(self):
-        response, _ = self.call(self.owner, "post", "programme", {"framework": "bog-cisd-2026", "tier": 9, "institution_type": "bank"})
+        response, _ = self.call(self.owner, "post", "programme", {"framework": TEST_FRAMEWORK_ID, "tier": 9, "institution_type": "bank"})
         self.assertEqual(response.status_code, 400)
 
     def test_free_plan_cannot_create(self):
         free = User.objects.create_user("free@x.test", "free@x.test", "z" * 16)
-        response, _ = self.call(free, "post", "programme", {"framework": "bog-cisd-2026", "tier": 2, "institution_type": "bank"})
+        response, _ = self.call(free, "post", "programme", {"framework": TEST_FRAMEWORK_ID, "tier": 2, "institution_type": "bank"})
         self.assertIn(response.status_code, (402, 403))
 
     def test_member_cannot_change_tier_but_can_edit_register(self):
@@ -77,20 +78,20 @@ class RegulatoryApiTests(TestCase):
         member = self.member("m@bank.test", "member")
         response, _ = self.call(member, "patch", "programme", {"tier": 1})
         self.assertEqual(response.status_code, 403)
-        response, _ = self.call(member, "patch", "register/47", {"status": "implemented", "notes": "SIEM live"})
+        response, _ = self.call(member, "patch", f"register/{MONITORING}", {"status": "implemented", "notes": "SIEM live"})
         self.assertEqual(response.status_code, 200, response.content)
-        self.assertEqual(RegisterEntry.objects.get(ref="47").status, "implemented")
+        self.assertEqual(RegisterEntry.objects.get(ref=MONITORING).status, "implemented")
 
     def test_viewer_read_only(self):
         self.create_programme()
         viewer = self.member("v@bank.test", "viewer")
         self.assertEqual(self.call(viewer, "get", "matrix")[0].status_code, 200)
-        self.assertEqual(self.call(viewer, "patch", "register/47", {"status": "implemented"})[0].status_code, 403)
+        self.assertEqual(self.call(viewer, "patch", f"register/{MONITORING}", {"status": "implemented"})[0].status_code, 403)
 
     def test_unknown_ref_and_bad_status_rejected(self):
         self.create_programme()
         self.assertEqual(self.call(self.owner, "patch", "register/999", {"status": "implemented"})[0].status_code, 400)
-        self.assertEqual(self.call(self.owner, "patch", "register/47", {"status": "done"})[0].status_code, 400)
+        self.assertEqual(self.call(self.owner, "patch", f"register/{MONITORING}", {"status": "done"})[0].status_code, 400)
 
     def test_programme_scoped_to_current_org(self):
         self.create_programme()
@@ -126,7 +127,7 @@ class RegulatoryApiTests(TestCase):
     def test_mutations_are_audited(self):
         self.create_programme()
         self.call(self.owner, "patch", "programme", {"tier": 1})
-        self.call(self.owner, "patch", "register/47", {"status": "in_progress"})
+        self.call(self.owner, "patch", f"register/{MONITORING}", {"status": "in_progress"})
         self.assertGreaterEqual(AuditLog.objects.filter(action=AuditLog.Action.SETTING_CHANGED).count(), 3)
 
     # Review fixes ---------------------------------------------------------
@@ -162,13 +163,13 @@ class RegulatoryApiTests(TestCase):
         programme = self.create_programme()
         _, client = self.call(self.owner, "get", "programme")
         stale = client.patch(
-            "/api/compliance/register/47", data='{"status": "implemented"}', content_type="application/json",
+            f"/api/compliance/register/{MONITORING}", data='{"status": "implemented"}', content_type="application/json",
             HTTP_X_VULNCULT_ORG=str(programme.organization_id + 999),
         )
         self.assertEqual(stale.status_code, 409)
         self.assertFalse(RegisterEntry.objects.exists())
         ok = client.patch(
-            "/api/compliance/register/47", data='{"status": "implemented"}', content_type="application/json",
+            f"/api/compliance/register/{MONITORING}", data='{"status": "implemented"}', content_type="application/json",
             HTTP_X_VULNCULT_ORG=str(programme.organization_id),
         )
         self.assertEqual(ok.status_code, 200)
@@ -180,7 +181,7 @@ class RegulatoryApiTests(TestCase):
 
     def test_bad_owner_id_is_400_and_creates_nothing(self):
         self.create_programme()
-        response, _ = self.call(self.owner, "patch", "register/47", {"owner_id": "abc"})
+        response, _ = self.call(self.owner, "patch", f"register/{MONITORING}", {"owner_id": "abc"})
         self.assertEqual(response.status_code, 400)
         self.assertFalse(RegisterEntry.objects.exists())
 
@@ -188,3 +189,55 @@ class RegulatoryApiTests(TestCase):
         self.create_programme()
         response, _ = self.call(self.owner, "patch", "programme", {"tier": True})
         self.assertEqual(response.status_code, 400)
+
+
+class NoFrameworksApiTests(TestCase):
+    """With no frameworks registered the feature is inert, never broken."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user("ciso@bank.test", "ciso@bank.test", "x" * 16)
+        subscribe(self.owner)
+        self.org = Organization.objects.get(owner=self.owner)
+        self.client.force_login(self.owner)
+
+    def post_programme(self, body):
+        return self.client.post("/api/compliance/programme", data=json.dumps(body), content_type="application/json")
+
+    def retired_programme(self):
+        return ComplianceProgramme.objects.create(
+            organization=self.org, framework="retired-framework", catalogue_version="1", tier=2, institution_type="bank"
+        )
+
+    def test_frameworks_list_is_empty(self):
+        self.assertEqual(self.client.get("/api/compliance/frameworks").json(), {"frameworks": []})
+
+    def test_create_without_framework_is_rejected(self):
+        response = self.post_programme({"tier": 2, "institution_type": "bank"})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"], "This framework is not available.")
+        self.assertFalse(ComplianceProgramme.objects.exists())
+
+    def test_create_with_unknown_framework_is_rejected(self):
+        response = self.post_programme({"framework": "retired-framework", "tier": 2, "institution_type": "bank"})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"], "This framework is not available.")
+
+    def test_programme_on_retired_framework_reads_as_none(self):
+        self.retired_programme()
+        response = self.client.get("/api/compliance/programme")
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.json()["programme"])
+        self.assertEqual(self.client.get("/api/compliance/matrix").status_code, 404)
+        self.assertEqual(self.client.get("/api/compliance/assets").status_code, 404)
+        patch = self.client.patch("/api/compliance/register/1", data='{"status": "implemented"}', content_type="application/json")
+        self.assertEqual(patch.status_code, 404)
+        settings = self.client.patch("/api/compliance/programme", data='{"tier": 1}', content_type="application/json")
+        self.assertEqual(settings.status_code, 404)
+        self.assertFalse(RegisterEntry.objects.exists())
+
+    def test_create_when_retired_programme_exists_is_a_conflict_not_a_crash(self):
+        self.retired_programme()
+        with mock.patch.dict("scanner.regulatory.catalogue.FRAMEWORKS", {TEST_FRAMEWORK_ID: TEST_FRAMEWORK}):
+            response = self.post_programme({"framework": TEST_FRAMEWORK_ID, "tier": 2, "institution_type": "bank"})
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(ComplianceProgramme.objects.count(), 1)

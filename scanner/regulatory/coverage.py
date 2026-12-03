@@ -20,9 +20,19 @@ from verifier import PROFILES
 
 from scanner.models import ComplianceProgramme, OrganizationMembership, RegisterEntry, Run
 from scanner.posture import assess
-from scanner.regulatory.catalogue import Requirement, get_framework
+from scanner.regulatory.catalogue import FRAMEWORKS, Requirement, get_framework
 
 DUE_SOON_DAYS = 7
+
+
+def active_programme(organization) -> ComplianceProgramme | None:
+    """The organization's programme, or None when it has none or its framework is no longer available."""
+    if organization is None:
+        return None
+    programme = ComplianceProgramme.objects.filter(organization=organization).first()
+    if programme is None or programme.framework not in FRAMEWORKS:
+        return None
+    return programme
 
 
 def _host(target: str) -> str:
@@ -132,7 +142,7 @@ def requirement_row(
         "coverage": req.coverage,
         "not_covered": req.not_covered,
         "frequency_days": interval,
-        "pending_annexure_h": req.pending_annexure_h,
+        "frequency_pending": req.frequency_pending,
         "automated_status": automated_status,
         "last_evidence_at": last_evidence_at,
         "last_evidence_run_id": last_run_id,
