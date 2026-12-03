@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.urls import path, include
 
 from scanner.regulatory import views as regulatory_views
+from scanner.vulns import views as vulns_views
 from scanner import accounts, api_v1, assessments, asset_views, enterprise_views, ledger_views, organizations, payments, sso_views, views
 
 urlpatterns = [
@@ -18,6 +19,8 @@ urlpatterns = [
     path("auth/email-verification", accounts.resend_email_verification, name="auth-email-verification"),
     path("auth/email-verification/confirm", accounts.verify_email, name="auth-email-verification-confirm"),
     path("account", accounts.account, name="account"),
+    path("alerts", vulns_views.alerts_list, name="alerts"),
+    path("alerts/<int:alert_id>/read", vulns_views.alert_mark_read, name="alert-read"),
     path("account/analytics", accounts.account_analytics, name="account-analytics"),
     path("account/assessments", assessments.create_assessment, name="account-assessments"),
     path("account/assessments/<uuid:job_id>", assessments.assessment_job, name="account-assessment-job"),

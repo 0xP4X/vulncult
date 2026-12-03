@@ -1,0 +1,219 @@
+"""Exposure alerts: tell customers when a newly exploited CVE matches software on their sites.
+
+``evaluate_alerts`` runs after each catalogue sync with the CVEs whose
+exploitation signal changed. A CVE triggers alerts when it is on the
+known-exploited list (reason ``kev``) or its EPSS score is at least 0.5
+(reason ``epss``). For every owner and site (lower-cased hostname of the
+run target), only the latest saved run that carries a ``software_inventory``
+check counts; its detections are re-matched against the catalogue. Each
+(owner, hostname, CVE) is alerted at most once, ever: by email, by the
+``vulnerability_alert`` webhook and in the dashboard list. Ownerless runs
+never alert. Owners and admins of organizations whose verified programme
+asset has that hostname receive their own copy.
+"""
+from __future__ import annotations
+
+import logging
+from typing import Any
+from urllib.parse import urlsplit
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.mail import send_mail
+from django.db import IntegrityError, transaction
+
+from scanner.models import Advisory, AffectedRange, ExposureAlert, OrganizationMembership, ProgrammeAsset, Run
+from scanner.vulns.fingerprint import Detection
+from scanner.vulns.matching import match_detections
+from scanner.vulns.products import PRODUCTS
+from scanner.webhooks import emit_vulnerability_alert
+
+logger = logging.getLogger(__name__)
+
+EPSS_THRESHOLD = 0.5
+INVENTORY_CHECK = "software_inventory"
+_ADMIN_ROLES = (OrganizationMembership.Role.OWNER, OrganizationMembership.Role.ADMIN)
+
+
+def _hostname(target: str) -> str:
+    try:
+        host = urlsplit(target or "").hostname
+    except ValueError:
+        return ""
+    return (host or "").lower().strip(".")
+
+
+def _epss(advisory: Advisory) -> float | None:
+    try:
+        value = float(advisory.epss_score)
+    except (TypeError, ValueError):
+        return None
+    return value if value == value else None
+
+
+def _reason(advisory: Advisory) -> str | None:
+    if advisory.known_exploited:
+        return ExposureAlert.Reason.KEV.value
+    epss = _epss(advisory)
+    if epss is not None and epss >= EPSS_THRESHOLD:
+        return ExposureAlert.Reason.EPSS.value
+    return None
+
+
+def _inventory(report: Any) -> list[Detection] | None:
+    """Detections from a report's software_inventory check; None when the run has no inventory."""
+    if not isinstance(report, dict):
+        return None
+    for check in report.get("checks") or []:
+        if isinstance(check, dict) and check.get("id") == INVENTORY_CHECK:
+            evidence = check.get("evidence") or {}
+            rows = evidence.get("detections") if isinstance(evidence, dict) else None
+            return [Detection.from_dict(d) for d in rows or [] if isinstance(d, dict)]
+    return None
+
+
+def _latest_inventories():
+    """Yield (owner_id, hostname, run, detections) for the latest inventory run per owner and site.
+
+    Runs are streamed newest first per owner with the report deferred; a report is
+    loaded only for a site not yet settled, so older runs of a settled site cost nothing.
+    """
+    settled: set[tuple[int, str]] = set()
+    runs = (Run.objects.filter(owner__isnull=False)
+            .order_by("owner_id", "-created_at", "id")
+            .only("id", "owner_id", "target", "created_at")
+            .iterator(chunk_size=500))
+    for run in runs:
+        host = _hostname(run.target)
+        key = (run.owner_id, host)
+        if not host or key in settled:
+            continue
+        report = Run.objects.filter(pk=run.pk).values_list("report", flat=True).first()
+        detections = _inventory(report)
+        if detections is None:
+            continue  # this run did not fingerprint software; an older one may have
+        settled.add(key)
+        yield run.owner_id, host, run, detections
+
+
+def _programme_admin_ids(hostname: str) -> set[int]:
+    org_ids = (ProgrammeAsset.objects
+               .filter(asset__hostname__iexact=hostname, asset__verified_at__isnull=False)
+               .values_list("programme__organization_id", flat=True))
+    return set(OrganizationMembership.objects
+               .filter(organization_id__in=list(org_ids), role__in=_ADMIN_ROLES,
+                       status=OrganizationMembership.Status.ACTIVE)
+               .values_list("user_id", flat=True))
+
+
+def _product_name(key: str) -> str:
+    product = PRODUCTS.get(key)
+    return product.name if product else key
+
+
+def _subject(advisory: Advisory, reason: str, hostname: str) -> str:
+    if reason == ExposureAlert.Reason.KEV:
+        return f"{advisory.cve_id} is being exploited — {hostname} may be affected"
+    return f"{advisory.cve_id} is likely to be exploited — {hostname} may be affected"
+
+
+def _body(alert: ExposureAlert, *, product: str, version: str, fixed: str) -> str:
+    advisory = alert.advisory
+    name = _product_name(product)
+    if alert.reason == ExposureAlert.Reason.KEV:
+        signal = "is known to be exploited in the wild"
+    else:
+        signal = f"has a high predicted likelihood of exploitation (EPSS {advisory.epss_score})"
+    fix = (f"Upgrade {name} to {fixed} or later." if fixed
+           else "No fixed version is recorded yet; check the vendor's security advisories.")
+    return (
+        f"{advisory.cve_id} ({advisory.title}) {signal}.\n\n"
+        f"Your most recent VulnCult scan of {alert.hostname} detected {name} {version}, "
+        f"a version this CVE affects.\n\n"
+        f"Product: {name}\n"
+        f"Detected version: {version}\n"
+        f"Fixed version: {fixed or 'not yet recorded'}\n\n"
+        f"{fix}\n\n"
+        "This match is based on the version number seen during the scan; it has not been "
+        "proven on the site. Confirm the version you run before acting.\n\n"
+        f"Report: {settings.SITE_URL}/runs/{alert.run_id}\n"
+    )
+
+
+def _notify(alert: ExposureAlert, user, *, product: str, version: str, fixed: str) -> None:
+    if user.email:
+        send_mail(
+            _subject(alert.advisory, alert.reason, alert.hostname),
+            _body(alert, product=product, version=version, fixed=fixed),
+            settings.DEFAULT_FROM_EMAIL,
+            [user.email],
+            fail_silently=True,
+        )
+    try:
+        emit_vulnerability_alert(alert=alert, product=product, detected_version=version, fixed_version=fixed)
+    except Exception:  # a webhook queue failure must not stop the remaining alerts
+        logger.exception("could not queue vulnerability_alert webhook for alert %s", alert.pk)
+
+
+def evaluate_alerts(cve_ids: set[str]) -> int:
+    """Create (and send) exposure alerts for the given changed CVEs; returns the number created."""
+    if not cve_ids:
+        return 0
+    triggers: dict[str, tuple[Advisory, str]] = {}
+    for advisory in (Advisory.objects.filter(cve_id__in=list(cve_ids))
+                     .exclude(status=Advisory.Status.RETIRED)):
+        reason = _reason(advisory)
+        if reason:
+            triggers[advisory.cve_id] = (advisory, reason)
+    if not triggers:
+        return 0
+    products = set(AffectedRange.objects
+                   .filter(advisory__cve_id__in=list(triggers))
+                   .values_list("product_key", flat=True).distinct())
+    if not products:
+        return 0
+
+    User = get_user_model()
+    users: dict[int, Any] = {}
+    admins_by_host: dict[str, set[int]] = {}
+    matches: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    created_count = 0
+
+    for owner_id, host, run, detections in _latest_inventories():
+        relevant = [d for d in detections if d.version and d.product_key in products]
+        if not relevant:
+            continue
+        for det in relevant:
+            key = (det.product_key, det.version)
+            if key not in matches:
+                found = match_detections([det])
+                matches[key] = [c for m in found for c in m.cves if c["cve_id"] in triggers]
+            hits = matches[key]
+            if not hits:
+                continue
+            if host not in admins_by_host:
+                admins_by_host[host] = _programme_admin_ids(host)
+            recipients = {owner_id} | admins_by_host[host]
+            missing = [uid for uid in recipients if uid not in users]
+            if missing:
+                users.update((u.pk, u) for u in User.objects.filter(pk__in=missing))
+            for cve in hits:
+                advisory, reason = triggers[cve["cve_id"]]
+                for uid in sorted(recipients):
+                    user = users.get(uid)
+                    if user is None or not user.is_active:
+                        continue
+                    try:
+                        with transaction.atomic():
+                            alert, created = ExposureAlert.objects.get_or_create(
+                                owner_id=uid, hostname=host, advisory=advisory,
+                                defaults={"run_id": run.pk, "reason": reason},
+                            )
+                    except IntegrityError:
+                        continue  # created concurrently by another evaluation
+                    if not created:
+                        continue
+                    created_count += 1
+                    _notify(alert, user, product=det.product_key, version=det.version,
+                            fixed=cve.get("fixed_version") or "")
+    return created_count
