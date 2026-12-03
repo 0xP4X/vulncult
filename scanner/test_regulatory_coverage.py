@@ -1,0 +1,123 @@
+"""Coverage matrix: honest status from verified-asset evidence plus the register."""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta, timezone as dt_timezone
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+
+from scanner.models import (
+    Asset,
+    ComplianceProgramme,
+    Organization,
+    OrganizationMembership,
+    ProgrammeAsset,
+    RegisterEntry,
+    Run,
+)
+from scanner.regulatory.catalogue import get_framework
+from scanner.regulatory.coverage import coverage_matrix, evidence_runs
+
+User = get_user_model()
+AS_OF = date(2026, 12, 3)
+
+
+class CoverageTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user("ciso@bank.test", "ciso@bank.test", "x" * 16)
+        self.org = Organization.objects.create(name="Bank", slug="bank", owner=self.owner)
+        OrganizationMembership.objects.create(organization=self.org, user=self.owner, role="owner", status="active")
+        self.programme = ComplianceProgramme.objects.create(
+            organization=self.org, catalogue_version="2026.03", tier=1, institution_type="bank"
+        )
+        self.asset = self.add_asset("bank.test", verified=True)
+        self.n = 0
+
+    def add_asset(self, host, *, verified):
+        asset = Asset.objects.create(
+            owner=self.owner, hostname=host, target=f"https://{host}",
+            verified_at=datetime(2026, 1, 1, tzinfo=dt_timezone.utc) if verified else None,
+        )
+        ProgrammeAsset.objects.create(programme=self.programme, asset=asset)
+        return asset
+
+    def make_run(self, *, days_ago, host="bank.test", owner=None, profile="full", modules=("headers", "web_vulns"), checks=None):
+        self.n += 1
+        created = datetime(2026, 12, 3, 9, tzinfo=dt_timezone.utc) - timedelta(days=days_ago)
+        return Run.objects.create(
+            id=f"run-{self.n}", owner=owner or self.owner, target=f"https://{host}", created_at=created,
+            profile=profile, modules=list(modules),
+            report={"id": f"run-{self.n}", "checks": checks if checks is not None else [{"id": "tls", "status": "pass", "severity": "info"}]},
+        )
+
+    def row(self, ref, matrix=None):
+        matrix = matrix or coverage_matrix(self.programme, as_of=AS_OF)
+        return next(r for r in matrix["rows"] if r["ref"] == ref)
+
+    def test_current_due_soon_overdue(self):
+        self.make_run(days_ago=5)
+        self.assertEqual(self.row("116")["automated_status"], "current")
+        Run.objects.all().delete()
+        self.make_run(days_ago=25)
+        self.assertEqual(self.row("116")["automated_status"], "due_soon")
+        Run.objects.all().delete()
+        self.make_run(days_ago=40)
+        self.assertEqual(self.row("116")["automated_status"], "overdue")
+
+    def test_next_due_is_last_evidence_plus_interval(self):
+        self.make_run(days_ago=5)
+        row = self.row("116")
+        self.assertEqual(row["next_due"], date(2026, 11, 28) + timedelta(days=30))
+        self.assertEqual(row["last_evidence_run_id"], "run-1")
+
+    def test_no_evidence_when_no_runs(self):
+        self.assertEqual(self.row("116")["automated_status"], "no_evidence")
+
+    def test_not_scheduled_when_frequency_pending(self):
+        self.programme.tier = 3
+        self.programme.save()
+        self.make_run(days_ago=5)
+        self.assertEqual(self.row("116")["automated_status"], "not_scheduled")
+
+    def test_module_mapping(self):
+        self.make_run(days_ago=5, profile="web", modules=("tls",))
+        self.assertEqual(self.row("116")["automated_status"], "no_evidence")  # not a full profile
+        self.assertEqual(self.row("117")["automated_status"], "current")      # tls maps to §117
+
+    def test_unverified_asset_runs_are_ignored(self):
+        self.add_asset("shadow.test", verified=False)
+        self.make_run(days_ago=5, host="shadow.test")
+        self.assertEqual(self.row("116")["automated_status"], "no_evidence")
+
+    def test_runs_by_non_members_are_ignored(self):
+        stranger = User.objects.create_user("x@else.test", "x@else.test", "y" * 16)
+        self.make_run(days_ago=5, owner=stranger)
+        self.assertEqual(evidence_runs(self.programme), [])
+
+    def test_incomplete_runs_do_not_count(self):
+        self.make_run(days_ago=5, checks=[{"id": "access_control", "status": "unknown", "severity": "info"}])
+        self.assertEqual(self.row("116")["automated_status"], "no_evidence")
+
+    def test_register_status_shown_for_programme_rows(self):
+        RegisterEntry.objects.create(programme=self.programme, ref="47", status="implemented", approved_on=date(2026, 11, 1))
+        row = self.row("47")
+        self.assertEqual(row["register_status"], "implemented")
+        self.assertIsNone(row["automated_status"])
+        self.assertEqual(row["approved_on"], date(2026, 11, 1))
+
+    def test_tier_change_changes_due_dates(self):
+        self.make_run(days_ago=5)
+        tier1 = self.row("116")["next_due"]
+        self.programme.tier = 4
+        self.programme.save()
+        self.assertEqual(self.row("116")["next_due"] - tier1, timedelta(days=182 - 30))
+
+    def test_summary_counts_and_order(self):
+        self.make_run(days_ago=5)
+        matrix = coverage_matrix(self.programme, as_of=AS_OF)
+        self.assertEqual(len(matrix["rows"]), len(get_framework("bog-cisd-2026").requirements))
+        self.assertEqual([r["ref"] for r in matrix["rows"][:3]], ["1", "2", "3"])
+        self.assertEqual(matrix["summary"]["total"], 129)
+        self.assertGreaterEqual(matrix["summary"]["current"], 1)
+        self.assertEqual(matrix["summary"]["register"]["not_started"], 129)
+        self.assertEqual(matrix["tier"], 1)
