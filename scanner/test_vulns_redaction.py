@@ -3,9 +3,11 @@ from __future__ import annotations
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 
 from scanner.posture import assess
-from scanner.report_access import report_for_viewer
+from scanner.report_access import posture_for_report, report_for_viewer
+from scanner.services import save_run
 from scanner.tests import subscribe
 
 
@@ -36,9 +38,14 @@ def _report():
         {"id": "software_inventory", "title": "Software inventory", "status": "info", "severity": "info",
          "summary": "Identified 3 product(s)."},
     ]
+    by_id = {c["id"]: c for c in checks}
+    # verifier.summarize order: severity first, so a critical version match other than the top one leads.
+    findings = [by_id[i] for i in ("vuln_nginx", "vuln_apache_httpd", "vuln_php", "security_headers")]
     return {
+        "id": "run-vuln-redaction", "created_at": "2026-12-03T10:00:00+00:00",
         "target": "https://example.test", "checks": checks,
-        "summary": {"counts": {"total": len(checks), "findings": 0}, "posture": assess(checks)},
+        "summary": {"counts": {"total": len(checks), "findings": len(findings)}, "findings": findings,
+                    "posture": assess(checks)},
     }
 
 
@@ -59,6 +66,32 @@ class VulnRedactionTests(TestCase):
         self.assertTrue(top["locked"])
         self.assertEqual(view["summary"]["posture"]["possible_vulns"], {"products": 3, "cves": 10, "kev": 1})
         self.assertEqual(view["access"]["locked_checks"], len(_report()["checks"]) - len(view["checks"]))
+        self.assertEqual(view["summary"]["possible_vulns"], {"products": 3, "cves": 10, "kev": 1})
+        # The preview finding may only name the previewed top product, never a second one.
+        finding_vulns = {f["id"] for f in view["summary"]["findings"] if f["id"].startswith("vuln_")}
+        self.assertLessEqual(finding_vulns, {"vuln_apache_httpd"})
+        self.assertEqual([f["id"] for f in view["summary"]["findings"]], ["vuln_apache_httpd"])
+
+    def test_non_numeric_epss_does_not_break_free_view(self):
+        report = _report()
+        report["checks"][1]["evidence"]["cves"][0]["epss"] = "n/a"
+        report["checks"][2]["evidence"]["more"] = "lots"
+        view = report_for_viewer(report, self.user)
+        self.assertEqual(len([c for c in view["checks"] if c["id"].startswith("vuln_")]), 1)
+
+    def test_anonymous_stored_preview_keeps_full_counts(self):
+        stored = report_for_viewer(_report(), None)  # what the anonymous free scan saves
+        self.assertEqual(posture_for_report(stored)["possible_vulns"], {"products": 3, "cves": 10, "kev": 1})
+        again = report_for_viewer(stored, None)
+        self.assertEqual(again["summary"]["possible_vulns"], {"products": 3, "cves": 10, "kev": 1})
+
+    def test_anonymous_scan_round_trip_through_run_detail(self):
+        run = save_run(report_for_viewer(_report(), None))
+        response = self.client.get(reverse("run-detail", args=[run.id]))
+        self.assertEqual(response.status_code, 200, response.content[:300])
+        body = response.json()
+        self.assertEqual(body["summary"]["posture"]["possible_vulns"], {"products": 3, "cves": 10, "kev": 1})
+        self.assertEqual([c["id"] for c in body["checks"] if c["id"].startswith("vuln_")], ["vuln_apache_httpd"])
 
     def test_free_viewer_preview_follows_existing_rules_for_other_checks(self):
         view = report_for_viewer(_report(), self.user)

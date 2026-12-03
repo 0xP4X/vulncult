@@ -22,7 +22,7 @@ from scanner.models import Run
 from scanner.organizations import current_membership
 from scanner.regulatory.coverage import active_programme, coverage_matrix
 from scanner.orchestrator import build_orchestration
-from scanner.report_access import report_for_viewer
+from scanner.report_access import posture_for_report, report_for_viewer
 from scanner.services import api_limiter
 from scanner.ledger_views import entry_public
 from scanner.models import LedgerEntry
@@ -94,7 +94,7 @@ def run_detail(request: HttpRequest, run_id: str) -> JsonResponse:
         if not report.get("orchestration"):
             report = {**report, "orchestration": build_orchestration(report)}
         payload = report_for_viewer(report, key.user)
-        payload["summary"] = {**(payload.get("summary") or {}), "posture": posture_assess(report.get("checks") or [])}
+        payload["summary"] = {**(payload.get("summary") or {}), "posture": posture_for_report(report)}
         entry = LedgerEntry.objects.filter(run_id=str(run.id)).first()
         payload["ledger"] = entry_public(entry, can_share=True) if entry else None
         response = JsonResponse(payload)
