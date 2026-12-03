@@ -9,13 +9,20 @@ path = "src/main.rs"
 
 [dependencies]
 clap = { version = "4.5", features = ["derive", "env"] }
+clap_complete = "4.5"
 anyhow = "1.0"
 reqwest = { version = "0.12", features = ["blocking", "json"] }
 serde_json = "1.0"
 walkdir = "2.5"
+keyring = "1.1"
+rpassword = "7"
+ed25519-dalek = "2"
+sha2 = "0.10"
+base64 = "0.22"
+terminal_size = "0.4"
+libc = "0.2"
 vulncult-config = { path = "../vulncult-config" }
 vulncult-core = { path = "../vulncult-core" }
-vulncult-api = { path = "../vulncult-api" }
 vulncult-rules = { path = "../vulncult-rules" }
 vulncult-lang-rust = { path = "../vulncult-lang-rust" }
 vulncult-lang-javascript = { path = "../vulncult-lang-javascript" }
