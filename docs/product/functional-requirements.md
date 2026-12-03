@@ -24,7 +24,7 @@ VulnCult is an external security assessment platform for organizations of any si
 
 | ID | Requirement | Pri | Status | Acceptance |
 |---|---|---|---|---|
-| GLB-1 | No page, report, email, document or default names a specific country or regulator unless the customer chose that framework. | Must | Partial | The compliance page header currently reads "Bank of Ghana CISD 2026"; after the change it shows the framework the customer selected, and a new account sees no country-specific text anywhere. |
+| GLB-1 | No page, report, email, document or default names a specific country or regulator unless the customer chose that framework. | Must | Partial | The compliance page shows only the framework the customer selected, and a new account sees no country-specific text anywhere. |
 | GLB-2 | Prices are shown and charged in the customer's currency from a supported set (at least USD, EUR, GBP; local currencies where the payment provider supports them). | Must | Partial | Checkout today defaults to GHS through Paystack only. A customer in Germany sees EUR prices and pays by card. |
 | GLB-3 | A global card payment provider is supported (e.g. Stripe) alongside regional ones (Paystack). | Must | Proposed | A customer in any supported country can subscribe, upgrade, cancel and get receipts. |
 | GLB-4 | Dates, times and numbers display in the viewer's locale and time zone; stored times are UTC. | Should | Partial | A user in Tokyo sees schedule times in JST. |
@@ -153,8 +153,8 @@ VulnCult is an external security assessment platform for organizations of any si
 
 | ID | Requirement | Pri | Status | Acceptance |
 |---|---|---|---|---|
-| CMP-1 | Compliance is framework-neutral: an organization picks one or more frameworks; none is assumed. | Must | Partial | Today only one framework exists and its name is hard-coded in the page; after the change the page shows the selected frameworks. |
-| CMP-2 | Built-in frameworks for international use: PCI DSS v4.0 (external vulnerability scanning, 11.3.2), ISO/IEC 27001:2022 (A.8.8 technical vulnerabilities), SOC 2 (CC7.1), NIST CSF 2.0 (ID.RA, DE.CM), CIS Controls v8 (7), EU NIS2 and DORA (testing), plus regional frameworks such as Bank of Ghana CISD and CBN as options. | Must (first three) / Should (rest) | Proposed | Each framework lists its requirements, what VulnCult evidences, and what the customer records. |
+| CMP-1 | Compliance is framework-neutral: an organization picks one or more frameworks; none is assumed. | Must | Partial | No framework is built in yet and the compliance page is hidden; once frameworks exist the page shows the selected frameworks. |
+| CMP-2 | Built-in frameworks for international use: PCI DSS v4.0 (external vulnerability scanning, 11.3.2), ISO/IEC 27001:2022 (A.8.8 technical vulnerabilities), SOC 2 (CC7.1), NIST CSF 2.0 (ID.RA, DE.CM), CIS Controls v8 (7), EU NIS2 and DORA (testing). | Must (first three) / Should (rest) | Proposed | Each framework lists its requirements, what VulnCult evidences, and what the customer records. |
 | CMP-3 | Coverage matrix per framework: evidenced by VulnCult (current, due soon, overdue, no scan), partly evidenced, or the customer's register. Nothing manual or a full penetration test is ever shown as automated. | Must | Built (one framework) | — |
 | CMP-4 | Register entries with owner, status, notes, approval and review dates. | Must | Built | — |
 | CMP-5 | Examiner / auditor pack: signed, per framework, with evidence links and the provider's details. | Should | Planned (Autopilot phase 2+) | An auditor opens the pack and verifies every report in it. |

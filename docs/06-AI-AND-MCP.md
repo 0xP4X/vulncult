@@ -70,7 +70,7 @@ The MCP server exposes the API as tools that a local MCP client can call. The de
 | `get_proof` | The signed ledger receipt for a run, verified locally against the published key. |
 | `share_proof` | Create a public proof link for a run. Only after the user asks. |
 | `verify_receipt` | Verify any receipt locally and against the public ledger. |
-| `compliance_status` | Regulator Autopilot coverage: sections overdue, without evidence, or still to record. |
+| `compliance_status` | Regulator Autopilot coverage against your organization's compliance framework: requirements overdue, without evidence, or still to record. |
 
 The server never forwards raw evidence by default. `get_scan` returns check metadata and evidence digests, not response bodies.
 

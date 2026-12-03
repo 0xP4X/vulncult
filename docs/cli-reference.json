@@ -135,11 +135,11 @@
         {
           "type": "code",
           "language": "bash",
-          "code": "vulncult compliance          # directive sections overdue or without a VulnCult scan\nvulncult compliance --all    # also the register sections your institution still has to record"
+          "code": "vulncult compliance          # framework requirements overdue or without a VulnCult scan\nvulncult compliance --all    # also the register requirements your organization still has to record"
         },
         {
           "type": "paragraph",
-          "html": "It exits 1 while any VulnCult-tested section is overdue or has no evidence, so it can run on a schedule."
+          "html": "It exits 1 while any VulnCult-tested requirement is overdue or has no evidence, so it can run on a schedule. Until a compliance framework is available it says so and exits 0."
         }
       ]
     },
