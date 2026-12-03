@@ -1,0 +1,53 @@
+{
+  "vulns": [
+    {
+      "id": "GHSA-gxr4-xjj5-5px2",
+      "summary": "Potential XSS vulnerability in jQuery",
+      "details": "Passing HTML from untrusted sources - even after sanitizing it - to one of jQuery's DOM manipulation methods (i.e. .html(), .append(), and others) may execute untrusted code. This problem is patched in jQuery 3.5.0.",
+      "aliases": ["CVE-2020-11022"],
+      "modified": "2025-02-13T19:01:30.112Z",
+      "published": "2020-04-29T22:18:55Z",
+      "database_specific": {
+        "github_reviewed": true,
+        "severity": "MODERATE",
+        "cwe_ids": ["CWE-79"]
+      },
+      "references": [
+        {"type": "WEB", "url": "https://github.com/jquery/jquery/security/advisories/GHSA-gxr4-xjj5-5px2"},
+        {"type": "ADVISORY", "url": "https://nvd.nist.gov/vuln/detail/CVE-2020-11022"}
+      ],
+      "affected": [
+        {
+          "package": {"ecosystem": "npm", "name": "jquery", "purl": "pkg:npm/jquery"},
+          "ranges": [
+            {"type": "SEMVER", "events": [{"introduced": "1.2.0"}, {"fixed": "3.5.0"}]}
+          ],
+          "database_specific": {"source": "https://github.com/github/advisory-database/blob/main/advisories/github-reviewed/2020/04/GHSA-gxr4-xjj5-5px2/GHSA-gxr4-xjj5-5px2.json"}
+        }
+      ],
+      "schema_version": "1.6.0",
+      "severity": [
+        {"type": "CVSS_V3", "score": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:C/C:L/I:L/A:N"}
+      ]
+    },
+    {
+      "id": "GHSA-rmxg-73gg-4p98",
+      "summary": "Cross-Site Scripting in jquery",
+      "details": "Affected versions of `jquery` interpret `text/javascript` responses from cross-origin ajax requests, and automatically eval the contents in jQuery.globalEval, even when the ajax request doesn't contain the `dataType` option.",
+      "aliases": ["CVE-2015-9251"],
+      "modified": "2024-03-11T05:31:34.081Z",
+      "published": "2018-01-22T13:32:06Z",
+      "database_specific": {"github_reviewed": true, "severity": "MODERATE", "cwe_ids": ["CWE-79"]},
+      "affected": [
+        {
+          "package": {"ecosystem": "npm", "name": "jquery", "purl": "pkg:npm/jquery"},
+          "ranges": [
+            {"type": "SEMVER", "events": [{"introduced": "0"}, {"fixed": "1.12.3"}]},
+            {"type": "SEMVER", "events": [{"introduced": "1.12.3"}, {"last_affected": "2.2.4"}]}
+          ]
+        }
+      ],
+      "schema_version": "1.6.0"
+    }
+  ]
+}

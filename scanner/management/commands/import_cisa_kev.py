@@ -1,41 +1,13 @@
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, time, timezone as datetime_timezone
 from pathlib import Path
 from typing import Any
 
 import requests
 from django.core.management.base import BaseCommand, CommandError
-from django.utils import timezone
 
-from scanner.models import Advisory
-
-KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
-CATALOG_URL = "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"
-
-
-def _date(value: object) -> date | None:
-    if not isinstance(value, str) or not value:
-        return None
-    try:
-        return date.fromisoformat(value)
-    except ValueError:
-        return None
-
-
-def _timestamp(value: date | None):
-    if value is None:
-        return None
-    return timezone.make_aware(datetime.combine(value, time.min), datetime_timezone.utc)
-
-
-def _merge_unique(current: list[Any], incoming: list[Any]) -> list[Any]:
-    merged = list(current or [])
-    for item in incoming:
-        if item not in merged:
-            merged.append(item)
-    return merged
+from scanner.vulns.kev import KEV_URL, apply_kev_entry, kev_values, parse_kev
 
 
 class Command(BaseCommand):
@@ -48,82 +20,24 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         data = self._load(options.get("input"))
-        vulnerabilities = data.get("vulnerabilities") if isinstance(data, dict) else None
-        if not isinstance(vulnerabilities, list):
+        entries = parse_kev(data)
+        if entries is None:
             raise CommandError("Expected a KEV response with a vulnerabilities array.")
-        entries = [entry for entry in vulnerabilities if entry.get("cveID", "").startswith("CVE-")]
-        entries.sort(key=lambda entry: str(entry.get("dateAdded") or ""), reverse=True)
         limit = max(0, int(options["limit"]))
         selected = entries[:limit] if limit else entries
 
         created = 0
         updated = 0
         for entry in selected:
-            cve_id = str(entry["cveID"]).strip()
-            added = _date(entry.get("dateAdded"))
-            due = _date(entry.get("dueDate"))
-            product = f"{entry.get('vendorProject', '').strip()}: {entry.get('product', '').strip()}".strip(": ")
-            affected = [
-                {
-                    "vendor": str(entry.get("vendorProject") or ""),
-                    "product": str(entry.get("product") or ""),
-                    "source": "cisa-kev",
-                }
-            ]
-            references = [
-                {"url": f"https://nvd.nist.gov/vuln/detail/{cve_id}", "source": "nvd"},
-                {"url": CATALOG_URL, "source": "cisa-kev"},
-            ]
-            values = {
-                "title": str(entry.get("vulnerabilityName") or cve_id),
-                "description": str(entry.get("shortDescription") or ""),
-                "published": _timestamp(added),
-                "modified": _timestamp(added),
-                "products": [product] if product else [],
-                "affected": affected,
-                "references": references,
-                "known_exploited": True,
-                "known_ransomware": str(entry.get("knownRansomwareCampaignUse") or "").lower() == "known",
-                "exploit_added": added,
-                "kev_due_date": due,
-                "required_action": str(entry.get("requiredAction") or ""),
-                "notes": str(entry.get("notes") or ""),
-                "source": "cisa-kev",
-                "source_url": CATALOG_URL,
-            }
-
             if options["dry_run"]:
-                self.stdout.write(f"DRY {cve_id} {product} {added}")
+                values = kev_values(entry)
+                product = values["products"][0] if values["products"] else ""
+                self.stdout.write(f"DRY {entry['cveID'].strip()} {product} {values['exploit_added']}")
                 continue
-
-            advisory = Advisory.objects.filter(cve_id=cve_id).first()
-            if advisory is None:
-                Advisory.objects.create(cve_id=cve_id, **values)
+            if apply_kev_entry(entry):
                 created += 1
-                continue
-
-            for field in (
-                "known_exploited",
-                "known_ransomware",
-                "exploit_added",
-                "kev_due_date",
-                "required_action",
-            ):
-                setattr(advisory, field, values[field])
-            if not advisory.description:
-                advisory.description = values["description"]
-            if not advisory.published:
-                advisory.published = values["published"]
-            advisory.products = _merge_unique(advisory.products, values["products"])
-            advisory.affected = _merge_unique(advisory.affected, values["affected"])
-            advisory.references = _merge_unique(advisory.references, values["references"])
-            if values["notes"]:
-                lines = [line for line in advisory.notes.splitlines() if line]
-                if values["notes"] not in lines:
-                    lines.append(values["notes"])
-                advisory.notes = "\n".join(lines)
-            advisory.save()
-            updated += 1
+            else:
+                updated += 1
 
         self.stdout.write(
             self.style.SUCCESS(
