@@ -509,11 +509,12 @@ def verify_receipt(receipt_json: str) -> dict[str, Any]:
 
 @SERVER.tool()
 def compliance_status(only_needing_action: bool = True, limit: int = 40) -> dict[str, Any]:
-    """Regulator Autopilot coverage for your organization (e.g. Bank of Ghana CISD 2026).
+    """Regulator Autopilot coverage against your organization's compliance framework.
 
-    Shows which directive sections VulnCult evidences, which are overdue or have
-    no scan, and which the institution must record in its register. VulnCult
+    Shows which requirements VulnCult evidences, which are overdue or have no
+    scan, and which the organization must record in its register. VulnCult
     never claims a manual control or a full penetration test as automated.
+    Returns a not-found error while no compliance framework is available.
     """
     data = _request("GET", "/api/v1/compliance")
     rows = data.get("rows") or []
