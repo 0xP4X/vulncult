@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('scanner', '0041_schedule_compliance_flag'),
+        ('scanner', '0042_retire_regional_framework'),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
