@@ -64,7 +64,48 @@ class VersionTests(SimpleTestCase):
         # build numbers order within the same core
         self.assertTrue(in_range("7.2.5 build 1517", start=None, start_inclusive=True,
                                  end="7.2.5 build 1600", end_inclusive=False))
+        # a bound without a build covers every build of that core
+        self.assertTrue(in_range("7.2.5 build 1517", start=None, start_inclusive=True,
+                                 end="7.2.5", end_inclusive=True))
+        self.assertFalse(in_range("7.2.5 build 1517", start=None, start_inclusive=True,
+                                  end="7.2.5", end_inclusive=False))
+        # a version without a build cannot be placed against a bound with one
+        self.assertIsNone(in_range("7.2.5", start=None, start_inclusive=True,
+                                   end="7.2.5 build 1517", end_inclusive=False))
+        self.assertFalse(in_range("7.2.6", start=None, start_inclusive=True,
+                                  end="7.2.5 build 1517", end_inclusive=False))
         # an unparseable bound means the answer is unknown, never a guess
         self.assertIsNone(in_range("1.0", start="garbage", start_inclusive=True, end="2.0", end_inclusive=False))
         # no bounds at all: every parseable version is in range
         self.assertTrue(in_range("0.1", start=None, start_inclusive=True, end=None, end_inclusive=False))
+
+    def test_openssl_letter_suffixes(self):
+        self.assertEqual(parse_version("1.1.1w")[:3], (1, 1, 1))
+        self.assertFalse(in_range("1.1.1w", start="1.1.1", start_inclusive=True, end="1.1.1t", end_inclusive=True))
+        self.assertTrue(in_range("1.1.1k", start="1.1.1", start_inclusive=True, end="1.1.1t", end_inclusive=False))
+        self.assertFalse(in_range("1.1.1t", start=None, start_inclusive=True, end="1.1.1t", end_inclusive=False))
+        self.assertTrue(in_range("1.1.1", start=None, start_inclusive=True, end="1.1.1a", end_inclusive=False))
+        self.assertTrue(in_range("1.0.2zf", start="1.0.2z", start_inclusive=False, end=None, end_inclusive=False))
+        self.assertTrue(in_range("1.0.2zf", start=None, start_inclusive=True, end="1.0.3", end_inclusive=False))
+
+    def test_pre_releases_sort_before_release(self):
+        self.assertTrue(in_range("2.0.0-rc1", start=None, start_inclusive=True, end="2.0.0", end_inclusive=False))
+        self.assertFalse(in_range("2.0.0", start=None, start_inclusive=True, end="2.0.0-rc1", end_inclusive=True))
+        self.assertTrue(in_range("2.0.0-rc1", start=None, start_inclusive=True, end="2.0.0-rc2", end_inclusive=False))
+        self.assertTrue(in_range("2.0.0-beta3", start=None, start_inclusive=True, end="2.0.0-rc1", end_inclusive=False))
+        self.assertTrue(in_range("2.0.0-alpha", start="1.9", start_inclusive=True, end="2.0.0-beta", end_inclusive=False))
+        # "-b2" is a beta, not build 2
+        self.assertTrue(in_range("1.0.0-b2", start=None, start_inclusive=True, end="1.0.0", end_inclusive=False))
+        self.assertNotIn("build", parse_version("1.0.0-b2"))
+
+    def test_benign_and_unknown_suffixes(self):
+        for text in ("2.4.41-ubuntu", "2.4.41-4ubuntu3.14", "2.4.41 (Ubuntu)", "1.12.4.min",
+                     "8.9p1", "1.18.0~deb11", "2.4.41+meta"):
+            self.assertTrue(in_range(text, start="2.4.41", start_inclusive=True, end=None, end_inclusive=False)
+                            if text.startswith("2.4") else in_range(text, start=None, start_inclusive=True,
+                                                                     end=None, end_inclusive=False), text)
+            self.assertNotIn("suffix", parse_version(text), text)
+        self.assertTrue(in_range("8.9p1", start=None, start_inclusive=True, end="8.9", end_inclusive=True))
+        # an unrecognised suffix on a tied core is unknown, but a differing core still decides
+        self.assertIsNone(in_range("2.0.0-weird", start=None, start_inclusive=True, end="2.0.0", end_inclusive=False))
+        self.assertFalse(in_range("3.0.0-weird", start=None, start_inclusive=True, end="2.0.0", end_inclusive=False))
