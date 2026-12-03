@@ -17,6 +17,9 @@ from scanner.models import (
 )
 from scanner.regulatory.catalogue import get_framework
 from scanner.regulatory.coverage import coverage_matrix, evidence_runs
+from verifier import PROFILES
+
+FULL = tuple(PROFILES["full"])
 
 User = get_user_model()
 AS_OF = date(2026, 12, 3)
@@ -41,7 +44,7 @@ class CoverageTests(TestCase):
         ProgrammeAsset.objects.create(programme=self.programme, asset=asset)
         return asset
 
-    def make_run(self, *, days_ago, host="bank.test", owner=None, profile="full", modules=("headers", "web_vulns"), checks=None):
+    def make_run(self, *, days_ago, host="bank.test", owner=None, profile="full", modules=FULL, checks=None):
         self.n += 1
         created = datetime(2026, 12, 3, 9, tzinfo=dt_timezone.utc) - timedelta(days=days_ago)
         return Run.objects.create(
@@ -80,7 +83,7 @@ class CoverageTests(TestCase):
         self.assertEqual(self.row("116")["automated_status"], "not_scheduled")
 
     def test_module_mapping(self):
-        self.make_run(days_ago=5, profile="web", modules=("tls",))
+        self.make_run(days_ago=5, profile="web", modules=("tls", "headers"))
         self.assertEqual(self.row("116")["automated_status"], "no_evidence")  # not a full profile
         self.assertEqual(self.row("117")["automated_status"], "current")      # tls maps to §117
 
@@ -121,3 +124,36 @@ class CoverageTests(TestCase):
         self.assertGreaterEqual(matrix["summary"]["current"], 1)
         self.assertEqual(matrix["summary"]["register"]["not_started"], 129)
         self.assertEqual(matrix["tier"], 1)
+
+    # Review fixes ---------------------------------------------------------
+    def test_free_profile_run_is_not_web_testing_evidence(self):
+        self.make_run(days_ago=5, profile="free", modules=("headers", "cookies"))
+        self.assertEqual(self.row("119")["automated_status"], "no_evidence")
+        self.assertEqual(self.row("35")["automated_status"], "no_evidence")
+
+    def test_single_module_run_is_not_pentest_or_full_scan_evidence(self):
+        self.make_run(days_ago=5, profile="full", modules=("web_vulns",))
+        self.assertEqual(self.row("120")["automated_status"], "no_evidence")
+        self.assertEqual(self.row("116")["automated_status"], "no_evidence")
+
+    def test_run_with_no_checks_is_not_evidence(self):
+        self.make_run(days_ago=5, checks=[])
+        self.assertEqual(self.row("116")["automated_status"], "no_evidence")
+
+    def test_older_complete_run_still_counts_after_weak_new_one(self):
+        self.make_run(days_ago=20)
+        self.make_run(days_ago=1, profile="free", modules=("headers",))
+        self.assertEqual(self.row("116")["last_evidence_run_id"], "run-1")
+
+    def test_matrix_query_count_is_bounded(self):
+        for i in range(30):
+            self.make_run(days_ago=i + 1, host="unrelated.test")
+        self.make_run(days_ago=2)
+        for i in range(5):
+            self.make_run(days_ago=3 + i)  # older runs of the same host
+        from unittest import mock
+        from scanner.regulatory import coverage
+
+        with mock.patch.object(coverage, "assess", wraps=coverage.assess) as graded:
+            coverage_matrix(self.programme, as_of=AS_OF)
+        self.assertEqual(graded.call_count, 1)  # stops at the newest qualifying run; skips other hosts
