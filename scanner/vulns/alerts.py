@@ -24,7 +24,9 @@ from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 
-from scanner.models import Advisory, AffectedRange, ExposureAlert, OrganizationMembership, ProgrammeAsset, Run
+from scanner.models import (
+    Advisory, AffectedRange, ExposureAlert, Organization, OrganizationMembership, ProgrammeAsset, Run,
+)
 from scanner.vulns.fingerprint import Detection
 from scanner.vulns.matching import match_detections
 from scanner.vulns.products import PRODUCTS
@@ -101,8 +103,8 @@ def _latest_inventories():
 def _programme_admins(hostname: str, scanner_id: int) -> dict[int, str]:
     """Owners/admins (user id -> organization name) to alert alongside the scanner.
 
-    Only organizations with a verified programme asset for ``hostname`` *and* in
-    which the scanning user is an active member count: their admins are teammates
+    Only active organizations with a verified programme asset for ``hostname``
+    *and* in which the scanning user is an active member count: their admins are teammates
     who can already open the report. A non-member's scan alerts nobody else.
     """
     org_ids = set(ProgrammeAsset.objects
@@ -112,12 +114,14 @@ def _programme_admins(hostname: str, scanner_id: int) -> dict[int, str]:
         return {}
     member_orgs = set(OrganizationMembership.objects
                       .filter(organization_id__in=list(org_ids), user_id=scanner_id,
-                              status=OrganizationMembership.Status.ACTIVE)
+                              status=OrganizationMembership.Status.ACTIVE,
+                              organization__status=Organization.Status.ACTIVE)
                       .values_list("organization_id", flat=True))
     admins: dict[int, str] = {}
     for uid, org_name in (OrganizationMembership.objects
                           .filter(organization_id__in=list(member_orgs), role__in=_ADMIN_ROLES,
-                                  status=OrganizationMembership.Status.ACTIVE)
+                                  status=OrganizationMembership.Status.ACTIVE,
+                                  organization__status=Organization.Status.ACTIVE)
                           .exclude(user_id=scanner_id)
                           .order_by("organization_id")
                           .values_list("user_id", "organization__name")):

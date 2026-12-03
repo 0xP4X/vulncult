@@ -177,6 +177,24 @@ class EvaluateAlertsTests(TestCase):
         self.assertEqual(evaluate_alerts({"CVE-2021-41773"}), 1)
         self.assertEqual(ExposureAlert.objects.get().owner, self.user)
 
+    def test_suspended_organization_admins_get_nothing(self):
+        for status in ("suspended", "inactive"):
+            with self.subTest(status=status):
+                ExposureAlert.objects.all().delete()
+                Run.objects.all().delete()
+                Organization.objects.all().delete()
+                User.objects.exclude(pk=self.user.pk).delete()
+                mail.outbox.clear()
+                org = self._programme_org()
+                org.status = status
+                org.save(update_fields=["status"])
+                OrganizationMembership.objects.create(organization=org, user=self.user, role="member",
+                                                      status="active")
+                saved_run(owner=self.user, host="bank.test", server="Apache/2.4.49")
+                self.assertEqual(evaluate_alerts({"CVE-2021-41773"}), 1)
+                self.assertEqual(ExposureAlert.objects.get().owner, self.user)
+                self.assertEqual([m.to for m in mail.outbox], [["ops@bank.test"]])
+
     def test_email_failure_does_not_stop_other_alerts(self):
         other = User.objects.create_user("x@else.test", "x@else.test", "x" * 16)
         saved_run(owner=self.user, host="bank.test", server="Apache/2.4.49")
