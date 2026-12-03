@@ -57,13 +57,23 @@ def directory_fetch(directory: str | Path) -> Fetch:
 
     ``nvd*.json`` (NVD 2.0 responses) and ``osv*.json`` (``{"vulns": [...]}``) are
     filtered to the queried CPE or package; ``kev.json`` and ``epss.csv`` are
-    returned as they are. Missing files answer with an empty feed.
+    returned as they are. A missing feed file raises ``FileNotFoundError`` (an
+    empty answer would read as "no CVEs" and prune real coverage).
     """
     root = Path(directory)
 
+    def _file(name: str) -> Path:
+        path = root / name
+        if not path.is_file():
+            raise FileNotFoundError(f"saved feed not found: {path}")
+        return path
+
     def _load(pattern: str, key: str) -> list[dict]:
+        paths = sorted(root.glob(pattern))
+        if not paths:
+            raise FileNotFoundError(f"no saved feed matching {root / pattern}")
         items: list[dict] = []
-        for path in sorted(root.glob(pattern)):
+        for path in paths:
             items.extend(json.loads(path.read_text(encoding="utf-8")).get(key) or [])
         return items
 
@@ -92,11 +102,9 @@ def directory_fetch(directory: str | Path) -> Fetch:
             ]
             return {"vulns": vulns}
         if url == KEV_URL:
-            path = root / "kev.json"
-            return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"vulnerabilities": []}
+            return json.loads(_file("kev.json").read_text(encoding="utf-8"))
         if url == EPSS_URL:
-            path = root / "epss.csv"
-            return path.read_text(encoding="utf-8") if path.is_file() else ""
+            return _file("epss.csv").read_text(encoding="utf-8")
         raise ValueError(f"no saved feed for {url}")
 
     return fetch
@@ -141,15 +149,21 @@ def sync_catalogue(
     def run_nvd() -> int:
         result = sync_nvd(fetch, since, request_delay)
         counts["nvd_unbounded_skipped"] = result.unbounded_skipped
-        if result.failed:
+        if result.failed or result.problems:
             errors["nvd"] = result.error()[:1000]
         return result.count
+
+    def run_osv() -> int:
+        count, problems = sync_osv(fetch)
+        if problems:
+            errors["osv"] = "; ".join(problems)[:1000]
+        return count
 
     counts: dict[str, int] = {}
     errors: dict[str, str] = {}
     runners = {
         "nvd": run_nvd,
-        "osv": lambda: sync_osv(fetch),
+        "osv": run_osv,
         "kev": lambda: sync_kev(fetch),
         "epss": lambda: sync_epss(fetch),
     }

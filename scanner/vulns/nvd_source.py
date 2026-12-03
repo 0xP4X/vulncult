@@ -15,7 +15,7 @@ from scanner.management.commands.import_nvd_cves import _normalize_entry
 from scanner.models import Advisory, AffectedRange
 from scanner.nvd import parse_cve
 from scanner.vulns.products import PRODUCTS, by_cpe
-from scanner.vulns.store import Fetch, fits_version, merge_unique, replace_ranges
+from scanner.vulns.store import Fetch, TruncatedFeed, fits_version, merge_unique, prune_ranges, replace_ranges
 
 NVD_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 NVD_PAGE_SIZE = 2000
@@ -155,18 +155,23 @@ class NvdResult:
     unbounded_skipped: int = 0
     failed: int = 0
     messages: list[str] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)  # prunes refused
 
     def error(self) -> str:
-        """Summary for ``CatalogueSync.errors`` when some CVEs could not be stored."""
-        return f"{self.failed} CVE(s) failed: " + "; ".join(self.messages)
+        """Summary for ``CatalogueSync.errors``: failed CVEs and refused prunes."""
+        parts = list(self.problems)
+        if self.failed:
+            parts.append(f"{self.failed} CVE(s) failed: " + "; ".join(self.messages))
+        return "; ".join(parts)
 
 
 def sync_nvd(fetch: Fetch, since: datetime | None, delay: float) -> NvdResult:
     """Store NVD CVEs for every registry CPE pair.
 
     On a full sync (no usable ``since`` window) a product's ``nvd`` ranges whose
-    CVE no longer comes back for any of its CPEs are deleted. A CVE that fails to
-    store is counted and skipped rather than aborting the source.
+    CVE no longer comes back for any of its CPEs are deleted, once all of its CPE
+    queries completed (a failed or truncated query raises before the prune). A CVE
+    that fails to store is counted and skipped rather than aborting the source.
     """
     api_key = os.environ.get("VV_NVD_API_KEY", "")
     headers = {"apiKey": api_key} if api_key else {}
@@ -205,11 +210,12 @@ def sync_nvd(fetch: Fetch, since: datetime | None, delay: float) -> NvdResult:
                         if len(result.messages) < 3:
                             result.messages.append(f"{cve_id}: {type(exc).__name__}: {exc}"[:300])
                 start += len(page)
-                if not page or start >= int(data.get("totalResults") or 0):
+                total = int(data.get("totalResults") or 0)
+                if start >= total:
                     break
+                if not page:
+                    raise TruncatedFeed(f"NVD {pair}: empty page at {start} of {total} results")
         if not window:
-            AffectedRange.objects.filter(source="nvd", product_key=product.key).exclude(
-                advisory__cve_id__in=returned
-            ).delete()
+            prune_ranges("nvd", product.key, returned, result.problems)
     result.count = len(stored)
     return result

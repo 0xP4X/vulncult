@@ -7,6 +7,11 @@ from scanner.models import Advisory, AffectedRange
 
 Fetch = Callable[[str, dict], Any]
 VERSION_MAX = 64  # AffectedRange version field length
+PRUNE_GUARD = 5  # an empty feed never prunes a product holding more ranges than this
+
+
+class TruncatedFeed(Exception):
+    """A paged feed stopped before the total it announced."""
 
 
 def fits_version(value: str) -> bool:
@@ -37,3 +42,18 @@ def merge_unique(current: list[Any], incoming: list[Any]) -> list[Any]:
         if item not in merged:
             merged.append(item)
     return merged
+
+
+def prune_ranges(source: str, product_key: str, returned: Iterable[str], problems: list[str]) -> None:
+    """Delete ``source`` ranges of ``product_key`` whose CVE is not in ``returned``.
+
+    Call only after every query for the product completed. An empty answer for a
+    product that holds more than ``PRUNE_GUARD`` ranges is treated as a feed
+    fault: nothing is deleted and the refusal is added to ``problems``.
+    """
+    returned = set(returned)
+    held = AffectedRange.objects.filter(source=source, product_key=product_key)
+    if not returned and held.count() > PRUNE_GUARD:
+        problems.append(f"refusing to prune {product_key}: feed returned nothing")
+        return
+    held.exclude(advisory__cve_id__in=returned).delete()

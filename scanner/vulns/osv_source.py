@@ -5,9 +5,9 @@ from typing import Any
 
 from django.db import transaction
 
-from scanner.models import Advisory, AffectedRange
+from scanner.models import Advisory
 from scanner.vulns.products import PRODUCTS, by_osv
-from scanner.vulns.store import Fetch, fits_version, replace_ranges
+from scanner.vulns.store import Fetch, fits_version, prune_ranges, replace_ranges
 
 OSV_URL = "https://api.osv.dev/v1/query"
 OSV_SEVERITY = {"critical": "critical", "high": "high", "moderate": "medium", "medium": "medium", "low": "low"}
@@ -60,13 +60,16 @@ def _osv_cves(vuln: dict) -> list[str]:
     return sorted({value for value in ids if value.startswith("CVE-") and len(value) <= 32})
 
 
-def sync_osv(fetch: Fetch) -> int:
-    """Store OSV advisories for every registry package.
+def sync_osv(fetch: Fetch) -> tuple[int, list[str]]:
+    """Store OSV advisories for every registry package; ``(cves stored, problems)``.
 
-    OSV is read in full each run, so a product's ``osv`` ranges whose CVE no longer
-    comes back for any of its packages (or was withdrawn) are deleted.
+    OSV is read in full each run, so once all of a product's package queries
+    completed, its ``osv`` ranges whose CVE no longer comes back (or was withdrawn)
+    are deleted. A failed query raises before the prune; a refused prune (see
+    ``prune_ranges``) is reported in ``problems``.
     """
     seen: set[str] = set()
+    problems: list[str] = []
     for product in PRODUCTS.values():
         if not product.osv:
             continue
@@ -88,10 +91,8 @@ def sync_osv(fetch: Fetch) -> int:
         for cve_id, (vuln, ranges) in by_cve.items():
             _store_osv(cve_id, vuln, product.key, ranges)
             seen.add(cve_id)
-        AffectedRange.objects.filter(source="osv", product_key=product.key).exclude(
-            advisory__cve_id__in=list(by_cve)
-        ).delete()
-    return len(seen)
+        prune_ranges("osv", product.key, by_cve, problems)
+    return len(seen), problems
 
 
 def _store_osv(cve_id: str, vuln: dict, product_key: str, ranges: list[dict]) -> None:

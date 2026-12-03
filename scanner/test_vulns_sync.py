@@ -325,6 +325,71 @@ class StaleRangeTests(TestCase):
         self.assertEqual(sync.counts["nvd"], 1)
         self.assertEqual(AffectedRange.objects.filter(advisory__cve_id="CVE-2021-42013").count(), 2)
 
+
+class TruncatedFeedTests(TestCase):
+    """An incomplete or empty feed never prunes real coverage (fix round 2)."""
+
+    def test_truncated_nvd_pagination_prunes_nothing(self):
+        sync_catalogue(fetch=fixture_fetch)
+        before = AffectedRange.objects.filter(source="nvd").count()
+        first = nvd_record("CVE-2021-41773")
+
+        def truncated(url, options):
+            if url == NVD_URL and options["params"]["virtualMatchString"] == "cpe:2.3:*:apache:http_server":
+                start = options["params"]["startIndex"]
+                return {"totalResults": 3, "startIndex": start, "vulnerabilities": [first] if start == 0 else []}
+            return fixture_fetch(url, options)
+
+        sync = sync_catalogue(fetch=truncated)
+        self.assertEqual(sync.status, "partial")
+        self.assertIn("TruncatedFeed", sync.errors["nvd"])
+        self.assertIn("empty page at 1 of 3", sync.errors["nvd"])
+        self.assertEqual(AffectedRange.objects.filter(source="nvd").count(), before)
+        self.assertEqual(Advisory.objects.get(cve_id="CVE-2021-42013").status, "check_ready")
+
+    def _hold_osv_jquery_ranges(self, n):
+        for i in range(n):
+            a = Advisory.objects.create(cve_id=f"CVE-2099-10{i:02d}", title="held")
+            AffectedRange.objects.create(advisory=a, product_key="jquery", version_end=f"1.{i}", source="osv")
+
+    @staticmethod
+    def _empty_jquery(url, options):
+        if url == OSV_URL and options["json"]["package"]["name"] == "jquery":
+            return {"vulns": []}
+        return fixture_fetch(url, options)
+
+    def test_empty_osv_answer_for_a_product_with_many_ranges_prunes_nothing(self):
+        self._hold_osv_jquery_ranges(6)
+        sync = sync_catalogue(fetch=self._empty_jquery, sources=["osv", "kev"])
+        self.assertEqual(sync.status, "partial")
+        self.assertIn("refusing to prune jquery: feed returned nothing", sync.errors["osv"])
+        self.assertEqual(AffectedRange.objects.filter(product_key="jquery").count(), 6)
+
+    def test_empty_nvd_answer_for_a_product_with_many_ranges_prunes_nothing(self):
+        for i in range(6):
+            a = Advisory.objects.create(cve_id=f"CVE-2099-20{i:02d}", title="held")
+            AffectedRange.objects.create(advisory=a, product_key="nginx", version_end=f"1.{i}", source="nvd")
+        sync = sync_catalogue(fetch=fixture_fetch, sources=["nvd", "kev"])
+        self.assertEqual(sync.status, "partial")
+        self.assertIn("refusing to prune nginx: feed returned nothing", sync.errors["nvd"])
+        self.assertEqual(AffectedRange.objects.filter(product_key="nginx").count(), 6)
+
+    def test_legitimately_empty_answer_with_few_ranges_still_prunes(self):
+        self._hold_osv_jquery_ranges(5)
+        sync = sync_catalogue(fetch=self._empty_jquery, sources=["osv"])
+        self.assertEqual(sync.status, "ok")
+        self.assertFalse(AffectedRange.objects.filter(product_key="jquery").exists())
+
+    def test_missing_input_files_raise_and_are_recorded(self):
+        with TemporaryDirectory() as tmp:
+            fetch = directory_fetch(tmp)
+            with self.assertRaises(FileNotFoundError):
+                fetch(KEV_URL, {})
+            sync = sync_catalogue(fetch=fetch)
+        self.assertEqual(sync.status, "failed")
+        self.assertEqual(set(sync.errors), {"nvd", "osv", "kev", "epss"})
+        self.assertTrue(all("FileNotFoundError" in message for message in sync.errors.values()))
+
 class SyncCommandTests(TestCase):
     def test_command_reads_input_dir_and_limits_sources(self):
         with TemporaryDirectory() as tmp:
