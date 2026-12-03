@@ -1,279 +1,128 @@
 # VulnCult CLI
 
-The VulnCult CLI (`vulncult`) is a local SAST scanner that runs security analysis on your codebase with full source context. It integrates with your VulnCult account for finding management and evidence-backed reports.
+`vulncult` puts your VulnCult account in the terminal: evidence-based grades for every site you assess, what changed since the last scan, signed proof you can hand to an auditor, regulator coverage, and a local code scanner. It speaks the same API as the web app and the MCP server, so a scan started anywhere shows up everywhere.
 
-## Installation
+## Install
+
+Build from the repository with Rust 1.80 or newer:
 
 ```bash
-# Cargo (from source)
-cargo install --git https://github.com/vulncult/vulncult --locked vulncult-cli
-
-# macOS (Homebrew)
-brew install vulncult/tap/vulncult
-
-# Linux (Binary)
-curl -L -o vulncult https://github.com/vulncult/vulncult/releases/latest/download/vulncult-linux-amd64 && chmod +x vulncult && sudo mv vulncult /usr/local/bin/
-
-# Windows (Scoop)
-scoop bucket add vulncult https://github.com/vulncult/scoop-bucket && scoop install vulncult
-
-# Docker
-docker run --rm -v $(pwd):/workspace ghcr.io/vulncult/vulncult:latest scan /workspace
+git clone <your vulncult repository> && cd vulncult
+cargo install --path crates/vulncult-cli --locked
+vulncult --version
 ```
 
-## Quick Start
+Shell completions:
 
 ```bash
-# 1. Install the CLI (see above)
-
-# 2. Authenticate with your API key
-vulncult auth login
-
-# 3. Run a scan
-vulncult scan ./your-project
-
-# 4. Review findings locally or push to account
-vulncult scan ./your-project --push
+vulncult completions zsh > "${fpath[1]}/_vulncult"     # zsh
+vulncult completions bash > ~/.local/share/bash-completion/completions/vulncult
+vulncult completions fish > ~/.config/fish/completions/vulncult.fish
 ```
 
-## Commands
+## Sign in
 
-### `vulncult auth` — Authentication
-
-Manage your API credentials.
+Create an API key under **Account → API access** with the `assess` and `reports` scopes, then:
 
 ```bash
-# Login with API key (prompts for key)
-vulncult auth login
-
-# Check authentication status
-vulncult auth status
-
-# Logout (removes stored credentials)
-vulncult auth logout
+vulncult login            # paste the key; it is checked with a read-only call
+vulncult whoami           # key, scopes and monthly usage
+vulncult doctor           # API, key, scopes, quota, ledger keys and MCP endpoint
 ```
 
-**Options:**
-- `-f, --format <FORMAT>` — Output format: `human`, `json` (default: `human`)
-- `--config <CONFIG>` — Config file path
+The key is stored in your OS keyring, or in `~/.config/vulncult/credentials` (mode 0600) when no keyring is available. In CI, set `VULNCULT_API_KEY` instead. `VULNCULT_API_URL` or `--endpoint` points the CLI at another server, such as a local development instance.
 
----
-
-### `vulncult scan` — Run Security Scan
-
-Scan a local codebase for security issues.
+## Scan a website
 
 ```bash
-# Quick scan (fast profile)
-vulncult scan ./my-project --profile quick
-
-# Full scan with push to account
-vulncult scan ./my-project --profile full --push
-
-# Scan with SARIF output for CI/CD
-vulncult scan . --format sarif --output results.sarif
-
-# JSON output for tooling
-vulncult scan . --format json
-
-# Scan specific path
-vulncult scan /path/to/project
-
-# Exclude patterns
-vulncult scan . --exclude "tests/**" --exclude "vendor/**"
+vulncult scan https://app.example.com --auth-ref TICKET-42
 ```
 
-**Arguments:**
-- `[PATH]` — Path to scan (default: `.`)
+Only scan sites you own or have written permission to test. Anything except localhost needs `--auth-ref`, your authorization reference; it is recorded with the report. The result shows:
 
-**Options:**
-- `--profile <PROFILE>` — Scan profile: `quick`, `full`, `crypto`, `auth`, `secrets` (default: `full`)
-- `--push` — Push findings to VulnCult account (requires authentication)
-- `--exclude <EXCLUDE>` — Exclude patterns (glob), can be repeated
-- `-f, --format <FORMAT>` — Output format: `human`, `json`, `sarif` (default: `human`)
-- `--config <CONFIG>` — Config file path
+- the grade (A–F) and score, from proven exposures first, with hardening gaps capped so missing headers alone never fail a site;
+- no grade at all when the scan could not see enough (a firewall challenge, a redirect to another host, access control), because an incomplete scan proves nothing;
+- the ranked fixes, the change since your last scan of that host, your A/B streak and the score history;
+- the report link and its signed ledger entry.
 
-**Scan Profiles:**
-- `quick` — Fast scan, core rules only
-- `full` — All rules (default)
-- `crypto` — Cryptographic weakness rules only
-- `auth` — Authentication/authorization rules only
-- `secrets` — Secret detection rules only
+Profiles: `full` (default), `free`, `web`, `transport`, `exposure`, `email`, `edge`, `infrastructure`, `php`, `network`, `ai_code`, `active`, `comprehensive`. Authenticated scans take `--auth-cookies`, `--auth-headers`, `--auth-basic user:pass` or `--auth-bearer`.
 
----
+## Gate a pipeline
 
-### `vulncult rules` — Rule Management
-
-List and inspect available rules (coming soon).
+`--fail-on` turns a scan into a CI check. The command exits 1 when the gate fails, 2 on an error and 0 otherwise.
 
 ```bash
-# List all rules
+vulncult scan https://staging.example.com --auth-ref CI-$BUILD --fail-on C        # grade below C fails
+vulncult scan https://staging.example.com --auth-ref CI-$BUILD --fail-on high     # any proven high or critical fails
+```
+
+An ungraded scan fails a grade gate, so a firewall that blocks the scanner cannot turn a pipeline green.
+
+## Your portfolio
+
+```bash
+vulncult status                       # every site: grade, score, history, trend
+vulncult runs app.example.com         # scans of one host
+vulncult report latest                # latest report; also a run id or a host
+vulncult brief latest                 # why each item matters, how to fix and verify it
+vulncult diff app.example.com         # last two scans of a host: fixed, new, unchanged
+vulncult diff <base-id> <current-id>
+```
+
+## Signed proof
+
+Every saved assessment is signed into VulnCult's ledger (Ed25519, hash-chained, checkpointed).
+
+```bash
+vulncult proof latest                         # fetch the receipt and verify it on this machine
+vulncult proof latest --share                 # public proof link for an auditor or customer
+vulncult proof latest --save receipt.json
+vulncult verify receipt.json                  # anyone can check it, no account needed
+vulncult verify https://vulncult.fly.dev/verify/<token>
+vulncult verify receipt.json --key <base64url public key>   # trust nothing but the maths
+```
+
+Verification checks that the body is canonical, that its SHA-256 is the entry hash, that the key id matches a published key, and that the signature is valid. It exits 1 when any check fails.
+
+## Regulator Autopilot
+
+```bash
+vulncult compliance          # directive sections overdue or without a VulnCult scan
+vulncult compliance --all    # also the register sections your institution still has to record
+```
+
+It exits 1 while any VulnCult-tested section is overdue or has no evidence, so it can run on a schedule.
+
+## Advisories
+
+```bash
+vulncult advisories openssl --kev       # known-exploited only
+vulncult advisory CVE-2024-3094
+```
+
+## Local code scan
+
+```bash
+vulncult scan ./src                      # Rust, JavaScript and TypeScript rules
+vulncult scan . --format sarif > vulncult.sarif
 vulncult rules list
-
-# Show rule details
-vulncult rules show RUST-CRYPTO-001
+vulncult init                            # writes vulncult.toml
 ```
 
----
-
-### `vulncult init` — Initialize Configuration
-
-Create a default configuration file in the current directory.
+## Connect an AI assistant
 
 ```bash
-vulncult init
+vulncult mcp setup           # hosted MCP endpoint: commands for Claude Code and .mcp.json
+vulncult mcp setup --local --repo /path/to/vulncult
 ```
 
----
+The MCP server offers the same features as tools: `security_status`, `scan_target`, `get_scan`, `get_assessment_brief`, `compare_scans`, `target_history`, `get_proof`, `share_proof`, `verify_receipt`, `compliance_status`, `search_advisories`, `get_advisory`, `get_usage` and `list_modules`.
 
-## Global Options
+## Output
 
-| Option | Description |
-|--------|-------------|
-| `-f, --format <FORMAT>` | Output format: `human`, `json`, `sarif` |
-| `--config <CONFIG>` | Path to config file |
-| `-h, --help` | Print help |
-| `-V, --version` | Print version |
-
-## Output Formats
-
-### Human (default)
-Colored, readable output for terminals.
-
-### JSON
-Machine-readable output for tooling:
-```json
-{
-  "findings": [
-    {
-      "rule_id": "RUST-CRYPTO-001",
-      "file": "src/keys.rs",
-      "range": { "start_line": 10, "start_col": 5, "end_line": 10, "end_col": 45 },
-      "severity": "high",
-      "message": "Hardcoded cryptographic key detected",
-      "snippet": "const KEY: [u8; 32] = [0x1a, 0x2b, ...];",
-      "remediation": "Load keys from environment variables or a key management system."
-    }
-  ],
-  "summary": { "high": 1, "medium": 0, "low": 0, "info": 0 }
-}
-```
-
-### SARIF
-Standard format for CI/CD integration (GitHub Code Scanning, GitLab SAST, etc.):
-```bash
-vulncult scan . --format sarif --output results.sarif
-```
-
-## CI/CD Integration
-
-### GitHub Actions
-```yaml
-name: Security Scan
-on: [push, pull_request]
-jobs:
-  scan:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Run VulnCult scan
-        run: |
-          curl -L -o vulncult https://github.com/vulncult/vulncult/releases/latest/download/vulncult-linux-amd64
-          chmod +x vulncult
-          ./vulncult scan . --format sarif --output results.sarif
-        env:
-          VULNCULT_API_KEY: ${{ secrets.VULNCULT_API_KEY }}
-      - name: Upload SARIF
-        uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: results.sarif
-```
-
-### GitLab CI
-```yaml
-security_scan:
-  stage: test
-  image: rust:latest
-  before_script:
-    - cargo install --git https://github.com/vulncult/vulncult --locked vulncult-cli
-  script:
-    - vulncult scan . --format sarif --output results.sarif
-  artifacts:
-    reports:
-      sast: results.sarif
-```
-
-## Configuration
-
-Create a `vulncult.toml` in your project root:
-
-```toml
-# vulncult.toml
-[scan]
-profile = "full"
-exclude = ["tests/**", "vendor/**", "target/**"]
-format = "human"
-
-[push]
-enabled = true
-```
-
-Run with:
-```bash
-vulncult scan --config vulncult.toml
-```
-
-## Environment Variables
-
-| Variable | Description |
-|----------|-------------|
-| `VULNCULT_API_KEY` | API key for authentication (alternative to `auth login`) |
-| `VULNCULT_API_URL` | Custom API endpoint (default: `https://vulncult.fly.dev`) |
-
-## Supported Languages
-
-Currently supports:
-- **Rust** — Full SAST with tree-sitter parsing
-- More languages coming soon
-
-## Rule Categories
-
-| Category | Prefix | Description |
-|----------|--------|-------------|
-| Cryptography | `RUST-CRYPTO-*` | Hardcoded keys, weak algorithms, ECB mode, static IVs, insecure RNG |
-| Secrets | `RUST-SECRETS-*` | API keys, tokens, passwords in source code |
-| Authentication | `RUST-AUTH-*` | Missing auth checks, weak session handling |
-| More | | Additional categories in development |
-
-## Troubleshooting
-
-**Authentication fails:**
-- Verify API key is correct: `vulncult auth status`
-- Check API key has not expired
-- Ensure network access to `vulncult.fly.dev`
-
-**Scan finds nothing:**
-- Try `--profile full` for comprehensive scan
-- Check language support for your codebase
-- Verify file extensions are recognized
-
-**Push fails:**
-- Run `vulncult auth status` to verify authentication
-- Check API key permissions
-- Review network connectivity
-
-## Getting Help
-
-```bash
-# General help
-vulncult --help
-
-# Command-specific help
-vulncult auth --help
-vulncult scan --help
-vulncult rules --help
-```
-
-- Documentation: https://vulncult.fly.dev/docs
-- GitHub: https://github.com/vulncult/vulncult
-- Issues: https://github.com/vulncult/vulncult/issues
+| Flag | Effect |
+| --- | --- |
+| `--json` | Machine-readable output for every command |
+| `--format sarif` | SARIF 2.1.0 for local code scans |
+| `--no-color` | Plain output; `NO_COLOR` and pipes do the same |
+| `--endpoint URL` | Another VulnCult server |

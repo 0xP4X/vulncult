@@ -73,5 +73,19 @@ class StatusTests(unittest.TestCase):
         self.assertEqual(m.PROFILES, set(verifier.PROFILES))
 
 
+class ScanTests(unittest.TestCase):
+    def test_scan_result_carries_grade_from_saved_report(self):
+        verify_response = {"id": "r1", "summary": {"risk": "low"}, "checks": []}
+        saved = {"id": "r1", "summary": {"risk": "low", "posture": {"grade": "A", "score": 97}}, "checks": [], "ledger": {"seq": 4}}
+
+        def fake(method, path, **kwargs):
+            return verify_response if path == "/api/v1/verify" else saved
+
+        with mock.patch.object(m, "_request", side_effect=fake):
+            out = m.scan_target("http://127.0.0.1:8100", authorized=True, authorization_reference="ref-1")
+        self.assertEqual(out["posture"]["grade"], "A")
+        self.assertEqual(out["ledger"]["seq"], 4)
+
+
 if __name__ == "__main__":
     unittest.main()

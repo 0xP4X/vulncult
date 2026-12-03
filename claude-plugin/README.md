@@ -25,9 +25,12 @@ Claude Code prompts for the API URL and a sensitive API key. The default API URL
 ## Commands
 
 ```text
+/vulncult:status [host]                     every site's grade, trend and first fixes
 /vulncult:assess <url> [profile] [authorization-reference]
 /vulncult:triage
 /vulncult:verify-fix <base-run-id> <current-run-id>
+/vulncult:proof <run-id> [share]            signed, tamper-evident proof
+/vulncult:compliance [all]                  Regulator Autopilot coverage
 ```
 
 ## Tools
@@ -40,4 +43,4 @@ mcp__plugin_vulncult_api__
 
 The server is local and uses stdio. It never sends raw response evidence to the model by default. A scan requires explicit authorization and a traceable authorization reference.
 
-See `docs/06-AI-AND-MCP.md` in the repository for the full security model.
+The same features are in the terminal through the `vulncult` CLI (`vulncult mcp setup` prints the connection commands). See `docs/06-AI-AND-MCP.md` in the repository for the full security model.

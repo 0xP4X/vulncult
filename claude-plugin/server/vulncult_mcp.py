@@ -318,7 +318,13 @@ def scan_target(
     }
     if probe_path:
         payload["probe_path"] = probe_path
-    report = _request("POST", "/api/v1/verify", payload=payload, timeout=120)
+    report = _request("POST", "/api/v1/verify", payload=payload, timeout=300)
+    # The saved report carries the evidence-based grade and the signed ledger entry.
+    if not ((report.get("summary") or {}).get("posture") or {}).get("grade") and report.get("id"):
+        try:
+            report = _request("GET", f"/api/v1/runs/{report['id']}")
+        except VulnCultError:
+            pass
     return _compact_report(report)
 
 

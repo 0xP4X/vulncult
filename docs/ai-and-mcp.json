@@ -154,6 +154,30 @@
             [
               "<code>get_usage</code>",
               "Check key scope and monthly usage."
+            ],
+            [
+              "<code>security_status</code>",
+              "Every assessed site with its latest grade, previous grade and trend."
+            ],
+            [
+              "<code>target_history</code>",
+              "Every saved scan of one host with its grade."
+            ],
+            [
+              "<code>get_proof</code>",
+              "The signed ledger receipt for a run, verified locally against the published key."
+            ],
+            [
+              "<code>share_proof</code>",
+              "Create a public proof link for a run. Only after the user asks."
+            ],
+            [
+              "<code>verify_receipt</code>",
+              "Verify any receipt locally and against the public ledger."
+            ],
+            [
+              "<code>compliance_status</code>",
+              "Regulator Autopilot coverage: sections overdue, without evidence, or still to record."
             ]
           ]
         },

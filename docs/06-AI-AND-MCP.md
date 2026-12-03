@@ -65,6 +65,12 @@ The MCP server exposes the API as tools that a local MCP client can call. The de
 | `search_advisories` | Search the local advisory catalog. |
 | `get_advisory` | Read one advisory record. |
 | `get_usage` | Check key scope and monthly usage. |
+| `security_status` | Every assessed site with its latest grade, previous grade and trend. |
+| `target_history` | Every saved scan of one host with its grade. |
+| `get_proof` | The signed ledger receipt for a run, verified locally against the published key. |
+| `share_proof` | Create a public proof link for a run. Only after the user asks. |
+| `verify_receipt` | Verify any receipt locally and against the public ledger. |
+| `compliance_status` | Regulator Autopilot coverage: sections overdue, without evidence, or still to record. |
 
 The server never forwards raw evidence by default. `get_scan` returns check metadata and evidence digests, not response bodies.
 
