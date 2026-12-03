@@ -926,3 +926,87 @@ export interface AccountAnalytics {
   modules: ModuleInsight[];
   activity: ActivityItem[];
 }
+
+/* ---------------- Regulator Autopilot ---------------- */
+
+export type CoverageLevel = 'automated' | 'partial' | 'none';
+export type AutomatedStatus = 'current' | 'due_soon' | 'overdue' | 'no_evidence' | 'not_scheduled';
+export type RegisterStatus = 'not_started' | 'in_progress' | 'implemented' | 'not_applicable' | 'exempt_proportionality';
+
+export interface ComplianceFramework {
+  id: string;
+  name: string;
+  version: string;
+  source_url: string;
+  tiers: Record<string, string>;
+}
+
+export interface ComplianceProgramme {
+  id: number;
+  framework: string;
+  catalogue_version: string;
+  tier: number;
+  institution_type: string;
+  quarter_start_month: number;
+  provider_name: string;
+  provider_licence_no: string;
+  ai_opt_in: boolean;
+  updated_at: string;
+}
+
+export interface ComplianceAsset {
+  id: number;
+  asset_id: number;
+  hostname: string;
+  target: string;
+  verified_at: string | null;
+  verification_method: string;
+  verification_checked_at: string | null;
+  verification_error: string;
+  instructions: {
+    dns: { name: string; type: string; value: string };
+    file: { url: string; content: string };
+    dns_allowed: boolean;
+  };
+  schedule: { id: number; status: string; next_run_at: string; last_error: string } | null;
+}
+
+export interface ComplianceRow {
+  ref: string;
+  title: string;
+  summary: string;
+  part: string;
+  kind: 'testing' | 'programme';
+  coverage: CoverageLevel;
+  not_covered: string;
+  frequency_days: number | null;
+  pending_annexure_h: boolean;
+  automated_status: AutomatedStatus | null;
+  last_evidence_at: string | null;
+  last_evidence_run_id: string | null;
+  next_due: string | null;
+  register_status: RegisterStatus;
+  owner: { id: number; name: string } | null;
+  notes: string;
+  last_reviewed_on: string | null;
+  approved_by: string;
+  approved_on: string | null;
+  approval_ref: string;
+  proportionality: string;
+}
+
+export interface ComplianceMatrix {
+  framework: { id: string; name: string; version: string; source_url: string };
+  tier: number;
+  as_of: string;
+  rows: ComplianceRow[];
+  summary: {
+    total: number;
+    automated_or_partial: number;
+    current: number;
+    due_soon: number;
+    overdue: number;
+    no_evidence: number;
+    register: Partial<Record<RegisterStatus, number>>;
+  };
+}

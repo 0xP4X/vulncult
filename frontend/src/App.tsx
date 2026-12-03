@@ -39,6 +39,9 @@ const SettingsPage = lazy(() =>
 const ExceptionsPage = lazy(() =>
   import('./pages/account/ExceptionsPage').then((module) => ({ default: module.ExceptionsPage })),
 );
+const CompliancePage = lazy(() =>
+  import('./pages/account/CompliancePage').then((module) => ({ default: module.CompliancePage })),
+);
 const SchedulesPage = lazy(() =>
   import('./pages/account/SchedulesPage').then((module) => ({ default: module.SchedulesPage })),
 );
@@ -124,6 +127,7 @@ export default function App() {
           <Route path="assets" element={<AssetsPage />} />
           <Route path="exceptions" element={<ExceptionsPage />} />
           <Route path="schedules" element={<SchedulesPage />} />
+          <Route path="compliance" element={<CompliancePage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="billing" element={<BillingPage />} />
           <Route path="api" element={<ApiAccessPage />} />

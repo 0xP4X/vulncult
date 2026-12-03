@@ -1,4 +1,8 @@
 import type {
+  ComplianceAsset,
+  ComplianceFramework,
+  ComplianceMatrix,
+  ComplianceProgramme,
   LedgerInfo,
   LedgerReceipt,
   LedgerVerification,
@@ -226,6 +230,27 @@ export const api = {
     request<Run>('/api/verify', {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+  complianceFrameworks: () => request<{ frameworks: ComplianceFramework[] }>('/api/compliance/frameworks'),
+  complianceProgramme: () => request<{ programme: ComplianceProgramme | null; role: string }>('/api/compliance/programme'),
+  createComplianceProgramme: (body: { framework: string; tier: number; institution_type: string }) =>
+    request<{ programme: ComplianceProgramme }>('/api/compliance/programme', { method: 'POST', body: JSON.stringify(body) }),
+  updateComplianceProgramme: (body: Partial<ComplianceProgramme>) =>
+    request<{ programme: ComplianceProgramme }>('/api/compliance/programme', { method: 'PATCH', body: JSON.stringify(body) }),
+  complianceMatrix: () => request<ComplianceMatrix>('/api/compliance/matrix'),
+  complianceAssets: () => request<{ assets: ComplianceAsset[] }>('/api/compliance/assets'),
+  addComplianceAsset: (target: string) =>
+    request<{ asset: ComplianceAsset }>('/api/compliance/assets', { method: 'POST', body: JSON.stringify({ target }) }),
+  verifyComplianceAsset: (id: number) =>
+    request<{ result: { ok: boolean; method: string; detail: string }; asset: ComplianceAsset }>(
+      `/api/compliance/assets/${id}/verify`,
+      { method: 'POST', body: '{}' },
+    ),
+  removeComplianceAsset: (id: number) => request<{ ok: boolean }>(`/api/compliance/assets/${id}`, { method: 'DELETE' }),
+  updateRegisterEntry: (ref: string, body: Record<string, unknown>) =>
+    request<{ entry: { ref: string; status: string } }>(`/api/compliance/register/${encodeURIComponent(ref)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
     }),
   run: (id: string) => request<Run>(`/api/runs/${encodeURIComponent(id)}`),
   runLedger: (id: string) =>
