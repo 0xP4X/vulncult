@@ -84,8 +84,34 @@ def _payload_for(schedule: ScanSchedule) -> dict[str, Any]:
     }
 
 
+def _programme_check_failed(schedule: ScanSchedule) -> bool:
+    """For compliance-programme schedules, re-verify domain ownership first.
+
+    A failed check pauses the schedule instead of scanning a domain the
+    institution may no longer control.
+    """
+    from scanner import domain_verification
+    from scanner.models import ProgrammeAsset
+
+    link = ProgrammeAsset.objects.select_related("asset").filter(schedule=schedule).first()
+    if link is None:
+        return False
+    result = domain_verification.verify(link.asset)
+    if result.ok:
+        return False
+    ScanSchedule.objects.filter(pk=schedule.pk).update(
+        status=ScanSchedule.Status.PAUSED,
+        last_error=f"Domain verification failed: {result.detail}"[:1000],
+        claimed_at=None,
+        claimed_by="",
+    )
+    return True
+
+
 def execute_schedule(schedule: ScanSchedule) -> AssessmentJob | None:
     """Enqueue an assessment for a claimed schedule. Caller must have claimed it."""
+    if _programme_check_failed(schedule):
+        return None
     job = AssessmentJob.objects.create(
         owner=schedule.owner,
         target=schedule.target,
@@ -167,8 +193,8 @@ def process_due_schedules(*, limit: int = 4) -> int:
         if schedule is None:
             continue
         try:
-            execute_schedule(schedule)
-            executed += 1
+            if execute_schedule(schedule) is not None:
+                executed += 1
         except Exception:
             logger.exception("scheduled scan %s failed to enqueue", schedule.id)
             ScanSchedule.objects.filter(pk=schedule.pk).update(
