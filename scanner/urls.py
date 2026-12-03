@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.urls import path, include
 
+from scanner.regulatory import views as regulatory_views
 from scanner import accounts, api_v1, assessments, asset_views, enterprise_views, ledger_views, organizations, payments, sso_views, views
 
 urlpatterns = [
@@ -127,6 +128,14 @@ urlpatterns = [
     path("v1/runs/<str:run_id>", api_v1.run_detail, name="v1-run-detail"),
     path("v1/usage", api_v1.usage, name="v1-usage"),
     path("runs", views.runs, name="runs"),
+    # Regulator Autopilot (scanner/regulatory)
+    path("compliance/frameworks", regulatory_views.frameworks, name="compliance-frameworks"),
+    path("compliance/programme", regulatory_views.programme_view, name="compliance-programme"),
+    path("compliance/matrix", regulatory_views.matrix, name="compliance-matrix"),
+    path("compliance/assets", regulatory_views.assets, name="compliance-assets"),
+    path("compliance/assets/<int:link_id>/verify", regulatory_views.asset_verify, name="compliance-asset-verify"),
+    path("compliance/assets/<int:link_id>", regulatory_views.asset_remove, name="compliance-asset"),
+    path("compliance/register/<str:ref>", regulatory_views.register_entry, name="compliance-register"),
     # Security ledger (scanner/ledger.py)
     path("ledger/keys", ledger_views.keys, name="ledger-keys"),
     path("ledger/checkpoints", ledger_views.checkpoints, name="ledger-checkpoints"),
