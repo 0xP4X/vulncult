@@ -23,18 +23,22 @@ from .admin_display import (
 from .models import (
     AdminChatMessage,
     Advisory,
+    AffectedRange,
     ApiKey,
     AssessmentJob,
     ApiRequest,
     Asset,
     AuditLog,
     BillingRecord,
+    CatalogueSync,
     CheckoutIntent,
     CheckResult,
     Finding,
     FindingException,
     ConsentRecord,
     CustomerProfile,
+    DailyTaskRun,
+    ExposureAlert,
     Lead,
     PaymentEvent,
     Plan,
@@ -336,6 +340,48 @@ class AdvisoryAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+@admin.register(AffectedRange, site=admin_site)
+class AffectedRangeAdmin(ReadOnlyAdmin):
+    list_display = (
+        "advisory",
+        "product_key",
+        "version_start",
+        "start_inclusive",
+        "version_end",
+        "end_inclusive",
+        "fixed_version",
+        "source",
+    )
+    list_filter = ("source", "product_key")
+    search_fields = ("advisory__cve_id", "product_key")
+    list_select_related = ("advisory",)
+
+
+@admin.register(CatalogueSync, site=admin_site)
+class CatalogueSyncAdmin(ReadOnlyAdmin):
+    list_display = ("started_at", "finished_at", "status")
+    list_filter = ("status",)
+    date_hierarchy = "started_at"
+    ordering = ("-started_at",)
+
+
+@admin.register(ExposureAlert, site=admin_site)
+class ExposureAlertAdmin(ReadOnlyAdmin):
+    list_display = ("created_at", "owner", "hostname", "advisory", "reason", "read_at")
+    list_filter = ("reason", "created_at")
+    search_fields = ("hostname", "owner__email", "owner__username", "advisory__cve_id")
+    list_select_related = ("owner", "advisory")
+    date_hierarchy = "created_at"
+    ordering = ("-created_at",)
+
+
+@admin.register(DailyTaskRun, site=admin_site)
+class DailyTaskRunAdmin(ReadOnlyAdmin):
+    list_display = ("day", "name", "created_at")
+    list_filter = ("name",)
+    ordering = ("-day", "name")
 
 
 @admin.register(AdminChatMessage, site=admin_site)

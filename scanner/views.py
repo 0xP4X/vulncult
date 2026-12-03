@@ -153,7 +153,7 @@ def advisories(request: HttpRequest) -> JsonResponse:
     aggregates = Advisory.objects.aggregate(
         total=Count("cve_id"),
         known_exploited=Count("cve_id", filter=Q(known_exploited=True)),
-        with_checks=Count("check_id"),
+        with_checks=Count("check_id", filter=~Q(check_id="")),
         check_ready=Count("cve_id", filter=Q(status=Advisory.Status.CHECK_READY)),
         lab_verified=Count("cve_id", filter=Q(status=Advisory.Status.LAB_VERIFIED)),
     )

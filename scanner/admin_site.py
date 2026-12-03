@@ -43,6 +43,10 @@ NAV_SECTIONS: list[tuple[str, str, list[tuple[str, str, str]]]] = [
     ]),
     ("Intelligence", "ph-book-open-text", [
         ("Advisory", "Advisories", "ph-book-open-text"),
+        ("AffectedRange", "Affected versions", "ph-stack"),
+        ("ExposureAlert", "Exposure alerts", "ph-bell-ringing"),
+        ("CatalogueSync", "Catalogue syncs", "ph-arrows-clockwise"),
+        ("DailyTaskRun", "Daily task runs", "ph-calendar-check"),
     ]),
     ("API and integrations", "ph-plugs-connected", [
         ("ApiKey", "API keys", "ph-key"),
