@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+import weakref
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable, Awaitable
@@ -11,43 +12,47 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
-# Global async client pool
-_ASYNC_CLIENT: httpx.AsyncClient | None = None
-_CLIENT_LOCK = asyncio.Lock()
+# One pooled client per event loop. An httpx client is bound to the loop it
+# first ran on; request threads each run their own loop, so a single global
+# client fails on the second thread ("bound to a different event loop").
+_CLIENTS: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, httpx.AsyncClient]" = weakref.WeakKeyDictionary()
+
+
+def _new_client() -> httpx.AsyncClient:
+    limits = httpx.Limits(
+        max_connections=50,
+        max_keepalive_connections=20,
+        keepalive_expiry=30.0,
+    )
+    timeout = httpx.Timeout(connect=5.0, read=10.0, write=10.0, pool=5.0)
+    return httpx.AsyncClient(
+        limits=limits,
+        timeout=timeout,
+        follow_redirects=True,
+        verify=True,
+        headers={
+            "User-Agent": "VulnCultScanner/2.0 (+https://vulncult.com/security)",
+            "Accept": "*/*",
+            "Connection": "keep-alive",
+        },
+    )
 
 
 async def get_async_client() -> httpx.AsyncClient:
-    """Get or create the global async HTTP client."""
-    global _ASYNC_CLIENT
-    if _ASYNC_CLIENT is None:
-        async with _CLIENT_LOCK:
-            if _ASYNC_CLIENT is None:
-                limits = httpx.Limits(
-                    max_connections=50,
-                    max_keepalive_connections=20,
-                    keepalive_expiry=30.0,
-                )
-                timeout = httpx.Timeout(connect=5.0, read=10.0, write=10.0, pool=5.0)
-                _ASYNC_CLIENT = httpx.AsyncClient(
-                    limits=limits,
-                    timeout=timeout,
-                    follow_redirects=True,
-                    verify=True,
-                    headers={
-                        "User-Agent": "VulnCultScanner/2.0 (+https://vulncult.com/security)",
-                        "Accept": "*/*",
-                        "Connection": "keep-alive",
-                    },
-                )
-    return _ASYNC_CLIENT
+    """The pooled async HTTP client for the running event loop."""
+    loop = asyncio.get_running_loop()
+    client = _CLIENTS.get(loop)
+    if client is None or client.is_closed:
+        client = _new_client()
+        _CLIENTS[loop] = client
+    return client
 
 
 async def close_async_client() -> None:
-    """Close the global async client."""
-    global _ASYNC_CLIENT
-    if _ASYNC_CLIENT is not None:
-        await _ASYNC_CLIENT.aclose()
-        _ASYNC_CLIENT = None
+    """Close the running loop's client."""
+    client = _CLIENTS.pop(asyncio.get_running_loop(), None)
+    if client is not None:
+        await client.aclose()
 
 
 @dataclass
