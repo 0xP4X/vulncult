@@ -31,7 +31,7 @@ from scanner.documents import (
 )
 from scanner.entitlements import has_full_report, has_report_export, user_entitlements
 from scanner.legal import LegalDocumentNotFound, list_legal_documents, render_legal_document
-from scanner.models import Advisory, ConsentRecord, Lead, Plan, Run, TrafficEvent
+from scanner.models import Advisory, CatalogueSync, ConsentRecord, Lead, Plan, Run, TrafficEvent
 from scanner.openapi import build_openapi_schema
 from scanner.orchestrator import build_orchestration
 from scanner.orchestrator_optimized import run_verification_optimized
@@ -196,6 +196,19 @@ def client_address(request: HttpRequest) -> str:
     return remote
 
 
+CATALOGUE_STALE_AFTER = timedelta(days=3)
+
+
+def catalogue_health() -> dict:
+    """When the vulnerability catalogue last refreshed (ok or partial), in one query."""
+    latest = CatalogueSync.latest_ok()
+    synced_at = latest.finished_at if latest else None
+    return {
+        "synced_at": synced_at.isoformat(timespec="seconds") if synced_at else None,
+        "stale": synced_at is None or timezone.now() - synced_at > CATALOGUE_STALE_AFTER,
+    }
+
+
 @require_safe
 def health(request: HttpRequest) -> JsonResponse:
     """Basic health check - always returns 200 if the app is running."""
@@ -212,6 +225,7 @@ def health(request: HttpRequest) -> JsonResponse:
         "time": timezone.now().isoformat(timespec="seconds"),
         "profiles": list(PROFILES),
         "modules": [module["id"] for module in MODULE_CATALOG],
+        "catalogue": catalogue_health(),
     }
     if dependencies:
         response_data["dependencies"] = dependencies

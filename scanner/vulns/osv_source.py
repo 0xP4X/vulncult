@@ -7,7 +7,7 @@ from django.db import transaction
 
 from scanner.models import Advisory
 from scanner.vulns.products import PRODUCTS, by_osv
-from scanner.vulns.store import Fetch, fits_version, prune_ranges, replace_ranges
+from scanner.vulns.store import BREAKER_MESSAGE, MAX_CONSECUTIVE_FAILURES, Fetch, fits_version, prune_ranges, replace_ranges
 
 OSV_URL = "https://api.osv.dev/v1/query"
 OSV_SEVERITY = {"critical": "critical", "high": "high", "moderate": "medium", "medium": "medium", "low": "low"}
@@ -65,12 +65,15 @@ def sync_osv(fetch: Fetch) -> tuple[int, list[str]]:
 
     Each product runs on its own: if any of its package queries fails, the error
     is recorded as ``"<product_key>: <error>"`` in ``problems``, that product is
-    left untouched (nothing stored, nothing pruned) and the next product runs.
+    left untouched (nothing stored, nothing pruned) and the next product runs;
+    after ``MAX_CONSECUTIVE_FAILURES`` failures in a row the source stops and
+    ``BREAKER_MESSAGE`` leads the problems.
     Otherwise, as OSV is read in full, the product's ``osv`` ranges whose CVE no
     longer comes back (or was withdrawn) are deleted (see ``prune_ranges``).
     """
     seen: set[str] = set()
     problems: list[str] = []
+    consecutive = 0
     for product in PRODUCTS.values():
         if not product.osv:
             continue
@@ -78,7 +81,12 @@ def sync_osv(fetch: Fetch) -> tuple[int, list[str]]:
             by_cve = _query_product(fetch, product.key, product.osv)
         except Exception as exc:  # one product must never stop the others
             problems.append(f"{product.key}: {type(exc).__name__}: {exc}"[:300])
+            consecutive += 1
+            if consecutive >= MAX_CONSECUTIVE_FAILURES:  # the feed itself is down
+                problems.insert(0, BREAKER_MESSAGE)
+                break
             continue
+        consecutive = 0
         for cve_id, (vuln, ranges) in by_cve.items():
             _store_osv(cve_id, vuln, product.key, ranges)
             seen.add(cve_id)

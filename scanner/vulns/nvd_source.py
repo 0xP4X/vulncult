@@ -15,7 +15,17 @@ from scanner.management.commands.import_nvd_cves import _normalize_entry
 from scanner.models import Advisory, AffectedRange
 from scanner.nvd import parse_cve
 from scanner.vulns.products import PRODUCTS, by_cpe
-from scanner.vulns.store import Fetch, TruncatedFeed, fits_version, merge_unique, prune_ranges, replace_ranges, summarize_problems
+from scanner.vulns.store import (
+    BREAKER_MESSAGE,
+    MAX_CONSECUTIVE_FAILURES,
+    Fetch,
+    TruncatedFeed,
+    fits_version,
+    merge_unique,
+    prune_ranges,
+    replace_ranges,
+    summarize_problems,
+)
 
 NVD_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 NVD_PAGE_SIZE = 2000
@@ -170,7 +180,9 @@ def sync_nvd(fetch: Fetch, since: datetime | None, delay: float) -> NvdResult:
 
     Each product runs on its own: a failed or truncated query is recorded as
     ``"<product_key>: <error>"`` in ``result.problems``, skips only that product's
-    prune, and the next product still runs. On a full sync (no usable ``since``
+    prune, and the next product still runs; after ``MAX_CONSECUTIVE_FAILURES``
+    failures in a row the source stops and ``BREAKER_MESSAGE`` leads the problems.
+    On a full sync (no usable ``since``
     window) a product whose CPE queries all completed has its ``nvd`` ranges for
     CVEs no longer returned deleted. A CVE that fails to store is counted and
     skipped.
@@ -183,12 +195,19 @@ def sync_nvd(fetch: Fetch, since: datetime | None, delay: float) -> NvdResult:
         delay=delay,
         result=NvdResult(),
     )
+    consecutive = 0
     for product in PRODUCTS.values():
         try:
             returned = state.query_product(product.cpes)
         except Exception as exc:  # one product must never stop the others
             state.result.problems.append(f"{product.key}: {type(exc).__name__}: {exc}"[:300])
+            consecutive += 1
+            if consecutive >= MAX_CONSECUTIVE_FAILURES:  # the feed itself is down
+                state.result.problems.insert(0, BREAKER_MESSAGE)
+                break
             continue
+        if product.cpes:  # only a real answer from NVD resets the breaker
+            consecutive = 0
         if not state.window:
             prune_ranges("nvd", product.key, returned, state.result.problems)
     state.result.count = len(state.stored)

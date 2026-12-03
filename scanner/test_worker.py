@@ -21,6 +21,17 @@ class WorkerCommandTests(SimpleTestCase):
         due.assert_called_once()
         daily.assert_called_once()
 
+    @mock.patch("scanner.ledger.maybe_checkpoint")
+    @mock.patch(
+        "scanner.management.commands.process_assessment_jobs.run_daily_tasks",
+        side_effect=RuntimeError("daily broke"),
+    )
+    @mock.patch("scanner.management.commands.process_assessment_jobs.process_due_schedules", return_value=0)
+    def test_daily_task_failure_never_stops_the_loop(self, due, daily, checkpoint):
+        with self.assertLogs("scanner.management.commands.process_assessment_jobs", "ERROR"):
+            call_command("process_assessment_jobs", "--once", "--schedules-only")
+        daily.assert_called_once()
+
     def test_fly_config_runs_a_worker(self):
         cfg = tomllib.loads(Path(settings.BASE_DIR, "fly.toml").read_text())
         self.assertIn("process_assessment_jobs --schedules-only", cfg["processes"]["worker"])

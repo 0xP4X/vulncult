@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import time
 
 from django.conf import settings
@@ -8,6 +9,9 @@ from django.core.management.base import BaseCommand
 from scanner.daily import run_daily_tasks
 from scanner.jobs import process_queued_jobs
 from scanner.scheduler import process_due_schedules
+
+logger = logging.getLogger(__name__)
+
 
 class Command(BaseCommand):
     help = "Process queued assessment jobs and due scheduled scans."
@@ -45,7 +49,10 @@ class Command(BaseCommand):
                 from scanner.ledger import maybe_checkpoint
 
                 maybe_checkpoint()
-                run_daily_tasks()
+                try:
+                    run_daily_tasks()
+                except Exception:  # daily maintenance must never stop the worker loop
+                    logger.exception("daily tasks raised in the worker loop")
                 if executed:
                     self.stdout.write(f"Executed {executed} scheduled scan(s).")
             if options["once"]:

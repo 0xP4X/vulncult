@@ -2770,6 +2770,17 @@ td.vcd-empty { padding: 18px 10px; text-align: center; }
 .vcd-health > .vcd-is-bad { border-left-color: var(--vcd-bad); }
 .vcd-health dt { font-size: 12px; color: var(--vc-muted); }
 .vcd-health dd { margin-top: 2px !important; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vcd-errors { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.vcd-errors li {
+    padding: 8px 12px;
+    border-radius: 8px;
+    border-left: 3px solid var(--vcd-warn);
+    background: var(--vc-surface-2);
+    font-size: 13px;
+    color: var(--vc-muted);
+    overflow-wrap: anywhere;
+}
+.vcd-errors strong { color: var(--vc-ink); }
 
 /* Needs attention */
 .vcd-attention-list { display: flex; flex-direction: column; gap: 8px; }

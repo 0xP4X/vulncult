@@ -153,5 +153,42 @@
       </div>
     </div>
   </section>
+
+  <section class="vcd-card" aria-labelledby="vcd-worker-title">
+    <header class="vcd-card-head">
+      <div><h2 id="vcd-worker-title">Background worker</h2><p>Scheduled scans and the daily catalogue sync</p></div>
+      <a class="vcd-link" href="{{ worker.syncs_url }}">Catalogue syncs</a>
+    </header>
+    {% with sync=worker.sync %}
+    <dl class="vcd-health">
+      <div class="{% if not sync or sync.status == 'failed' %}vcd-is-bad{% elif sync.status == 'partial' or sync.status == 'running' %}vcd-is-warn{% else %}vcd-is-good{% endif %}">
+        <dt>Catalogue sync</dt>
+        <dd>{% if sync %}{{ sync.get_status_display }}{% else %}No catalogue sync yet{% endif %}</dd>
+      </div>
+      <div>
+        <dt>Last sync started</dt>
+        <dd>{% if sync %}<span title="{{ sync.started_at|date:'d M Y H:i' }}">{{ sync.started_at|timesince }} ago</span>{% else %}Never{% endif %}</dd>
+      </div>
+      <div>
+        <dt>Last scheduled scan</dt>
+        <dd>{% if worker.last_schedule_run %}<span title="{{ worker.last_schedule_run|date:'d M Y H:i' }}">{{ worker.last_schedule_run|timesince }} ago</span>{% else %}None yet{% endif %}</dd>
+      </div>
+      <div class="{% if worker.next_schedule_overdue %}vcd-is-bad{% endif %}">
+        <dt>Next schedule due</dt>
+        <dd>{% if worker.next_schedule_due %}<span title="{{ worker.next_schedule_due|date:'d M Y H:i' }}">{% if worker.next_schedule_overdue %}overdue by {{ worker.next_schedule_due|timesince }}{% else %}in {{ worker.next_schedule_due|timeuntil }}{% endif %}</span>{% else %}No active schedules{% endif %}</dd>
+      </div>
+    </dl>
+    {% if worker.sync_counts %}
+      <dl class="vcd-stats">
+        {% for name, count in worker.sync_counts %}<div><dt>{{ name }}</dt><dd>{{ count|intcomma }}</dd></div>{% endfor %}
+      </dl>
+    {% endif %}
+    {% if worker.sync_errors %}
+      <ul class="vcd-errors">
+        {% for name, message in worker.sync_errors %}<li><strong>{{ name }}</strong>: {{ message|truncatechars:300 }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+    {% endwith %}
+  </section>
 </div>
 {% endblock %}

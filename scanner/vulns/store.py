@@ -8,6 +8,8 @@ from scanner.models import Advisory, AffectedRange
 Fetch = Callable[[str, dict], Any]
 VERSION_MAX = 64  # AffectedRange version field length
 PRUNE_GUARD = 5  # an empty feed never prunes a product holding more ranges than this
+MAX_CONSECUTIVE_FAILURES = 10  # a source stops after this many products fail in a row
+BREAKER_MESSAGE = f"stopped after {MAX_CONSECUTIVE_FAILURES} consecutive failures"
 
 
 class TruncatedFeed(Exception):

@@ -29,7 +29,7 @@ from scanner.vulns.store import Fetch, summarize_problems
 
 __all__ = [
     "EPSS_URL", "KEV_URL", "NVD_URL", "OSV_URL", "SOURCES",
-    "changed_cves", "directory_fetch", "http_fetch", "sync_catalogue",
+    "changed_cves", "directory_fetch", "http_fetch", "last_nvd_sync_start", "sync_catalogue",
 ]
 
 SOURCES = ("nvd", "osv", "kev", "epss")
@@ -209,3 +209,14 @@ def changed_cves(sync: CatalogueSync) -> set[str]:
     re-read from the database reports no changes.
     """
     return set(getattr(sync, "changed", set()))
+
+
+def last_nvd_sync_start():
+    """Start of the newest finished sync whose NVD source succeeded, or None."""
+    rows = CatalogueSync.objects.filter(
+        status__in=[CatalogueSync.Status.OK, CatalogueSync.Status.PARTIAL], finished_at__isnull=False
+    ).order_by("-started_at")
+    for row in rows.iterator():
+        if "nvd" not in (row.errors or {}) and "nvd" in (row.counts or {}):
+            return row.started_at
+    return None
