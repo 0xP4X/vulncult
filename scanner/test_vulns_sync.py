@@ -6,6 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import requests
+
 from django.core.management import call_command
 from django.test import TestCase
 
@@ -389,6 +391,82 @@ class TruncatedFeedTests(TestCase):
         self.assertEqual(sync.status, "failed")
         self.assertEqual(set(sync.errors), {"nvd", "osv", "kev", "epss"})
         self.assertTrue(all("FileNotFoundError" in message for message in sync.errors.values()))
+
+
+unbounded_fetch = directory_fetch(FIXTURES / "unbounded")
+
+
+class ProductIsolationTests(TestCase):
+    """A product whose queries fail never blocks the products after it (fix round 3)."""
+
+    def _nvd_with_failing_apache(self, failure):
+        def fetch(url, options):
+            if url == NVD_URL:
+                pair = options["params"]["virtualMatchString"]
+                if pair == "cpe:2.3:*:apache:http_server":
+                    return failure(options)
+                if pair == "cpe:2.3:*:nginx:nginx":
+                    return unbounded_fetch(url, options)
+            return fixture_fetch(url, options)
+
+        return fetch
+
+    def _assert_later_product_still_synced(self, failure, message):
+        sync_catalogue(fetch=fixture_fetch, sources=["nvd"])
+        apache = list(AffectedRange.objects.filter(product_key="apache_httpd").values_list("id", flat=True))
+        stale = Advisory.objects.create(cve_id="CVE-2099-3000", title="stale")
+        AffectedRange.objects.create(advisory=stale, product_key="nginx", version_end="1.0", source="nvd")
+
+        sync = sync_catalogue(fetch=self._nvd_with_failing_apache(failure), sources=["nvd", "kev"])
+
+        self.assertEqual(sync.status, "partial")
+        self.assertTrue(sync.errors["nvd"].startswith("apache_httpd: "), sync.errors["nvd"])
+        self.assertIn(message, sync.errors["nvd"])
+        self.assertGreater(sync.counts["nvd"], 0)
+        # The failing product is untouched; the later one is updated and pruned.
+        self.assertEqual(
+            list(AffectedRange.objects.filter(product_key="apache_httpd").values_list("id", flat=True)), apache
+        )
+        self.assertFalse(AffectedRange.objects.filter(advisory=stale).exists())
+        self.assertTrue(AffectedRange.objects.filter(advisory__cve_id="CVE-2099-0101", product_key="nginx").exists())
+
+    def test_http_error_in_first_nvd_product_does_not_block_later_products(self):
+        def bad_request(options):
+            raise requests.HTTPError("400 Client Error: Bad Request")
+
+        self._assert_later_product_still_synced(bad_request, "HTTPError: 400 Client Error")
+
+    def test_truncated_first_nvd_product_does_not_block_later_products(self):
+        def truncated(options):
+            start = options["params"]["startIndex"]
+            return {"totalResults": 3, "startIndex": start, "vulnerabilities": []}
+
+        self._assert_later_product_still_synced(truncated, "TruncatedFeed: NVD apache:http_server: empty page at 0 of 3")
+
+    def test_failing_osv_product_does_not_block_later_products(self):
+        held = Advisory.objects.create(cve_id="CVE-2099-3001", title="held")
+        AffectedRange.objects.create(advisory=held, product_key="caddy", version_end="2.0", source="osv")
+        stale = Advisory.objects.create(cve_id="CVE-2099-3002", title="stale")
+        AffectedRange.objects.create(advisory=stale, product_key="jquery", version_end="1.0", source="osv")
+
+        def fetch(url, options):
+            if url == OSV_URL and options["json"]["package"]["ecosystem"] == "Go":
+                raise requests.HTTPError("400 Client Error: Bad Request")
+            return fixture_fetch(url, options)
+
+        sync = sync_catalogue(fetch=fetch, sources=["osv", "kev"])
+        self.assertEqual(sync.status, "partial")
+        self.assertTrue(sync.errors["osv"].startswith("caddy: HTTPError: 400"), sync.errors["osv"])
+        self.assertEqual(sync.counts["osv"], 2)
+        self.assertTrue(AffectedRange.objects.filter(advisory=held).exists())  # failing product untouched
+        self.assertFalse(AffectedRange.objects.filter(advisory=stale).exists())  # later product pruned
+        self.assertTrue(AffectedRange.objects.filter(advisory__cve_id="CVE-2020-11022").exists())
+
+    def test_problem_list_is_summarised(self):
+        from scanner.vulns.store import summarize_problems
+
+        self.assertEqual(summarize_problems(["a", "b"]), "a; b")
+        self.assertEqual(summarize_problems([str(i) for i in range(8)]), "0; 1; 2; 3; 4; (+3 more)")
 
 class SyncCommandTests(TestCase):
     def test_command_reads_input_dir_and_limits_sources(self):

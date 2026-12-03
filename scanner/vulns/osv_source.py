@@ -63,36 +63,47 @@ def _osv_cves(vuln: dict) -> list[str]:
 def sync_osv(fetch: Fetch) -> tuple[int, list[str]]:
     """Store OSV advisories for every registry package; ``(cves stored, problems)``.
 
-    OSV is read in full each run, so once all of a product's package queries
-    completed, its ``osv`` ranges whose CVE no longer comes back (or was withdrawn)
-    are deleted. A failed query raises before the prune; a refused prune (see
-    ``prune_ranges``) is reported in ``problems``.
+    Each product runs on its own: if any of its package queries fails, the error
+    is recorded as ``"<product_key>: <error>"`` in ``problems``, that product is
+    left untouched (nothing stored, nothing pruned) and the next product runs.
+    Otherwise, as OSV is read in full, the product's ``osv`` ranges whose CVE no
+    longer comes back (or was withdrawn) are deleted (see ``prune_ranges``).
     """
     seen: set[str] = set()
     problems: list[str] = []
     for product in PRODUCTS.values():
         if not product.osv:
             continue
-        by_cve: dict[str, tuple[dict, list[dict]]] = {}
-        for ecosystem, package in product.osv:
-            body: dict[str, Any] = {"package": {"ecosystem": ecosystem, "name": package}}
-            while True:
-                data = fetch(OSV_URL, {"json": body})
-                for vuln in data.get("vulns") or []:
-                    if vuln.get("withdrawn"):
-                        continue
-                    ranges = osv_ranges(vuln, product.key)
-                    for cve_id in _osv_cves(vuln):
-                        by_cve.setdefault(cve_id, (vuln, []))[1].extend(ranges)
-                token = data.get("next_page_token")
-                if not token:
-                    break
-                body = {**body, "page_token": token}
+        try:
+            by_cve = _query_product(fetch, product.key, product.osv)
+        except Exception as exc:  # one product must never stop the others
+            problems.append(f"{product.key}: {type(exc).__name__}: {exc}"[:300])
+            continue
         for cve_id, (vuln, ranges) in by_cve.items():
             _store_osv(cve_id, vuln, product.key, ranges)
             seen.add(cve_id)
         prune_ranges("osv", product.key, by_cve, problems)
     return len(seen), problems
+
+
+def _query_product(fetch: Fetch, product_key: str, packages) -> dict[str, tuple[dict, list[dict]]]:
+    """``{cve: (first record, ranges)}`` over all of a product's packages; raises on a fault."""
+    by_cve: dict[str, tuple[dict, list[dict]]] = {}
+    for ecosystem, package in packages:
+        body: dict[str, Any] = {"package": {"ecosystem": ecosystem, "name": package}}
+        while True:
+            data = fetch(OSV_URL, {"json": body})
+            for vuln in data.get("vulns") or []:
+                if vuln.get("withdrawn"):
+                    continue
+                ranges = osv_ranges(vuln, product_key)
+                for cve_id in _osv_cves(vuln):
+                    by_cve.setdefault(cve_id, (vuln, []))[1].extend(ranges)
+            token = data.get("next_page_token")
+            if not token:
+                break
+            body = {**body, "page_token": token}
+    return by_cve
 
 
 def _store_osv(cve_id: str, vuln: dict, product_key: str, ranges: list[dict]) -> None:

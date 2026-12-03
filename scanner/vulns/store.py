@@ -57,3 +57,11 @@ def prune_ranges(source: str, product_key: str, returned: Iterable[str], problem
         problems.append(f"refusing to prune {product_key}: feed returned nothing")
         return
     held.exclude(advisory__cve_id__in=returned).delete()
+
+
+def summarize_problems(problems: list[str], keep: int = 5) -> str:
+    """One line for ``CatalogueSync.errors``: the first ``keep`` problems and how many more."""
+    text = "; ".join(problems[:keep])
+    if len(problems) > keep:
+        text += f"; (+{len(problems) - keep} more)"
+    return text

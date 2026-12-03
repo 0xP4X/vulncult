@@ -15,7 +15,7 @@ from scanner.management.commands.import_nvd_cves import _normalize_entry
 from scanner.models import Advisory, AffectedRange
 from scanner.nvd import parse_cve
 from scanner.vulns.products import PRODUCTS, by_cpe
-from scanner.vulns.store import Fetch, TruncatedFeed, fits_version, merge_unique, prune_ranges, replace_ranges
+from scanner.vulns.store import Fetch, TruncatedFeed, fits_version, merge_unique, prune_ranges, replace_ranges, summarize_problems
 
 NVD_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 NVD_PAGE_SIZE = 2000
@@ -155,11 +155,11 @@ class NvdResult:
     unbounded_skipped: int = 0
     failed: int = 0
     messages: list[str] = field(default_factory=list)
-    problems: list[str] = field(default_factory=list)  # prunes refused
+    problems: list[str] = field(default_factory=list)  # failed products, refused prunes
 
     def error(self) -> str:
         """Summary for ``CatalogueSync.errors``: failed CVEs and refused prunes."""
-        parts = list(self.problems)
+        parts = [summarize_problems(self.problems)] if self.problems else []
         if self.failed:
             parts.append(f"{self.failed} CVE(s) failed: " + "; ".join(self.messages))
         return "; ".join(parts)
@@ -168,54 +168,81 @@ class NvdResult:
 def sync_nvd(fetch: Fetch, since: datetime | None, delay: float) -> NvdResult:
     """Store NVD CVEs for every registry CPE pair.
 
-    On a full sync (no usable ``since`` window) a product's ``nvd`` ranges whose
-    CVE no longer comes back for any of its CPEs are deleted, once all of its CPE
-    queries completed (a failed or truncated query raises before the prune). A CVE
-    that fails to store is counted and skipped rather than aborting the source.
+    Each product runs on its own: a failed or truncated query is recorded as
+    ``"<product_key>: <error>"`` in ``result.problems``, skips only that product's
+    prune, and the next product still runs. On a full sync (no usable ``since``
+    window) a product whose CPE queries all completed has its ``nvd`` ranges for
+    CVEs no longer returned deleted. A CVE that fails to store is counted and
+    skipped.
     """
     api_key = os.environ.get("VV_NVD_API_KEY", "")
-    headers = {"apiKey": api_key} if api_key else {}
-    window = _nvd_window(since)
-    result = NvdResult()
-    stored: set[str] = set()
-    attempted: set[str] = set()
-    first_request = True
+    state = _NvdRun(
+        fetch=fetch,
+        headers={"apiKey": api_key} if api_key else {},
+        window=_nvd_window(since),
+        delay=delay,
+        result=NvdResult(),
+    )
     for product in PRODUCTS.values():
+        try:
+            returned = state.query_product(product.cpes)
+        except Exception as exc:  # one product must never stop the others
+            state.result.problems.append(f"{product.key}: {type(exc).__name__}: {exc}"[:300])
+            continue
+        if not state.window:
+            prune_ranges("nvd", product.key, returned, state.result.problems)
+    state.result.count = len(state.stored)
+    return state.result
+
+
+@dataclass
+class _NvdRun:
+    fetch: Fetch
+    headers: dict
+    window: dict
+    delay: float
+    result: NvdResult
+    stored: set[str] = field(default_factory=set)
+    attempted: set[str] = field(default_factory=set)
+    requests: int = 0
+
+    def query_product(self, pairs: Iterable[str]) -> set[str]:
+        """CVE ids NVD returns for these CPE pairs, storing each new one; raises on a fault."""
         returned: set[str] = set()
-        for pair in product.cpes:
+        for pair in pairs:
             start = 0
             while True:
-                if not first_request and delay:
-                    time.sleep(delay)
-                first_request = False
+                if self.requests and self.delay:
+                    time.sleep(self.delay)
+                self.requests += 1
                 params = {
                     "virtualMatchString": f"cpe:2.3:*:{pair}",
                     "startIndex": start,
                     "resultsPerPage": NVD_PAGE_SIZE,
-                    **window,
+                    **self.window,
                 }
-                data = fetch(NVD_URL, {"params": params, "headers": headers})
+                data = self.fetch(NVD_URL, {"params": params, "headers": self.headers})
                 page = data.get("vulnerabilities") or []
                 for item in page:
                     cve_id = str((item.get("cve") or {}).get("id") or "")
                     returned.add(cve_id)
-                    if cve_id in attempted:
-                        continue
-                    attempted.add(cve_id)
-                    try:
-                        if _store_nvd(item, result):
-                            stored.add(cve_id)
-                    except Exception as exc:  # one bad record must not stop the source
-                        result.failed += 1
-                        if len(result.messages) < 3:
-                            result.messages.append(f"{cve_id}: {type(exc).__name__}: {exc}"[:300])
+                    self._store(cve_id, item)
                 start += len(page)
                 total = int(data.get("totalResults") or 0)
                 if start >= total:
                     break
                 if not page:
                     raise TruncatedFeed(f"NVD {pair}: empty page at {start} of {total} results")
-        if not window:
-            prune_ranges("nvd", product.key, returned, result.problems)
-    result.count = len(stored)
-    return result
+        return returned
+
+    def _store(self, cve_id: str, item: dict) -> None:
+        if cve_id in self.attempted:
+            return
+        self.attempted.add(cve_id)
+        try:
+            if _store_nvd(item, self.result):
+                self.stored.add(cve_id)
+        except Exception as exc:  # one bad record must not stop the source
+            self.result.failed += 1
+            if len(self.result.messages) < 3:
+                self.result.messages.append(f"{cve_id}: {type(exc).__name__}: {exc}"[:300])

@@ -25,7 +25,7 @@ from scanner.vulns.kev import KEV_URL, sync_kev
 from scanner.vulns.nvd_source import NVD_PAGE_SIZE, NVD_URL, cpe_matches, cpe_pair, sync_nvd
 from scanner.vulns.osv_source import OSV_URL, sync_osv
 from scanner.vulns.products import PRODUCTS
-from scanner.vulns.store import Fetch
+from scanner.vulns.store import Fetch, summarize_problems
 
 __all__ = [
     "EPSS_URL", "KEV_URL", "NVD_URL", "OSV_URL", "SOURCES",
@@ -156,7 +156,7 @@ def sync_catalogue(
     def run_osv() -> int:
         count, problems = sync_osv(fetch)
         if problems:
-            errors["osv"] = "; ".join(problems)[:1000]
+            errors["osv"] = summarize_problems(problems)[:1000]
         return count
 
     counts: dict[str, int] = {}
