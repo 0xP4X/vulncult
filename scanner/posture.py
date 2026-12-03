@@ -20,14 +20,22 @@ high exposure means at most D; unconfirmed exposures alone cannot go below C.
 If content checks were blocked (WAF challenge) or the address only forwards
 elsewhere, there is no grade: the assessment is incomplete.
 
-Version: vulncult-posture/v2. Pure Python, no Django, used by the web report,
+Version matches (`vuln_*` checks: a detected product version listed against
+known CVEs) are what VulnCult can see, not what it proved, so they never touch
+the score, grade, headline or stored risk. They are reported separately as
+`possible_vulns` counts.
+
+Version: vulncult-posture/v3. Pure Python, no Django, used by the web report,
 the PDF, exports and the scanner's stored risk level.
 """
 from __future__ import annotations
 
 from typing import Any, Iterable
 
-METHOD = "vulncult-posture/v2"
+METHOD = "vulncult-posture/v3"
+VULN_PREFIX = "vuln_"
+# Checks that never count toward the grade or the "too many checks could not run" ratio.
+UNGRADED_IDS = {"software_inventory"}
 HARDENING_CAP = 15.0
 ACTIONABLE = {"fail", "warn", "confirmed"}
 PROVEN = {"fail", "confirmed"}
@@ -116,11 +124,20 @@ def classify(check: dict[str, Any]) -> tuple[str, str]:
     return "exposure", "exposure"
 
 
+def is_version_match(check: dict[str, Any]) -> bool:
+    return str(check.get("id") or "").startswith(VULN_PREFIX)
+
+
+def _graded(check: dict[str, Any]) -> bool:
+    return not is_version_match(check) and str(check.get("id") or "") not in UNGRADED_IDS
+
+
 def _actionable(checks: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
         c
         for c in checks
         if isinstance(c, dict)
+        and _graded(c)
         and c.get("status") in ACTIONABLE
         and not isinstance(c.get("_exception"), dict)
         and c.get("severity") in EXPOSURE_WEIGHT
@@ -136,13 +153,32 @@ def exposure_risk(checks: Iterable[dict[str, Any]]) -> str:
     return "info"
 
 
+def possible_vulns(checks: Iterable[dict[str, Any]]) -> dict[str, int]:
+    """Counts of version-matched CVEs: products, CVEs (listed + unlisted), KEV among the listed."""
+    products = cves = kev = 0
+    for check in checks:
+        if not isinstance(check, dict) or not is_version_match(check):
+            continue
+        evidence = check.get("evidence") if isinstance(check.get("evidence"), dict) else {}
+        listed = [c for c in evidence.get("cves") or [] if isinstance(c, dict)]
+        try:
+            more = max(0, int(evidence.get("more") or 0))
+        except (TypeError, ValueError):
+            more = 0
+        products += 1
+        cves += len(listed) + more
+        kev += sum(1 for c in listed if c.get("kev"))
+    return {"products": products, "cves": cves, "kev": kev}
+
+
 def assess(checks: Iterable[dict[str, Any]]) -> dict[str, Any]:
     checks = [c for c in checks if isinstance(c, dict)]
     ids = {str(c.get("id")) for c in checks}
     incomplete = next((reason for marker, reason in INCOMPLETE_MARKERS.items() if marker in ids), "")
-    if not incomplete and checks:
-        not_run = sum(1 for c in checks if c.get("status") == "unknown")
-        if not_run / len(checks) > 0.4:
+    graded = [c for c in checks if _graded(c)]
+    if not incomplete and graded:
+        not_run = sum(1 for c in graded if c.get("status") == "unknown")
+        if not_run / len(graded) > 0.4:
             incomplete = "Too many checks could not run from outside to grade this target fairly."
 
     exposures: list[dict[str, Any]] = []
@@ -196,6 +232,7 @@ def assess(checks: Iterable[dict[str, Any]]) -> dict[str, Any]:
 
     return {
         "method": METHOD,
+        "possible_vulns": possible_vulns(checks),
         "complete": not incomplete,
         "incomplete_reason": incomplete,
         "score": None if incomplete else score_int,

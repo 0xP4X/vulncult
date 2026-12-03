@@ -5,6 +5,7 @@ from typing import Any
 from django.conf import settings
 
 from scanner.entitlements import current_subscription, user_entitlements
+from scanner.posture import SEVERITY_ORDER, is_version_match
 from verifier import sanitize_report
 
 SENSITIVE_FINDING_FIELDS = {"recommendation", "evidence", "proof", "request", "response"}
@@ -17,6 +18,46 @@ def _preview_finding(finding: dict) -> dict:
 def _preview_check(check: dict) -> dict:
     preview = {key: value for key, value in check.items() if key not in SENSITIVE_FINDING_FIELDS}
     preview["locked"] = True
+    return preview
+
+
+# Version-match evidence a free viewer may see on the single top item.
+PREVIEW_VULN_EVIDENCE = {"product", "product_name", "version", "source", "confidence", "catalogue", "kev_count"}
+
+
+def _vuln_rank(check: dict) -> tuple:
+    evidence = check.get("evidence") if isinstance(check.get("evidence"), dict) else {}
+    cves = [c for c in evidence.get("cves") or [] if isinstance(c, dict)]
+    severity = str(check.get("severity"))
+    sev_rank = SEVERITY_ORDER.index(severity) if severity in SEVERITY_ORDER else len(SEVERITY_ORDER)
+    kev = any(c.get("kev") for c in cves)
+    epss = max((float(c.get("epss") or 0) for c in cves), default=0.0)
+    return (sev_rank, not kev, -epss)
+
+
+def _preview_vuln(check: dict) -> dict:
+    """The top version match for a free viewer: its first CVE only, the rest counted in `more`."""
+    preview = _preview_check(check)
+    evidence = check.get("evidence") if isinstance(check.get("evidence"), dict) else {}
+    cves = [c for c in evidence.get("cves") or [] if isinstance(c, dict)]
+    try:
+        more = max(0, int(evidence.get("more") or 0))
+    except (TypeError, ValueError):
+        more = 0
+    trimmed = {key: value for key, value in evidence.items() if key in PREVIEW_VULN_EVIDENCE}
+    trimmed["cves"] = cves[:1]
+    trimmed["more"] = more + max(0, len(cves) - 1)
+    preview["evidence"] = trimmed
+    return preview
+
+
+def _preview_checks(checks: list, limit: int) -> list:
+    """First `limit` ordinary checks (existing preview rule) plus the single top version match."""
+    ordinary = [item for item in checks if not (isinstance(item, dict) and is_version_match(item))]
+    vulns = [item for item in checks if isinstance(item, dict) and is_version_match(item)]
+    preview = [_preview_check(item) for item in ordinary[:limit]]
+    if vulns:
+        preview.append(_preview_vuln(min(vulns, key=_vuln_rank)))
     return preview
 
 
@@ -37,7 +78,7 @@ def report_for_viewer(
         if findings:
             summary["findings"] = [_preview_finding(item) for item in findings[:preview_findings]]
         payload["summary"] = summary
-        payload["checks"] = [_preview_check(item) for item in checks[:preview_checks]]
+        payload["checks"] = _preview_checks(checks, preview_checks)
         payload.pop("orchestration", None)
         meta = payload.get("meta")
         if isinstance(meta, dict):
@@ -66,7 +107,7 @@ def report_for_viewer(
         locked_findings = max(
             0, int(counts.get("findings") or 0) - min(len(findings), preview_findings)
         )
-        locked_checks = max(0, len(checks) - min(len(checks), preview_checks))
+        locked_checks = max(0, len(checks) - len(payload["checks"]))
 
     # Restrict preview access for free users based on subscription tier
     if not full and user and user.is_authenticated and not entitlements.get("staff"):
@@ -82,7 +123,8 @@ def report_for_viewer(
                     payload["summary"] = summary
                 if preview_checks > 2:
                     preview_checks = 2
-                    payload["checks"] = [_preview_check(item) for item in checks[:preview_checks]]
+                    payload["checks"] = _preview_checks(checks, preview_checks)
+                    locked_checks = max(0, len(checks) - len(payload["checks"]))
             else:
                 # Business/Enterprise tiers keep original preview limits
                 pass
