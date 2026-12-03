@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import re
 import time
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone as datetime_timezone
 from typing import Iterable
 
@@ -11,7 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from scanner.management.commands.import_nvd_cves import _normalize_entry
-from scanner.models import Advisory
+from scanner.models import Advisory, AffectedRange
 from scanner.nvd import parse_cve
 from scanner.vulns.products import PRODUCTS, by_cpe
 from scanner.vulns.store import Fetch, fits_version, merge_unique, replace_ranges
@@ -39,9 +40,15 @@ def cpe_matches(cve: dict) -> list[dict]:
     ]
 
 
-def nvd_ranges(affected: Iterable[dict]) -> list[dict]:
-    """Registry ranges from ``parse_cve``'s CPE-match ``affected`` entries."""
+def nvd_ranges(affected: Iterable[dict]) -> tuple[list[dict], int]:
+    """Registry ranges from ``parse_cve``'s CPE-match ``affected`` entries.
+
+    Returns ``(ranges, unbounded)``: CPEs with version ``-`` (not applicable) or
+    ``*`` with no start/end bound carry no version information and would match
+    every version, so they are skipped and counted instead.
+    """
     ranges: list[dict] = []
+    unbounded = 0
     for item in affected:
         if not item.get("vulnerable") or not item.get("criteria"):
             continue
@@ -50,7 +57,10 @@ def nvd_ranges(affected: Iterable[dict]) -> list[dict]:
             continue
         parts = _cpe_parts(item["criteria"])
         exact = parts[5] if len(parts) > 5 else "*"
-        if exact not in ("*", "-", ""):
+        if exact == "-":
+            unbounded += 1
+            continue
+        if exact not in ("*", ""):
             start, start_inc, end, end_inc, fixed = exact, True, exact, True, ""
         else:
             start = item.get("version_start_including") or item.get("version_start_excluding") or ""
@@ -58,6 +68,9 @@ def nvd_ranges(affected: Iterable[dict]) -> list[dict]:
             end = item.get("version_end_excluding") or item.get("version_end_including") or ""
             end_inc = bool(item.get("version_end_including")) and not item.get("version_end_excluding")
             fixed = item.get("version_end_excluding") or ""
+            if not start and not end:
+                unbounded += 1
+                continue
         if not all(fits_version(value) for value in (start, end, fixed)):
             continue
         ranges.append(
@@ -70,15 +83,20 @@ def nvd_ranges(affected: Iterable[dict]) -> list[dict]:
                 fixed_version=fixed,
             )
         )
-    return ranges
+    return ranges, unbounded
 
 
-def _store_nvd(item: dict) -> bool:
+def _store_nvd(item: dict, result: NvdResult) -> bool:
+    cve = item.get("cve") or {}
+    if str(cve.get("vulnStatus") or "").lower() == "rejected":
+        AffectedRange.objects.filter(advisory__cve_id=str(cve.get("id") or ""), source="nvd").delete()
+        return False
     parsed = parse_cve(item)
     if parsed is None or len(parsed["cve_id"]) > 32:
         return False
     parsed = _normalize_entry(parsed)
-    ranges = nvd_ranges(parsed["affected"])
+    ranges, unbounded = nvd_ranges(parsed["affected"])
+    result.unbounded_skipped += unbounded
     values = {
         "title": parsed["title"][:512],
         "description": parsed["description"],
@@ -106,10 +124,10 @@ def _store_nvd(item: dict) -> bool:
         )
         if not created:
             if values["severity"] == "unknown":  # no CVSS yet: keep what other sources gave
-                for field in ("severity", "cvss_score", "cvss_vector"):
-                    values.pop(field)
-            for field, value in values.items():
-                setattr(advisory, field, value)
+                for name in ("severity", "cvss_score", "cvss_vector"):
+                    values.pop(name)
+            for name, value in values.items():
+                setattr(advisory, name, value)
             advisory.references = merge_unique(advisory.references, parsed["references"])
             advisory.products = merge_unique(advisory.products, parsed["products"])
             advisory.affected = merge_unique(advisory.affected, parsed["affected"])
@@ -131,33 +149,67 @@ def _nvd_window(since: datetime | None) -> dict:
     }
 
 
-def sync_nvd(fetch: Fetch, since: datetime | None, delay: float) -> int:
+@dataclass
+class NvdResult:
+    count: int = 0
+    unbounded_skipped: int = 0
+    failed: int = 0
+    messages: list[str] = field(default_factory=list)
+
+    def error(self) -> str:
+        """Summary for ``CatalogueSync.errors`` when some CVEs could not be stored."""
+        return f"{self.failed} CVE(s) failed: " + "; ".join(self.messages)
+
+
+def sync_nvd(fetch: Fetch, since: datetime | None, delay: float) -> NvdResult:
+    """Store NVD CVEs for every registry CPE pair.
+
+    On a full sync (no usable ``since`` window) a product's ``nvd`` ranges whose
+    CVE no longer comes back for any of its CPEs are deleted. A CVE that fails to
+    store is counted and skipped rather than aborting the source.
+    """
     api_key = os.environ.get("VV_NVD_API_KEY", "")
     headers = {"apiKey": api_key} if api_key else {}
     window = _nvd_window(since)
-    seen: set[str] = set()
+    result = NvdResult()
+    stored: set[str] = set()
+    attempted: set[str] = set()
     first_request = True
-    for pair in sorted({cpe for product in PRODUCTS.values() for cpe in product.cpes}):
-        start = 0
-        while True:
-            if not first_request and delay:
-                time.sleep(delay)
-            first_request = False
-            params = {
-                "virtualMatchString": f"cpe:2.3:*:{pair}",
-                "startIndex": start,
-                "resultsPerPage": NVD_PAGE_SIZE,
-                **window,
-            }
-            data = fetch(NVD_URL, {"params": params, "headers": headers})
-            page = data.get("vulnerabilities") or []
-            for item in page:
-                cve_id = ((item.get("cve") or {}).get("id") or "")
-                if cve_id in seen:
-                    continue
-                if _store_nvd(item):
-                    seen.add(cve_id)
-            start += len(page)
-            if not page or start >= int(data.get("totalResults") or 0):
-                break
-    return len(seen)
+    for product in PRODUCTS.values():
+        returned: set[str] = set()
+        for pair in product.cpes:
+            start = 0
+            while True:
+                if not first_request and delay:
+                    time.sleep(delay)
+                first_request = False
+                params = {
+                    "virtualMatchString": f"cpe:2.3:*:{pair}",
+                    "startIndex": start,
+                    "resultsPerPage": NVD_PAGE_SIZE,
+                    **window,
+                }
+                data = fetch(NVD_URL, {"params": params, "headers": headers})
+                page = data.get("vulnerabilities") or []
+                for item in page:
+                    cve_id = str((item.get("cve") or {}).get("id") or "")
+                    returned.add(cve_id)
+                    if cve_id in attempted:
+                        continue
+                    attempted.add(cve_id)
+                    try:
+                        if _store_nvd(item, result):
+                            stored.add(cve_id)
+                    except Exception as exc:  # one bad record must not stop the source
+                        result.failed += 1
+                        if len(result.messages) < 3:
+                            result.messages.append(f"{cve_id}: {type(exc).__name__}: {exc}"[:300])
+                start += len(page)
+                if not page or start >= int(data.get("totalResults") or 0):
+                    break
+        if not window:
+            AffectedRange.objects.filter(source="nvd", product_key=product.key).exclude(
+                advisory__cve_id__in=returned
+            ).delete()
+    result.count = len(stored)
+    return result

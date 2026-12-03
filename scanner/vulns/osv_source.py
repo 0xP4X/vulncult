@@ -5,7 +5,7 @@ from typing import Any
 
 from django.db import transaction
 
-from scanner.models import Advisory
+from scanner.models import Advisory, AffectedRange
 from scanner.vulns.products import PRODUCTS, by_osv
 from scanner.vulns.store import Fetch, fits_version, replace_ranges
 
@@ -61,14 +61,23 @@ def _osv_cves(vuln: dict) -> list[str]:
 
 
 def sync_osv(fetch: Fetch) -> int:
+    """Store OSV advisories for every registry package.
+
+    OSV is read in full each run, so a product's ``osv`` ranges whose CVE no longer
+    comes back for any of its packages (or was withdrawn) are deleted.
+    """
     seen: set[str] = set()
     for product in PRODUCTS.values():
+        if not product.osv:
+            continue
+        by_cve: dict[str, tuple[dict, list[dict]]] = {}
         for ecosystem, package in product.osv:
-            by_cve: dict[str, tuple[dict, list[dict]]] = {}
             body: dict[str, Any] = {"package": {"ecosystem": ecosystem, "name": package}}
             while True:
                 data = fetch(OSV_URL, {"json": body})
                 for vuln in data.get("vulns") or []:
+                    if vuln.get("withdrawn"):
+                        continue
                     ranges = osv_ranges(vuln, product.key)
                     for cve_id in _osv_cves(vuln):
                         by_cve.setdefault(cve_id, (vuln, []))[1].extend(ranges)
@@ -76,9 +85,12 @@ def sync_osv(fetch: Fetch) -> int:
                 if not token:
                     break
                 body = {**body, "page_token": token}
-            for cve_id, (vuln, ranges) in by_cve.items():
-                _store_osv(cve_id, vuln, product.key, ranges)
-                seen.add(cve_id)
+        for cve_id, (vuln, ranges) in by_cve.items():
+            _store_osv(cve_id, vuln, product.key, ranges)
+            seen.add(cve_id)
+        AffectedRange.objects.filter(source="osv", product_key=product.key).exclude(
+            advisory__cve_id__in=list(by_cve)
+        ).delete()
     return len(seen)
 
 

@@ -137,14 +137,22 @@ def sync_catalogue(
 
     kev_before, epss_before = _known_exploited(), _epss_high()
     sync = CatalogueSync.objects.create(status=CatalogueSync.Status.RUNNING, counts={}, errors={})
+
+    def run_nvd() -> int:
+        result = sync_nvd(fetch, since, request_delay)
+        counts["nvd_unbounded_skipped"] = result.unbounded_skipped
+        if result.failed:
+            errors["nvd"] = result.error()[:1000]
+        return result.count
+
+    counts: dict[str, int] = {}
+    errors: dict[str, str] = {}
     runners = {
-        "nvd": lambda: sync_nvd(fetch, since, request_delay),
+        "nvd": run_nvd,
         "osv": lambda: sync_osv(fetch),
         "kev": lambda: sync_kev(fetch),
         "epss": lambda: sync_epss(fetch),
     }
-    counts: dict[str, int] = {}
-    errors: dict[str, str] = {}
     for name in selected:
         try:
             counts[name] = runners[name]()
@@ -159,6 +167,10 @@ def sync_catalogue(
         Advisory.objects.filter(status=Advisory.Status.IMPORTED, id__in=covered).update(
             status=Advisory.Status.CHECK_READY, check_id=CHECK_ID
         )
+        # Ranges withdrawn upstream: the version check no longer covers these.
+        Advisory.objects.filter(status=Advisory.Status.CHECK_READY, check_id=CHECK_ID).exclude(
+            id__in=covered
+        ).update(status=Advisory.Status.IMPORTED, check_id="")
         sync.changed = (_known_exploited() - kev_before) | (_epss_high() - epss_before)
     except Exception:  # never leave the row "running"
         sync.status = CatalogueSync.Status.FAILED

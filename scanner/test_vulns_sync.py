@@ -13,6 +13,7 @@ from scanner.models import Advisory, AffectedRange, CatalogueSync
 from scanner.vulns.sync import (
     KEV_URL,
     NVD_URL,
+    OSV_URL,
     changed_cves,
     directory_fetch,
     sync_catalogue,
@@ -87,7 +88,7 @@ class CatalogueSyncTests(TestCase):
         self.assertEqual(row.status, "ok")
         self.assertIsNotNone(row.finished_at)
         self.assertEqual(row.errors, {})
-        self.assertEqual(row.counts, {"nvd": 2, "osv": 2, "kev": 2, "epss": 4})
+        self.assertEqual(row.counts, {"nvd": 2, "nvd_unbounded_skipped": 0, "osv": 2, "kev": 2, "epss": 4})
 
     def test_all_sources_failing_is_failed(self):
         sync = sync_catalogue(fetch=failing_fetch)
@@ -216,6 +217,113 @@ class CatalogueSyncTests(TestCase):
             sync_catalogue(fetch=fixture_fetch, sources=["nvd"], request_delay=6.0)
         sleep.assert_called_with(6.0)
 
+
+def without(fetch, *, drop_cves=(), replace=None):
+    """Wrap a fetch: drop these CVEs from NVD/OSV answers, or replace NVD records by id."""
+    replace = replace or {}
+
+    def wrapped(url, options):
+        data = fetch(url, options)
+        if url == NVD_URL:
+            items = [replace.get(i["cve"]["id"], i) for i in data["vulnerabilities"] if i["cve"]["id"] not in drop_cves]
+            return {**data, "totalResults": len(items), "vulnerabilities": items}
+        if url == OSV_URL:
+            return {"vulns": [v for v in data["vulns"] if not set(v.get("aliases") or []) & set(drop_cves)]}
+        return data
+
+    return wrapped
+
+
+def nvd_record(cve_id):
+    data = json.loads((FIXTURES / "nvd_apache.json").read_text())
+    return next(item for item in data["vulnerabilities"] if item["cve"]["id"] == cve_id)
+
+
+class StaleRangeTests(TestCase):
+    """Ranges no longer published upstream are removed (fix round 1)."""
+
+    def test_full_nvd_sync_drops_ranges_of_cves_no_longer_returned(self):
+        sync_catalogue(fetch=fixture_fetch)
+        narrowed = nvd_record("CVE-2021-42013")
+        narrowed["cve"]["configurations"][0]["nodes"][0]["cpeMatch"].pop()  # 2.4.50 no longer listed
+        sync_catalogue(fetch=without(fixture_fetch, drop_cves={"CVE-2021-41773"}, replace={"CVE-2021-42013": narrowed}))
+        dropped = Advisory.objects.get(cve_id="CVE-2021-41773")
+        self.assertFalse(dropped.ranges.exists())
+        self.assertEqual((dropped.status, dropped.check_id), ("imported", ""))
+        self.assertTrue(dropped.known_exploited)  # KEV data is untouched
+        self.assertEqual(
+            list(AffectedRange.objects.filter(advisory__cve_id="CVE-2021-42013").values_list("version_end", flat=True)),
+            ["2.4.49"],
+        )
+
+    def test_incremental_sync_keeps_unreturned_cves_but_drops_rejected(self):
+        from django.utils import timezone
+
+        sync_catalogue(fetch=fixture_fetch)
+        rejected = nvd_record("CVE-2021-41773")
+        rejected["cve"]["vulnStatus"] = "Rejected"
+        since = timezone.now() - timezone.timedelta(days=1)
+        fetch = without(fixture_fetch, drop_cves={"CVE-2021-42013"}, replace={"CVE-2021-41773": rejected})
+        sync_catalogue(fetch=fetch, since=since, sources=["nvd"])
+        self.assertFalse(AffectedRange.objects.filter(advisory__cve_id="CVE-2021-41773").exists())
+        self.assertEqual(Advisory.objects.get(cve_id="CVE-2021-41773").status, "imported")
+        # Not returned by an incremental query only means "not modified": keep it.
+        self.assertEqual(AffectedRange.objects.filter(advisory__cve_id="CVE-2021-42013").count(), 2)
+
+    def test_osv_advisory_that_disappears_loses_its_osv_ranges(self):
+        sync_catalogue(fetch=fixture_fetch, sources=["osv"])
+        sync_catalogue(fetch=without(fixture_fetch, drop_cves={"CVE-2020-11022"}), sources=["osv"])
+        a = Advisory.objects.get(cve_id="CVE-2020-11022")
+        self.assertFalse(a.ranges.exists())
+        self.assertEqual(a.status, "imported")
+        self.assertTrue(AffectedRange.objects.filter(advisory__cve_id="CVE-2015-9251").exists())
+
+    def test_withdrawn_osv_records_are_skipped_and_their_ranges_removed(self):
+        sync_catalogue(fetch=fixture_fetch, sources=["osv"])
+
+        def withdrawn(url, options):
+            data = fixture_fetch(url, options)
+            if url == OSV_URL:
+                data = {"vulns": [
+                    {**v, "withdrawn": "2025-06-01T00:00:00Z"} if v["id"] == "GHSA-gxr4-xjj5-5px2" else v
+                    for v in data["vulns"]
+                ]}
+            return data
+
+        sync = sync_catalogue(fetch=withdrawn, sources=["osv"])
+        self.assertEqual(sync.counts["osv"], 1)
+        self.assertFalse(AffectedRange.objects.filter(advisory__cve_id="CVE-2020-11022").exists())
+
+    def test_cpes_without_version_information_are_skipped_and_counted(self):
+        sync = sync_catalogue(fetch=directory_fetch(FIXTURES / "unbounded"), sources=["nvd"])
+        self.assertEqual(sync.status, "ok")
+        self.assertEqual(sync.counts["nvd_unbounded_skipped"], 2)
+        self.assertEqual(
+            [(r.version_start, r.version_end) for r in AffectedRange.objects.filter(advisory__cve_id="CVE-2099-0101")],
+            [("", "1.25.4")],
+        )
+        a = Advisory.objects.get(cve_id="CVE-2099-0102")
+        self.assertFalse(a.ranges.exists())
+        self.assertEqual(a.status, "imported")
+        self.assertFalse(AffectedRange.objects.filter(version_start="", version_end="").exists())
+
+    def test_one_bad_nvd_record_is_counted_not_fatal(self):
+        from scanner.vulns import nvd_source
+
+        real = nvd_source._store_nvd
+
+        def flaky(item, result):
+            if item["cve"]["id"] == "CVE-2021-41773":
+                raise ValueError("bad record")
+            return real(item, result)
+
+        with patch("scanner.vulns.nvd_source._store_nvd", side_effect=flaky):
+            sync = sync_catalogue(fetch=fixture_fetch, sources=["nvd", "kev"])
+        self.assertEqual(sync.status, "partial")
+        self.assertIn("1 CVE(s) failed", sync.errors["nvd"])
+        self.assertIn("CVE-2021-41773: ValueError: bad record", sync.errors["nvd"])
+        self.assertEqual(sync.counts["nvd"], 1)
+        self.assertEqual(AffectedRange.objects.filter(advisory__cve_id="CVE-2021-42013").count(), 2)
 
 class SyncCommandTests(TestCase):
     def test_command_reads_input_dir_and_limits_sources(self):
