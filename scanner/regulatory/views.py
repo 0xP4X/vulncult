@@ -22,6 +22,7 @@ from scanner.models import (
     OrganizationMembership,
     ProgrammeAsset,
     RegisterEntry,
+    ScanSchedule,
 )
 from scanner.organizations import current_membership
 from scanner.regulatory.catalogue import FRAMEWORKS, get_framework
@@ -229,6 +230,10 @@ def asset_verify(request: HttpRequest, link_id: int) -> JsonResponse:
     result = domain_verification.verify(link.asset)
     if result.ok:
         ensure_schedule(link, actor=request.user)
+    elif not result.transient and link.schedule_id:
+        ScanSchedule.objects.filter(pk=link.schedule_id).update(
+            status=ScanSchedule.Status.PAUSED, last_error=f"Domain verification failed: {result.detail}"[:1000]
+        )
     _audit(request, programme, "asset_verification", hostname=link.asset.hostname, ok=result.ok, method=result.method)
     link.refresh_from_db()
     return JsonResponse({"result": {"ok": result.ok, "method": result.method, "detail": result.detail}, "asset": _asset_public(link)})

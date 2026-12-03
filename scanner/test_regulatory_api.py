@@ -128,3 +128,32 @@ class RegulatoryApiTests(TestCase):
         self.call(self.owner, "patch", "programme", {"tier": 1})
         self.call(self.owner, "patch", "register/47", {"status": "in_progress"})
         self.assertGreaterEqual(AuditLog.objects.filter(action=AuditLog.Action.SETTING_CHANGED).count(), 3)
+
+    # Review fixes ---------------------------------------------------------
+    def add_verified_asset(self):
+        self.create_programme()
+        response, client = self.call(self.owner, "post", "assets", {"target": "https://bank.test"})
+        link_id = response.json()["asset"]["id"]
+        with mock.patch("scanner.domain_verification.verify", return_value=VerificationResult(True, "dns", "ok")):
+            client.post(f"/api/compliance/assets/{link_id}/verify", data="{}", content_type="application/json")
+        return link_id, client
+
+    def test_failed_manual_recheck_pauses_schedule(self):
+        link_id, client = self.add_verified_asset()
+        with mock.patch("scanner.domain_verification.verify", return_value=VerificationResult(False, "file", "gone")):
+            client.post(f"/api/compliance/assets/{link_id}/verify", data="{}", content_type="application/json")
+        self.assertEqual(ScanSchedule.objects.get().status, "paused")
+
+    def test_transient_manual_recheck_keeps_schedule(self):
+        link_id, client = self.add_verified_asset()
+        flaky = VerificationResult(False, "file", "timeout", transient=True)
+        with mock.patch("scanner.domain_verification.verify", return_value=flaky):
+            client.post(f"/api/compliance/assets/{link_id}/verify", data="{}", content_type="application/json")
+        self.assertEqual(ScanSchedule.objects.get().status, "active")
+
+    def test_programme_asset_cannot_be_deleted_from_personal_assets(self):
+        link_id, client = self.add_verified_asset()
+        asset_id = ProgrammeAsset.objects.get(pk=link_id).asset_id
+        response = client.post(f"/api/account/assets/{asset_id}/delete", data="{}", content_type="application/json")
+        self.assertEqual(response.status_code, 409, response.content)
+        self.assertEqual(ScanSchedule.objects.count(), 1)

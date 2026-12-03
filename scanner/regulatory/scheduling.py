@@ -5,8 +5,10 @@ preceded by a fresh ownership check (see scanner.scheduler.execute_schedule).
 """
 from __future__ import annotations
 
+from django.utils import timezone
+
 from scanner.models import ProgrammeAsset, ScanSchedule
-from scanner.scheduler import create_schedule, next_run_at
+from scanner.scheduler import create_schedule
 
 
 def ensure_schedule(link: ProgrammeAsset, *, actor) -> ScanSchedule:
@@ -15,8 +17,9 @@ def ensure_schedule(link: ProgrammeAsset, *, actor) -> ScanSchedule:
         if schedule.status != ScanSchedule.Status.ACTIVE:
             schedule.status = ScanSchedule.Status.ACTIVE
             schedule.last_error = ""
-            schedule.next_run_at = next_run_at(schedule.frequency)
-            schedule.save(update_fields=["status", "last_error", "next_run_at"])
+            schedule.verification_retries = 0
+            schedule.next_run_at = timezone.now()  # evidence as soon as ownership is proven again
+            schedule.save(update_fields=["status", "last_error", "verification_retries", "next_run_at"])
         return schedule
     asset = link.asset
     schedule = create_schedule(
@@ -25,6 +28,8 @@ def ensure_schedule(link: ProgrammeAsset, *, actor) -> ScanSchedule:
         frequency=ScanSchedule.Frequency.MONTHLY,
         profile="full",
     )
+    ScanSchedule.objects.filter(pk=schedule.pk).update(compliance=True, next_run_at=timezone.now())
+    schedule.refresh_from_db()
     link.schedule = schedule
     link.save(update_fields=["schedule"])
     return schedule

@@ -9,6 +9,8 @@ from datetime import date, datetime, timedelta
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.signals import pre_delete
+from django.dispatch import receiver
 from django.utils import timezone
 
 
@@ -1389,6 +1391,10 @@ class ScanSchedule(models.Model):
     )
     last_error = models.TextField(blank=True)
     run_count = models.PositiveIntegerField(default=0)
+    compliance = models.BooleanField(
+        default=False, help_text="Runs for a compliance programme asset; ownership is re-checked before each run."
+    )
+    verification_retries = models.PositiveSmallIntegerField(default=0)
     # Distributed-claim fields: a worker claims a due schedule by flipping
     # claimed_at within a transaction, so multiple uvicorn workers / scheduler
     # threads never double-fire the same schedule.
@@ -1691,6 +1697,13 @@ class ProgrammeAsset(models.Model):
     def __str__(self) -> str:
         return f"{self.programme_id} · {self.asset.hostname}"
 
+
+
+@receiver(pre_delete, sender=ProgrammeAsset)
+def _drop_programme_schedule(sender, instance, **kwargs):
+    """A programme asset's monthly scans end with the link, however it is deleted."""
+    if instance.schedule_id:
+        ScanSchedule.objects.filter(pk=instance.schedule_id).delete()
 
 class RegisterEntry(models.Model):
     """The institution's own record for a directive section VulnCult cannot fully test."""

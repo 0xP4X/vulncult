@@ -159,6 +159,8 @@ def asset_delete(request, asset_id: int) -> JsonResponse:
     row = user.assets.filter(pk=asset_id).first()
     if row is None:
         return error("asset not found", 404)
+    if row.programme_links.exists():
+        return error("This site is part of a compliance programme. Remove it there first.", 409)
     hostname = row.hostname
     row.delete()
     audit.log_audit(

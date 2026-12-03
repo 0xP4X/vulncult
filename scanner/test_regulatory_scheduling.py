@@ -70,3 +70,64 @@ class SchedulingTests(TestCase):
         with mock.patch("scanner.domain_verification.verify") as verify:
             self.assertIsNotNone(execute_schedule(schedule))
         verify.assert_not_called()
+
+    # Review fixes ---------------------------------------------------------
+    def test_first_scan_is_due_now(self):
+        from django.utils import timezone
+
+        schedule = ensure_schedule(self.link, actor=self.owner)
+        self.assertLessEqual(schedule.next_run_at, timezone.now())
+        self.assertTrue(schedule.compliance)
+
+    def test_reactivated_schedule_is_due_now(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        schedule = ensure_schedule(self.link, actor=self.owner)
+        ScanSchedule.objects.filter(pk=schedule.pk).update(status="paused", next_run_at=timezone.now() + timedelta(days=20))
+        self.link.refresh_from_db()
+        self.assertLessEqual(ensure_schedule(self.link, actor=self.owner).next_run_at, timezone.now())
+
+    def test_deleting_the_link_deletes_its_schedule(self):
+        ensure_schedule(self.link, actor=self.owner)
+        self.link.delete()
+        self.assertFalse(ScanSchedule.objects.exists())
+
+    def test_deleting_the_asset_deletes_the_schedule(self):
+        ensure_schedule(self.link, actor=self.owner)
+        self.asset.delete()
+        self.assertFalse(ScanSchedule.objects.exists())
+
+    @mock.patch("scanner.scheduler.start_assessment")
+    def test_orphaned_compliance_schedule_fails_closed(self, start):
+        schedule = ensure_schedule(self.link, actor=self.owner)
+        ProgrammeAsset.objects.filter(pk=self.link.pk).update(schedule=None)
+        self.assertIsNone(execute_schedule(schedule))
+        schedule.refresh_from_db()
+        self.assertEqual(schedule.status, "paused")
+        start.assert_not_called()
+
+    @mock.patch("scanner.scheduler.start_assessment")
+    def test_transient_failure_retries_later_without_pausing(self, start):
+        from django.utils import timezone
+
+        schedule = ensure_schedule(self.link, actor=self.owner)
+        flaky = VerificationResult(False, "file", "timed out", transient=True)
+        with mock.patch("scanner.domain_verification.verify", return_value=flaky):
+            self.assertIsNone(execute_schedule(schedule))
+        schedule.refresh_from_db()
+        self.assertEqual(schedule.status, "active")
+        self.assertGreater(schedule.next_run_at, timezone.now())
+        self.assertEqual(schedule.verification_retries, 1)
+        start.assert_not_called()
+
+    @mock.patch("scanner.scheduler.start_assessment")
+    def test_repeated_transient_failures_pause(self, start):
+        schedule = ensure_schedule(self.link, actor=self.owner)
+        ScanSchedule.objects.filter(pk=schedule.pk).update(verification_retries=5)
+        schedule.refresh_from_db()
+        flaky = VerificationResult(False, "file", "timed out", transient=True)
+        with mock.patch("scanner.domain_verification.verify", return_value=flaky):
+            execute_schedule(schedule)
+        schedule.refresh_from_db()
+        self.assertEqual(schedule.status, "paused")

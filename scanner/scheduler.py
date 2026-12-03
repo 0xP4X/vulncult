@@ -84,26 +84,47 @@ def _payload_for(schedule: ScanSchedule) -> dict[str, Any]:
     }
 
 
+MAX_TRANSIENT_RETRIES = 6  # retried after 2, 4, 8, 16, 32 hours, then paused
+
+
+def _release(schedule: ScanSchedule, **fields) -> None:
+    ScanSchedule.objects.filter(pk=schedule.pk).update(claimed_at=None, claimed_by="", **fields)
+
+
 def _programme_check_failed(schedule: ScanSchedule) -> bool:
     """For compliance-programme schedules, re-verify domain ownership first.
 
-    A failed check pauses the schedule instead of scanning a domain the
-    institution may no longer control.
+    A definite failure pauses the schedule instead of scanning a domain the
+    institution may no longer control. Network trouble is retried with backoff
+    and pauses only if it persists. A compliance schedule whose programme link
+    is gone fails closed.
     """
     from scanner import domain_verification
     from scanner.models import ProgrammeAsset
 
     link = ProgrammeAsset.objects.select_related("asset").filter(schedule=schedule).first()
     if link is None:
-        return False
+        if not schedule.compliance:
+            return False
+        _release(schedule, status=ScanSchedule.Status.PAUSED, last_error="No longer part of a compliance programme.")
+        return True
     result = domain_verification.verify(link.asset)
     if result.ok:
         return False
-    ScanSchedule.objects.filter(pk=schedule.pk).update(
+    retries = schedule.verification_retries + 1
+    if result.transient and retries < MAX_TRANSIENT_RETRIES:
+        _release(
+            schedule,
+            verification_retries=retries,
+            next_run_at=timezone.now() + timedelta(hours=2**retries),
+            last_error=f"Ownership check could not complete; retrying: {result.detail}"[:1000],
+        )
+        return True
+    _release(
+        schedule,
         status=ScanSchedule.Status.PAUSED,
+        verification_retries=0,
         last_error=f"Domain verification failed: {result.detail}"[:1000],
-        claimed_at=None,
-        claimed_by="",
     )
     return True
 
@@ -127,6 +148,7 @@ def execute_schedule(schedule: ScanSchedule) -> AssessmentJob | None:
         run_count=schedule.run_count + 1,
         next_run_at=next_run_at(schedule.frequency, now),
         last_error="",
+        verification_retries=0,
         claimed_at=None,
         claimed_by="",
     )
