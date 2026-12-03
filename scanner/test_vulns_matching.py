@@ -4,7 +4,7 @@ import socket
 from datetime import timedelta
 from unittest import mock
 
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from django.utils.timezone import now
 
 import verifier
@@ -132,6 +132,22 @@ class KnownVulnsCheckTests(TestCase):
         self.assertEqual(c.evidence["recommended_version"], "3.4.0")
         self.assertEqual(c.severity, "medium")
 
+    def test_recommendation_qualifies_target_when_some_cves_lack_a_fix(self):
+        seed_catalogue()
+        nofix = advisory("CVE-2021-99999", severity="low", cvss="3.1")
+        affected(nofix, "apache_httpd", start="2.4.0", end="2.4.49", end_inclusive=True)
+        c = by_id(check_known_vulns(target(), {"headers": {"Server": "Apache/2.4.49"}, "body_head": ""}),
+                  "vuln_apache_httpd")
+        self.assertIn("2.4.51 or later, which fixes every matched CVE with a recorded fix", c.recommendation)
+        self.assertIn("1 matched CVE(s) have no recorded fix version", c.recommendation)
+
+    def test_fallback_inventory_carries_catalogue_evidence(self):
+        with mock.patch("scanner.vulns.matching.check_known_vulns", side_effect=RuntimeError("db down")):
+            checks = verifier._known_vulns_checks(target(), {}, probe_gateways=False)
+        self.assertEqual([c.id for c in checks], ["software_inventory"])
+        self.assertEqual(checks[0].status, "unknown")
+        self.assertEqual(checks[0].evidence, {"detections": [], "catalogue": {"synced_at": None, "stale": True}})
+
     def test_stale_catalogue_flagged(self):
         CatalogueSync.objects.create(status="ok", started_at=now() - timedelta(days=4), finished_at=now() - timedelta(days=4))
         inv = by_id(check_known_vulns(target(), {"headers": {"Server": "nginx"}, "body_head": ""}), "software_inventory")
@@ -258,3 +274,41 @@ class DispatchTests(SimpleTestCase):
             checks = asyncio.run(orch._execute_batch_checks_async(
                 target=target(), meta=meta, requested=["headers"], path="/", restricted=None, metrics=metrics))
         self.assertNotIn("software_inventory", {c.id for c in checks})
+
+
+class AsyncWorkerDatabaseTests(TransactionTestCase):
+    """The async path runs the real module on a pool thread against the database."""
+
+    def _run(self, requested):
+        from scanner import orchestrator_optimized as orch
+
+        metrics = mock.Mock(parallel_batches=0, checks_run=0, sequential_checks=0)
+        meta = {"status": 200, "headers": {"Server": "Apache/2.4.49"}, "body_head": "", "set_cookie": []}
+        return asyncio.run(orch._execute_batch_checks_async(
+            target=target(), meta=meta, requested=requested, path="/", restricted=None, metrics=metrics))
+
+    def test_real_module_matches_through_async_wrapper(self):
+        seed_catalogue()
+        checks = {c.id: c for c in self._run(["known_vulns"])}
+        self.assertEqual(checks["vuln_apache_httpd"].status, "warn")
+        self.assertEqual(checks["vuln_apache_httpd"].evidence["cves"][0]["cve_id"], "CVE-2021-41773")
+
+    def test_connections_refreshed_around_the_work(self):
+        from scanner import orchestrator_optimized as orch
+
+        calls = []
+        with mock.patch.object(orch, "close_old_connections", side_effect=lambda: calls.append("close_old")), \
+                mock.patch.object(orch.connections, "close_all", side_effect=lambda: calls.append("close_all")), \
+                mock.patch.object(orch, "check_known_vulns",
+                                  side_effect=lambda *a, **k: calls.append("work") or _fake_known_vulns(*a, **k)):
+            self._run(["known_vulns"])
+        self.assertEqual(calls, ["close_old", "work", "close_old", "close_all"])
+
+    def test_async_failure_degrades_to_unknown_inventory(self):
+        from scanner import orchestrator_optimized as orch
+
+        with mock.patch.object(orch, "_known_vulns_in_worker", side_effect=RuntimeError("boom")):
+            checks = self._run(["known_vulns"])
+        inv = by_id(checks, "software_inventory")
+        self.assertEqual(inv.status, "unknown")
+        self.assertIn("catalogue", inv.evidence)

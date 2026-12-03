@@ -127,11 +127,12 @@ def _name(key: str) -> str:
 
 def _recommendation(name: str, det: Detection, cves: list[dict[str, Any]], target_version: str) -> str:
     kev = sum(1 for c in cves if c["kev"])
+    unfixed = sum(1 for c in cves if not c["fixed_version"])
     if target_version:
-        text = f"Upgrade {name} to {target_version} or later, which fixes every matched CVE."
+        scope = "every matched CVE with a recorded fix" if unfixed else "every matched CVE"
+        text = f"Upgrade {name} to {target_version} or later, which fixes {scope}."
     else:
         text = f"Upgrade {name} to a release that fixes the matched CVEs; check the vendor's advisories."
-    unfixed = sum(1 for c in cves if not c["fixed_version"])
     if target_version and unfixed:
         text += f" {unfixed} matched CVE(s) have no recorded fix version; check the vendor's advisories for those."
     if kev:

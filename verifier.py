@@ -5874,6 +5874,26 @@ def run_verification(
         )
 
 
+def known_vulns_unavailable(exc: BaseException) -> Check:
+    """The inventory check reported when the known_vulns module could not run."""
+    try:
+        from scanner.vulns.matching import catalogue_status
+
+        catalogue = catalogue_status()
+    except Exception:  # noqa: BLE001 - the catalogue itself may be what failed
+        catalogue = {"synced_at": None, "stale": True}
+    return Check(
+        id="software_inventory",
+        title="Software inventory",
+        status="unknown",
+        severity="info",
+        summary=f"Known-vulnerability matching could not run ({type(exc).__name__}).",
+        evidence={"detections": [], "catalogue": catalogue},
+        recommendation="Retry the scan.",
+        module="known_vulns",
+    )
+
+
 def _known_vulns_checks(target: Target, meta: dict[str, Any], *, probe_gateways: bool) -> list[Check]:
     """Run the known_vulns module; a catalogue failure degrades to an unknown inventory check."""
     try:
@@ -5882,17 +5902,7 @@ def _known_vulns_checks(target: Target, meta: dict[str, Any], *, probe_gateways:
         return matching.check_known_vulns(target, meta, probe_gateways=probe_gateways)
     except Exception as exc:  # noqa: BLE001 - one module must not abort the scan
         logging.getLogger(__name__).exception("known_vulns module failed")
-        return [
-            Check(
-                id="software_inventory",
-                title="Software inventory",
-                status="unknown",
-                severity="info",
-                summary=f"Known-vulnerability matching could not run ({type(exc).__name__}).",
-                recommendation="Retry the scan.",
-                module="known_vulns",
-            )
-        ]
+        return [known_vulns_unavailable(exc)]
 
 
 def _run_scan(
