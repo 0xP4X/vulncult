@@ -17,3 +17,4 @@ qrcode[pil]>=7.4,<8
 weasyprint>=62,<71
 PyYAML>=6.0,<7
 cryptography>=42,<50
+dnspython>=2.6,<3
