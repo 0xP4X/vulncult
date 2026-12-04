@@ -17,7 +17,8 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import DatabaseError
-from django.db.models import Count, Q
+from django.db.models import Case, Count, F, FloatField, IntegerField, Q, Value, When
+from django.db.models.functions import Cast
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -116,6 +117,49 @@ def require_same_origin(view: Callable) -> Callable:
     return wrapper
 
 
+ADVISORY_SORTS = ("newest", "oldest", "cvss", "epss", "severity", "exploited")
+_SEVERITY_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1}
+
+
+def _score(field: str):
+    """A text score column as a number; anything not numeric becomes NULL (sorted last).
+
+    Postgres refuses to cast non-numeric text, so only numeric-looking values are cast.
+    """
+    return Case(
+        When(**{f"{field}__regex": r"^[0-9]+(\.[0-9]+)?$"}, then=Cast(field, FloatField())),
+        default=Value(None, output_field=FloatField()),
+        output_field=FloatField(),
+    )
+
+
+def _sorted_advisories(queryset, sort: str):
+    severity_rank = Case(
+        *[When(severity=name, then=Value(rank)) for name, rank in _SEVERITY_RANK.items()],
+        default=Value(0),
+        output_field=IntegerField(),
+    )
+    cvss = _score("cvss_score")
+    epss = _score("epss_score")
+    if sort == "oldest":
+        return queryset.order_by(F("published").asc(nulls_last=True), "cve_id")
+    if sort == "cvss":
+        return queryset.order_by(cvss.desc(nulls_last=True), F("published").desc(nulls_last=True), "cve_id")
+    if sort == "epss":
+        return queryset.order_by(epss.desc(nulls_last=True), cvss.desc(nulls_last=True), "cve_id")
+    if sort == "severity":
+        return queryset.order_by(severity_rank.desc(), cvss.desc(nulls_last=True), F("published").desc(nulls_last=True), "cve_id")
+    if sort == "exploited":
+        return queryset.order_by(
+            F("known_exploited").desc(),
+            F("exploit_added").desc(nulls_last=True),
+            cvss.desc(nulls_last=True),
+            F("published").desc(nulls_last=True),
+            "cve_id",
+        )
+    return queryset.order_by(F("published").desc(nulls_last=True), "cve_id")
+
+
 @require_safe
 def advisories(request: HttpRequest) -> JsonResponse:
     queryset = Advisory.objects.all()
@@ -143,6 +187,11 @@ def advisories(request: HttpRequest) -> JsonResponse:
         queryset = queryset.exclude(check_id="")
     elif has_check in {"0", "false", "no"}:
         queryset = queryset.filter(check_id="")
+
+    sort = request.GET.get("sort", "newest").strip().lower() or "newest"
+    if sort not in ADVISORY_SORTS:
+        return error(f"sort must be one of: {', '.join(ADVISORY_SORTS)}", 400)
+    queryset = _sorted_advisories(queryset, sort)
 
     try:
         limit = min(max(1, int(request.GET.get("limit", "50"))), 200)

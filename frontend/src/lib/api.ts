@@ -295,6 +295,7 @@ export const api = {
   advisories: (query: AdvisoryQuery = {}) => {
     const params = new URLSearchParams();
     if (query.q) params.set('q', query.q);
+    if (query.sort) params.set('sort', query.sort);
     if (query.severity) params.set('severity', query.severity);
     if (query.status) params.set('status', query.status);
     if (query.known_exploited !== undefined) {

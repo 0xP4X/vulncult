@@ -6,7 +6,7 @@ import { useDeferredValue, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '../lib/api';
-import type { AdvisorySummary } from '../lib/types';
+import type { AdvisorySort, AdvisorySummary } from '../lib/types';
 import {
   AdvisorySeverityBadge,
   AdvisoryStatusBadge,
@@ -38,8 +38,18 @@ const statusOptions = [
   { value: 'retired', label: 'Retired' },
 ];
 
+const sortOptions: { value: AdvisorySort; label: string }[] = [
+  { value: 'severity', label: 'Most severe first' },
+  { value: 'cvss', label: 'Highest CVSS' },
+  { value: 'epss', label: 'Most likely to be exploited (EPSS)' },
+  { value: 'exploited', label: 'Known exploited first' },
+  { value: 'newest', label: 'Newest' },
+  { value: 'oldest', label: 'Oldest' },
+];
+
 export function IntelligencePage() {
   const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<AdvisorySort>('severity');
   const [severity, setSeverity] = useState('');
   const [status, setStatus] = useState('');
   const [knownExploited, setKnownExploited] = useState(false);
@@ -47,10 +57,11 @@ export function IntelligencePage() {
   const deferredQuery = useDeferredValue(query.trim());
 
   const advisories = useQuery({
-    queryKey: ['advisories', deferredQuery, severity, status, knownExploited, limit],
+    queryKey: ['advisories', deferredQuery, sort, severity, status, knownExploited, limit],
     queryFn: () =>
       api.advisories({
         q: deferredQuery || undefined,
+        sort,
         severity: severity || undefined,
         status: status || undefined,
         known_exploited: knownExploited || undefined,
@@ -176,6 +187,24 @@ export function IntelligencePage() {
                     </button>
                   ))}
                 </div>
+
+                <label>
+                  <span className="sr-only">Sort advisories</span>
+                  <select
+                    value={sort}
+                    onChange={(event) => {
+                      setSort(event.target.value as AdvisorySort);
+                      setLimit(pageSize);
+                    }}
+                    className="h-9 appearance-none rounded-sm border border-line bg-surface px-3 pr-8 text-[0.78rem] font-medium text-muted-strong outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-100 dark:bg-white/[0.03] dark:focus:border-brand-500/60 dark:focus:ring-brand-500/20"
+                  >
+                    {sortOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        Sort: {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
 
                 <label>
                   <span className="sr-only">Filter by workflow state</span>

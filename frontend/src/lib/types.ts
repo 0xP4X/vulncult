@@ -370,8 +370,11 @@ export interface AdvisoryList {
   results: AdvisorySummary[];
 }
 
+export type AdvisorySort = 'newest' | 'oldest' | 'cvss' | 'epss' | 'severity' | 'exploited';
+
 export interface AdvisoryQuery {
   q?: string;
+  sort?: AdvisorySort;
   severity?: string;
   status?: string;
   known_exploited?: boolean;
