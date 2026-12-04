@@ -721,6 +721,8 @@ class CatalogueSync(models.Model):
 
     started_at = models.DateTimeField(default=timezone.now, db_index=True)
     finished_at = models.DateTimeField(null=True, blank=True)
+    # Updated every minute while the sync runs; recovery treats a silent row as dead.
+    heartbeat_at = models.DateTimeField(null=True, blank=True)
     status = models.CharField(
         max_length=16, choices=Status.choices, default=Status.RUNNING, db_index=True
     )

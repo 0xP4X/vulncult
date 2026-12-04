@@ -87,9 +87,9 @@ export function IntelligencePage() {
       detail: 'CISA KEV listed',
     },
     {
-      label: 'With checks',
-      value: stats ? stats.with_checks.toLocaleString() : '—',
-      detail: 'Automated detection',
+      label: 'Detectable by version',
+      value: stats ? (stats.version_detectable ?? stats.with_checks).toLocaleString() : '—',
+      detail: 'Possible, not proven',
     },
     {
       label: 'Validated',
@@ -118,7 +118,8 @@ export function IntelligencePage() {
         <Container className="grid gap-6 py-6 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-center">
           <CoverageLadder
             total={stats?.total ?? 0}
-            withChecks={stats?.with_checks ?? 0}
+            versionDetectable={stats?.version_detectable ?? 0}
+            proofChecks={stats?.proof_checks ?? 0}
             verified={stats?.lab_verified ?? 0}
           />
           <button
@@ -144,6 +145,11 @@ export function IntelligencePage() {
               <span className="mt-1 block text-[0.75rem] text-muted-strong">
                 {knownExploited ? 'Showing known exploited only' : 'Known exploited (CISA KEV)'}
               </span>
+              {stats?.kev_detectable !== undefined ? (
+                <span className="mt-0.5 block text-[0.7rem] text-muted">
+                  {stats.kev_detectable.toLocaleString()} detectable by VulnCult
+                </span>
+              ) : null}
             </span>
           </button>
         </Container>
@@ -421,12 +427,23 @@ function CvssMeter({ score, severity }: { score: number | string | null; severit
   );
 }
 
-/** Catalogued → has a detection check → verified in the lab. */
-function CoverageLadder({ total, withChecks, verified }: { total: number; withChecks: number; verified: number }) {
+/** Catalogued → detectable by version → provable by a safe check → verified in the lab. */
+function CoverageLadder({
+  total,
+  versionDetectable,
+  proofChecks,
+  verified,
+}: {
+  total: number;
+  versionDetectable: number;
+  proofChecks: number;
+  verified: number;
+}) {
   const rungs = [
-    { label: 'Catalogued', detail: 'NVD metadata, EPSS and KEV enrichment', value: total },
-    { label: 'Has a detection check', detail: 'VulnCult can test for it', value: withChecks },
-    { label: 'Lab verified', detail: 'Proven against a controlled target', value: verified },
+    { label: 'Catalogued', detail: 'NVD, OSV, CISA KEV and FIRST EPSS', value: total },
+    { label: 'Detectable by version', detail: 'Flagged as possible when a scan sees an affected version', value: versionDetectable },
+    { label: 'Provable by a safe check', detail: 'A proof template can confirm it', value: proofChecks },
+    { label: 'Lab verified', detail: 'Proof confirmed against a controlled target', value: verified },
   ];
   return (
     <div>
@@ -443,7 +460,7 @@ function CoverageLadder({ total, withChecks, verified }: { total: number; withCh
               <span className="h-2.5 overflow-hidden rounded-full bg-surface-soft">
                 <span
                   className="block h-full rounded-full"
-                  style={{ width: `${Math.max(rung.value ? 1.5 : 0, pct)}%`, background: ['var(--brand-300)', 'var(--brand-400)', 'var(--brand-600)'][i] }}
+                  style={{ width: `${Math.max(rung.value ? 1.5 : 0, pct)}%`, background: ['var(--brand-300)', 'var(--brand-400)', 'var(--brand-500)', 'var(--brand-600)'][i] }}
                 />
               </span>
               <span className="text-right text-[0.8rem] font-semibold tabular-nums text-ink">{rung.value.toLocaleString()}</span>

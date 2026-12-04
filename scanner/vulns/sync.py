@@ -10,6 +10,7 @@ callable, where ``options`` may hold ``params``, ``json`` (a POST body) and
 from __future__ import annotations
 
 import gzip
+import logging
 import json
 import os
 from datetime import datetime
@@ -27,6 +28,8 @@ from scanner.vulns.nvd_source import NVD_PAGE_SIZE, NVD_URL, cpe_matches, cpe_pa
 from scanner.vulns.osv_source import OSV_URL, sync_osv
 from scanner.vulns.products import PRODUCTS
 from scanner.vulns.store import Fetch, summarize_problems
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     "EPSS_URL", "KEV_URL", "NVD_URL", "OSV_URL", "SOURCES",
@@ -133,6 +136,36 @@ def _known_exploited() -> set[str]:
     return set(Advisory.objects.filter(known_exploited=True).values_list("cve_id", flat=True))
 
 
+def _start_heartbeat(pk: int, interval: float) -> Callable[[], None]:
+    """Touch the row's heartbeat every ``interval`` seconds until the returned stop() is called."""
+    import threading
+
+    from django.db import connection
+
+    stop = threading.Event()
+
+    def beat() -> None:
+        try:
+            while not stop.wait(interval):
+                try:
+                    CatalogueSync.objects.filter(pk=pk, status=CatalogueSync.Status.RUNNING).update(
+                        heartbeat_at=timezone.now()
+                    )
+                except Exception:  # a missed beat is harmless; the next one retries
+                    logger.debug("catalogue heartbeat failed", exc_info=True)
+        finally:
+            connection.close()
+
+    thread = threading.Thread(target=beat, name=f"catalogue-heartbeat-{pk}", daemon=True)
+    thread.start()
+
+    def stop_heartbeat() -> None:
+        stop.set()
+        thread.join(timeout=5)
+
+    return stop_heartbeat
+
+
 def sync_catalogue(
     *,
     fetch: Fetch = http_fetch,
@@ -140,6 +173,7 @@ def sync_catalogue(
     sources: Iterable[str] | None = None,
     request_delay: float | None = None,
     on_start: Callable[[CatalogueSync], None] | None = None,
+    heartbeat_interval: float = 60.0,
 ) -> CatalogueSync:
     """Run the sources in order NVD, OSV, KEV, NVD enrichment, EPSS; return the saved sync row.
 
@@ -156,9 +190,12 @@ def sync_catalogue(
         request_delay = (0.6 if os.environ.get("VV_NVD_API_KEY") else 6.0) if live else 0.0
 
     kev_before, epss_before = _known_exploited(), _epss_high()
-    sync = CatalogueSync.objects.create(status=CatalogueSync.Status.RUNNING, counts={}, errors={})
+    sync = CatalogueSync.objects.create(
+        status=CatalogueSync.Status.RUNNING, counts={}, errors={}, heartbeat_at=timezone.now()
+    )
     if on_start is not None:
         on_start(sync)
+    stop_heartbeat = _start_heartbeat(sync.pk, heartbeat_interval)
 
     def run_nvd() -> int:
         result = sync_nvd(fetch, since, request_delay)
@@ -223,6 +260,7 @@ def sync_catalogue(
         sync.status = CatalogueSync.Status.PARTIAL
     sync.finished_at = timezone.now()
     sync.save(update_fields=["counts", "errors", "status", "finished_at"])
+    stop_heartbeat()
     return sync
 
 

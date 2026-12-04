@@ -163,7 +163,9 @@ class RestartRecoveryTests(TestCase):
         self.assertEqual(DailyTaskRun.objects.filter(day=self.day).count(), 1)
 
     def test_fresh_running_row_is_left_alone(self):
+        # Running for an hour but still beating: alive, however long it takes.
         row = self._killed_run(timedelta(hours=1))
+        CatalogueSync.objects.filter(pk=row.pk).update(heartbeat_at=self.now - timedelta(minutes=1))
         self.assertFalse(daily.run_daily_tasks(now=self.now, background=False))
         row.refresh_from_db()
         self.assertEqual(row.status, "running")
@@ -171,8 +173,9 @@ class RestartRecoveryTests(TestCase):
 
     def test_fresh_row_goes_stale_later_and_the_day_still_runs(self):
         row = self._killed_run(timedelta(hours=1))
+        CatalogueSync.objects.filter(pk=row.pk).update(heartbeat_at=self.now - timedelta(minutes=1))
         self.assertFalse(daily.run_daily_tasks(now=self.now, background=False))
-        later = self.now + timedelta(hours=2, minutes=1)
+        later = self.now + timedelta(minutes=16)  # heartbeat silent for 15+ minutes
         with self.assertLogs("scanner.daily", "WARNING"):
             self.assertTrue(daily.run_daily_tasks(now=later, background=False))
         row.refresh_from_db()

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from functools import lru_cache
+
 import hashlib
 import json
 import logging
@@ -117,6 +119,39 @@ def require_same_origin(view: Callable) -> Callable:
     return wrapper
 
 
+@lru_cache(maxsize=1)
+def _template_cves() -> frozenset[str]:
+    """CVE ids that a shipped proof-of-concept template can confirm."""
+    from scanner.exploit_templates import load_templates
+
+    cves = set()
+    for template in load_templates():
+        cve = str((template.metadata or {}).get("cve") or (template.info or {}).get("cve") or "").strip().upper()
+        if cve.startswith("CVE-"):
+            cves.add(cve)
+    return frozenset(cves)
+
+
+def _coverage_aggregates() -> dict:
+    """Aggregate expressions for what VulnCult can test, computed from the data itself.
+
+    version_detectable: CVEs with version ranges for software VulnCult fingerprints
+    (reported as possible, not proven). proof_checks: CVEs a safe template can
+    confirm. with_checks: any of those, or an advisory linked to a check id.
+    kev_detectable: known-exploited CVEs among with_checks. All in one query.
+    """
+    proof = Q(cve_id__in=_template_cves())
+    ranged = Q(ranges__isnull=False)
+    linked = ~Q(check_id="")
+    detectable = ranged | proof | linked
+    return {
+        "version_detectable": Count("pk", filter=ranged, distinct=True),
+        "proof_checks": Count("pk", filter=proof, distinct=True),
+        "with_checks": Count("pk", filter=detectable, distinct=True),
+        "kev_detectable": Count("pk", filter=Q(known_exploited=True) & (ranged | proof), distinct=True),
+    }
+
+
 ADVISORY_SORTS = ("newest", "oldest", "cvss", "epss", "severity", "exploited")
 _SEVERITY_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1}
 
@@ -201,11 +236,11 @@ def advisories(request: HttpRequest) -> JsonResponse:
     total = queryset.count()
     rows = queryset[offset : offset + limit]
     aggregates = Advisory.objects.aggregate(
-        total=Count("cve_id"),
-        known_exploited=Count("cve_id", filter=Q(known_exploited=True)),
-        with_checks=Count("check_id", filter=~Q(check_id="")),
-        check_ready=Count("cve_id", filter=Q(status=Advisory.Status.CHECK_READY)),
-        lab_verified=Count("cve_id", filter=Q(status=Advisory.Status.LAB_VERIFIED)),
+        total=Count("pk", distinct=True),
+        kev_total=Count("pk", filter=Q(known_exploited=True), distinct=True),
+        check_ready=Count("pk", filter=Q(status=Advisory.Status.CHECK_READY), distinct=True),
+        lab_verified=Count("pk", filter=Q(status=Advisory.Status.LAB_VERIFIED), distinct=True),
+        **_coverage_aggregates(),
     )
     severity_counts = {
         row["severity"]: row["count"]
@@ -218,8 +253,11 @@ def advisories(request: HttpRequest) -> JsonResponse:
             "offset": offset,
             "stats": {
                 "total": aggregates["total"],
-                "known_exploited": aggregates["known_exploited"],
+                "known_exploited": aggregates["kev_total"],
                 "with_checks": aggregates["with_checks"],
+                "version_detectable": aggregates["version_detectable"],
+                "proof_checks": aggregates["proof_checks"],
+                "kev_detectable": aggregates["kev_detectable"],
                 "check_ready": aggregates["check_ready"],
                 "lab_verified": aggregates["lab_verified"],
                 "severity_counts": severity_counts,

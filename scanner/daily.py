@@ -18,6 +18,8 @@ import logging
 import threading
 from datetime import datetime, timedelta, timezone as dt_timezone
 
+from django.db.models.functions import Coalesce
+
 from django.db import close_old_connections, connections, transaction
 from django.utils import timezone
 
@@ -29,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 TASK_NAME = "vuln_catalogue"
 FULL_NVD_WEEKDAY = 6  # Sunday (UTC): re-read NVD in full so withdrawn ranges are pruned
-STALE_RUNNING_AFTER = timedelta(hours=3)
+STALE_RUNNING_AFTER = timedelta(minutes=15)  # with no heartbeat for this long, the run is dead
 INTERRUPTED = "interrupted (worker restarted)"
 
 _in_flight = threading.Lock()
@@ -80,9 +82,9 @@ def recover_interrupted(*, now: datetime, day) -> None:
     """
     global _recovered
     failed = 0
-    for row in CatalogueSync.objects.filter(
-        status=CatalogueSync.Status.RUNNING, started_at__lt=now - STALE_RUNNING_AFTER
-    ):
+    for row in CatalogueSync.objects.filter(status=CatalogueSync.Status.RUNNING).annotate(
+        last_seen=Coalesce("heartbeat_at", "started_at")
+    ).filter(last_seen__lt=now - STALE_RUNNING_AFTER):
         _mark_failed(row, INTERRUPTED)
         failed += 1
     if failed:

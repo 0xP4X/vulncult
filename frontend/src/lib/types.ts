@@ -357,6 +357,12 @@ export interface AdvisoryStats {
   total: number;
   known_exploited: number;
   with_checks: number;
+  /** CVEs with version ranges for software VulnCult fingerprints (possible, not proven). */
+  version_detectable?: number;
+  /** CVEs a safe proof-of-concept template can confirm. */
+  proof_checks?: number;
+  /** Known-exploited CVEs VulnCult can detect by version or proof. */
+  kev_detectable?: number;
   check_ready: number;
   lab_verified: number;
   severity_counts: Partial<Record<AdvisorySeverity, number>>;
