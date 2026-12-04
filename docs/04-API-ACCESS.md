@@ -1,8 +1,8 @@
 # API access
 
-API keys are included with VulnCult Business and Enterprise subscriptions. The free Standard plan includes scanning and a report preview, but not API keys or full report exports.
+API keys are included with VulnCult Business and Enterprise subscriptions. The Free plan includes one limited scan per day and a report preview, but not API keys or full report exports.
 
-| Capability | Standard | Business | Enterprise |
+| Capability | Free | Business | Enterprise |
 | --- | --- | --- | --- |
 | Report preview | Yes | Yes | Yes |
 | Full findings, evidence and remediation | No | Yes | Yes |
@@ -38,7 +38,7 @@ Signed-in subscribers can queue assessments from **Account → New assessment**.
 
 ```bash
 export VULNCULT_API_KEY='vc_live_...'
-curl -s https://vulncult.com/api/v1/usage \
+curl -s https://vulncult.fly.dev/api/v1/usage \
   -H "Authorization: Bearer $VULNCULT_API_KEY"
 ```
 
@@ -66,7 +66,7 @@ Each key carries its own monthly counter. The account page and `/api/v1/usage` s
 
 Business is billed monthly through Paystack. Prices and included limits are shown at checkout. The account page shows the current plan, renewal date, API usage and active keys.
 
-Cancel from the account page. VulnCult asks Paystack to disable the subscription; once confirmed, the local subscription is marked canceled and paid features, including API access, stop. Cancellation does not automatically refund fees already paid. Account deletion is blocked with `cancellation_unavailable` if an active Paystack subscription cannot be canceled first.
+Cancel from the account page. VulnCult asks Paystack to disable renewal; paid features, including API access, continue until the end of the paid period and then stop. A scheduled cancellation can be resumed from the account page before the period ends. Cancellation does not automatically refund fees already paid. Account deletion is blocked with `cancellation_unavailable` if an active Paystack subscription cannot be canceled first.
 
 If a renewal payment fails, the subscription becomes `past_due` rather than immediately losing access. Paid features continue for the configured grace period (`VV_BILLING_GRACE_DAYS`, default `3`) from the paid period end. Payment management and cancellation remain available during and after grace so the account can be repaired or closed without leaving a Paystack subscription running. Starting a new checkout is blocked with `past_due` until the existing subscription is resolved.
 
@@ -74,26 +74,35 @@ If automatic cancellation is unavailable because Paystack has not supplied the r
 
 ## MCP and Claude Code
 
-The same API key powers the local MCP server and Claude Code plugin. Install the
-MCP SDK and launch the plugin from the repository:
+The same API key powers the hosted MCP endpoint, the local MCP server and the
+Claude Code plugin. The hosted service exposes Streamable HTTP MCP at
+`https://vulncult.fly.dev/mcp`:
+
+```bash
+claude mcp add --transport http vulncult https://vulncult.fly.dev/mcp \
+  --header "Authorization: Bearer $VULNCULT_API_KEY"
+```
+
+`vulncult mcp setup` prints the same command. To run the server locally over
+stdio instead, install the MCP SDK and launch the plugin from the repository:
 
 ```bash
 python3 -m pip install -r claude-plugin/server/requirements.txt
 claude --plugin-dir /absolute/path/to/vulncult/claude-plugin
 ```
 
-Use the base URL of your running instance, such as
-`http://127.0.0.1:8099`, and a key with `assess` and `reports` scopes. The plugin
-provides `/vulncult:assess`, `/vulncult:triage` and `/vulncult:verify-fix`, and
-MCP tools for scans, briefs, comparisons, advisories and usage. Scans require
-explicit authorization and an authorization reference.
+Use the base URL of the VulnCult instance, such as `https://vulncult.fly.dev`
+or `http://127.0.0.1:8099` for a local one, and a key with `assess` and
+`reports` scopes. The plugin provides `/vulncult:status`, `/vulncult:assess`,
+`/vulncult:triage`, `/vulncult:verify-fix`, `/vulncult:proof` and
+`/vulncult:compliance`, and MCP tools for scans, grades, briefs, comparisons,
+signed proof, advisories, exposure and usage. Scans require explicit
+authorization and an authorization reference.
 
-The default server is local and uses stdio. It sends compact deterministic
-output, not raw response evidence. Self-hosted deployments can instead enable the
-Streamable HTTP endpoint by setting `VV_MCP_REMOTE=1`; clients then connect to
-`https://your-host/mcp` with the same key in an `Authorization: Bearer` header.
-Terminate TLS in front of the service. See [06-AI-AND-MCP.md](06-AI-AND-MCP.md)
-for setup and the security model.
+Both transports send compact deterministic output, not raw response evidence.
+Self-hosted deployments enable the Streamable HTTP endpoint with
+`VV_MCP_REMOTE=1`; terminate TLS in front of the service. See
+[AI and MCP integration](06-AI-AND-MCP.md) for setup and the security model.
 
 ## Key lifecycle
 

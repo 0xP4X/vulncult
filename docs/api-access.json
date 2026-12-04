@@ -3,20 +3,20 @@
   "title": "API access",
   "category": "API",
   "order": 50,
-  "summary": "API keys are included with VulnCult Business and Enterprise subscriptions. The free Standard plan includes scanning and a report preview, but not API keys or full report exports.",
+  "summary": "API keys are included with VulnCult Business and Enterprise subscriptions. The Free plan includes one limited scan per day and a report preview, but not API keys or full report exports.",
   "sections": [
     {
       "heading": null,
       "blocks": [
         {
           "type": "paragraph",
-          "html": "API keys are included with VulnCult Business and Enterprise subscriptions. The free Standard plan includes scanning and a report preview, but not API keys or full report exports."
+          "html": "API keys are included with VulnCult Business and Enterprise subscriptions. The Free plan includes one limited scan per day and a report preview, but not API keys or full report exports."
         },
         {
           "type": "table",
           "head": [
             "Capability",
-            "Standard",
+            "Free",
             "Business",
             "Enterprise"
           ],
@@ -109,7 +109,7 @@
         {
           "type": "code",
           "language": "bash",
-          "code": "export VULNCULT_API_KEY='vc_live_...'\ncurl -s https://vulncult.com/api/v1/usage \\\n  -H \"Authorization: Bearer $VULNCULT_API_KEY\""
+          "code": "export VULNCULT_API_KEY='vc_live_...'\ncurl -s https://vulncult.fly.dev/api/v1/usage \\\n  -H \"Authorization: Bearer $VULNCULT_API_KEY\""
         },
         {
           "type": "paragraph",
@@ -166,7 +166,7 @@
         },
         {
           "type": "paragraph",
-          "html": "Cancel from the account page. VulnCult asks Paystack to disable the subscription; once confirmed, the local subscription is marked canceled and paid features, including API access, stop. Cancellation does not automatically refund fees already paid. Account deletion is blocked with <code>cancellation_unavailable</code> if an active Paystack subscription cannot be canceled first."
+          "html": "Cancel from the account page. VulnCult asks Paystack to disable renewal; paid features, including API access, continue until the end of the paid period and then stop. A scheduled cancellation can be resumed from the account page before the period ends. Cancellation does not automatically refund fees already paid. Account deletion is blocked with <code>cancellation_unavailable</code> if an active Paystack subscription cannot be canceled first."
         },
         {
           "type": "paragraph",
@@ -183,7 +183,16 @@
       "blocks": [
         {
           "type": "paragraph",
-          "html": "The same API key powers the local MCP server and Claude Code plugin. Install the MCP SDK and launch the plugin from the repository:"
+          "html": "The same API key powers the hosted MCP endpoint, the local MCP server and the Claude Code plugin. The hosted service exposes Streamable HTTP MCP at <code>https://vulncult.fly.dev/mcp</code>:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "claude mcp add --transport http vulncult https://vulncult.fly.dev/mcp \\\n  --header \"Authorization: Bearer $VULNCULT_API_KEY\""
+        },
+        {
+          "type": "paragraph",
+          "html": "<code>vulncult mcp setup</code> prints the same command. To run the server locally over stdio instead, install the MCP SDK and launch the plugin from the repository:"
         },
         {
           "type": "code",
@@ -192,11 +201,11 @@
         },
         {
           "type": "paragraph",
-          "html": "Use the base URL of your running instance, such as <code>http://127.0.0.1:8099</code>, and a key with <code>assess</code> and <code>reports</code> scopes. The plugin provides <code>/vulncult:assess</code>, <code>/vulncult:triage</code> and <code>/vulncult:verify-fix</code>, and MCP tools for scans, briefs, comparisons, advisories and usage. Scans require explicit authorization and an authorization reference."
+          "html": "Use the base URL of the VulnCult instance, such as <code>https://vulncult.fly.dev</code> or <code>http://127.0.0.1:8099</code> for a local one, and a key with <code>assess</code> and <code>reports</code> scopes. The plugin provides <code>/vulncult:status</code>, <code>/vulncult:assess</code>, <code>/vulncult:triage</code>, <code>/vulncult:verify-fix</code>, <code>/vulncult:proof</code> and <code>/vulncult:compliance</code>, and MCP tools for scans, grades, briefs, comparisons, signed proof, advisories, exposure and usage. Scans require explicit authorization and an authorization reference."
         },
         {
           "type": "paragraph",
-          "html": "The default server is local and uses stdio. It sends compact deterministic output, not raw response evidence. Self-hosted deployments can instead enable the Streamable HTTP endpoint by setting <code>VV_MCP_REMOTE=1</code>; clients then connect to <code>https://your-host/mcp</code> with the same key in an <code>Authorization: Bearer</code> header. Terminate TLS in front of the service. See <a href=\"/docs/ai-and-mcp\">AI and MCP integration</a> for setup and the security model."
+          "html": "Both transports send compact deterministic output, not raw response evidence. Self-hosted deployments enable the Streamable HTTP endpoint with <code>VV_MCP_REMOTE=1</code>; terminate TLS in front of the service. See <a href=\"/docs/ai-and-mcp\">AI and MCP integration</a> for setup and the security model."
         }
       ]
     },

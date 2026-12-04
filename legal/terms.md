@@ -45,7 +45,7 @@ Fees are non-refundable except where required by law or expressly stated in an o
 
 ## 5. Free and early-access plans
 
-Free, trial, preview, beta, or early-access features are provided for evaluation and may change or be withdrawn. The free Standard plan provides a limited report preview and does not include full evidence, exports or API access. Paid report detail and API access require an active subscription. Unless an order form says otherwise, free features are provided without service-level commitments. Figures shown in the Service reflect recorded activity.
+Free, trial, preview, beta, or early-access features are provided for evaluation and may change or be withdrawn. The Free plan provides a limited report preview and does not include full evidence, exports or API access. Paid report detail and API access require an active subscription. Unless an order form says otherwise, free features are provided without service-level commitments. Figures shown in the Service reflect recorded activity.
 
 ## 6. Acceptable conduct
 
