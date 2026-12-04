@@ -81,11 +81,15 @@ export function ModuleResults({
   }));
 
   return (
-    <div className="grid items-center gap-6 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
-      <div role="img" aria-label={`${modules.length} modules: ${withIssues.length} with findings, ${passed} passed, ${neutral} informational`}>
+    <div className="grid items-center gap-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,13rem)]">
+      <div
+        className="sm:order-2"
+        role="img"
+        aria-label={`${modules.length} modules: ${withIssues.length} with findings, ${passed} passed, ${neutral} informational`}
+      >
         <ModuleRing nodes={nodes} className="mx-auto max-w-[13rem]" />
       </div>
-      <div className="min-w-0">
+      <div className="min-w-0 sm:order-1">
         <p className="text-[0.85rem] font-semibold text-ink">
           {modules.length} {modules.length === 1 ? 'module' : 'modules'} ran
         </p>
