@@ -96,6 +96,97 @@ def nvd_ranges(affected: Iterable[dict]) -> tuple[list[dict], int]:
     return ranges, unbounded
 
 
+def cpe_affected(cve: dict) -> list[dict]:
+    """CPE-match entries of an NVD record, in ``nvd_ranges``' input shape.
+
+    Read straight from ``configurations``: ``parse_cve`` prefers the CVE 5
+    ``affected`` block when a record has one, which drops these.
+    """
+    return [
+        {
+            "criteria": str(match.get("criteria") or ""),
+            "vulnerable": bool(match.get("vulnerable")),
+            "version_start_including": str(match.get("versionStartIncluding") or ""),
+            "version_start_excluding": str(match.get("versionStartExcluding") or ""),
+            "version_end_including": str(match.get("versionEndIncluding") or ""),
+            "version_end_excluding": str(match.get("versionEndExcluding") or ""),
+        }
+        for match in cpe_matches(cve)
+    ]
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", (text or "").lower()).strip("_")
+
+
+# Registry lookups for CVE 5 vendor/product names: an exact "vendor:product"
+# CPE pair after normalising, or the product's display name.
+_BY_PAIR = {f"{_norm(c.split(':')[0])}:{_norm(c.split(':')[1])}": p for p in PRODUCTS.values() for c in p.cpes if ":" in c}
+_BY_NAME = {_norm(p.name): p for p in PRODUCTS.values()}
+_OPEN = {"", "0", "*", "-", "n/a", "unspecified"}
+
+
+def _cve5_product(vendor: str, product: str):
+    return _BY_PAIR.get(f"{_norm(vendor)}:{_norm(product)}") or _BY_NAME.get(_norm(product))
+
+
+def cve5_ranges(affected: Iterable[dict]) -> tuple[list[dict], int]:
+    """Registry ranges from CVE 5 ``affected`` entries (vendor, product, versions).
+
+    Only ``status: affected`` with a non-git version scheme count. ``version``
+    is the inclusive start (open when 0/*), ``lessThan`` the exclusive end and
+    fix, ``lessThanOrEqual`` the inclusive end; a bare version is that version
+    alone. Entries with neither bound would match everything and are skipped.
+    """
+    ranges: list[dict] = []
+    unbounded = 0
+    for item in affected:
+        if not isinstance(item, dict) or str(item.get("status") or "").lower() != "affected":
+            continue
+        if str(item.get("version_type") or "").lower() == "git":
+            continue
+        product = _cve5_product(str(item.get("vendor") or ""), str(item.get("product") or ""))
+        if product is None:
+            continue
+        version = str(item.get("version") or "").strip()
+        less_than = str(item.get("less_than") or "").strip()
+        less_equal = str(item.get("less_than_or_equal") or "").strip()
+        start = "" if version.lower() in _OPEN else version
+        if less_than and less_than != "*":
+            end, end_inc, fixed = less_than, False, less_than
+        elif less_equal and less_equal != "*":
+            end, end_inc, fixed = less_equal, True, ""
+        elif start:
+            end, end_inc, fixed = start, True, ""
+        else:
+            end, end_inc, fixed = "", False, ""
+        if not start and not end:
+            unbounded += 1
+            continue
+        if not all(fits_version(value) for value in (start, end, fixed)):
+            continue
+        ranges.append(
+            dict(
+                product_key=product.key,
+                version_start=start,
+                start_inclusive=True,
+                version_end=end,
+                end_inclusive=end_inc,
+                fixed_version=fixed,
+            )
+        )
+    return ranges, unbounded
+
+
+def cve_ranges(cve: dict, parsed_affected: Iterable[dict]) -> tuple[list[dict], int]:
+    """Ranges for one NVD record: CPE configurations first, CVE 5 data otherwise."""
+    ranges, unbounded = nvd_ranges(cpe_affected(cve))
+    if ranges:
+        return ranges, unbounded
+    fallback, more = cve5_ranges(parsed_affected)
+    return fallback, unbounded + more
+
+
 def _store_nvd(item: dict, result: NvdResult) -> bool:
     cve = item.get("cve") or {}
     if str(cve.get("vulnStatus") or "").lower() == "rejected":
@@ -105,7 +196,7 @@ def _store_nvd(item: dict, result: NvdResult) -> bool:
     if parsed is None or len(parsed["cve_id"]) > 32:
         return False
     parsed = _normalize_entry(parsed)
-    ranges, unbounded = nvd_ranges(parsed["affected"])
+    ranges, unbounded = cve_ranges(cve, parsed["affected"])
     result.unbounded_skipped += unbounded
     values = {
         "title": parsed["title"][:512],

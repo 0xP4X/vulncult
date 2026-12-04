@@ -58,6 +58,10 @@ def database_config(
             "PORT": port,
             "CONN_MAX_AGE": max(0, int(conn_max_age)),
             "CONN_HEALTH_CHECKS": True,
+            # Connection poolers in transaction mode (e.g. a hosted Postgres pooler)
+            # can't keep a server-side cursor alive across statements, so
+            # QuerySet.iterator() must fetch client-side.
+            "DISABLE_SERVER_SIDE_CURSORS": True,
             "OPTIONS": options,
         }
 

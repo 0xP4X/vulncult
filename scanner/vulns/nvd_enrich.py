@@ -26,7 +26,7 @@ from django.utils.dateparse import parse_datetime
 from scanner.management.commands.import_nvd_cves import _normalize_entry
 from scanner.models import Advisory
 from scanner.nvd import parse_cve
-from scanner.vulns.nvd_source import NVD_URL, nvd_ranges
+from scanner.vulns.nvd_source import NVD_URL, cve_ranges
 from scanner.vulns.store import (
     BREAKER_MESSAGE,
     MAX_CONSECUTIVE_FAILURES,
@@ -141,7 +141,7 @@ def _apply(advisory: Advisory, item: dict) -> bool:
         # known_exploited stays with the KEV source, the authoritative list.
         advisory.raw = {**parsed["raw"], MARKER: _marker(missing=False)}
         advisory.save()
-        ranges, _ = nvd_ranges(parsed["affected"])
+        ranges, _ = cve_ranges(item.get("cve") or {}, parsed["affected"])
         if ranges:  # only CPEs of registry products; never prunes other ranges
             replace_ranges(advisory, "nvd", {r["product_key"] for r in ranges}, ranges)
     return scored
