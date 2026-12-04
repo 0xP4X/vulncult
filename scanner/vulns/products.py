@@ -2,8 +2,8 @@
 
 Each product names its NVD CPE ``vendor:product`` pairs (as they appear in
 ``cpe:2.3:<part>:<vendor>:<product>:...``) and, for packaged software, its
-OSV ``(ecosystem, package)`` pairs. The list targets what is common on the
-external attack surface of banks, fintechs and SMBs in Ghana and Nigeria.
+OSV ``(ecosystem, package)`` pairs. The list targets software common on the
+external attack surface of banks, fintechs and SMBs.
 """
 from __future__ import annotations
 
