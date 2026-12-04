@@ -102,7 +102,7 @@ export function CheckoutPage() {
   const checkout = account.checkout;
   const available = checkout.available;
   const copy = unavailableCopy(checkout.reason);
-  const price = checkout.price || 'GH₵29';
+  const price = checkout.price || '$29';
 
   return (
     <section className="py-10 sm:py-14">
@@ -130,7 +130,7 @@ export function CheckoutPage() {
                     className="mt-0.5 h-4 w-4 rounded-sm border-line text-brand-500 focus:ring-brand-500"
                   />
                   <span>
-                    I authorize VulnCult to charge {price} {checkout.currency || 'GHS'} now and monthly until I cancel.
+                    I authorize VulnCult to charge {price} {checkout.currency || 'USD'} now and monthly until I cancel.
                     I can cancel from Billing at any time; access continues through the paid period.
                   </span>
                 </label>

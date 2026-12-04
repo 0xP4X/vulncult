@@ -31,7 +31,7 @@ export const fallbackPlans: Plan[] = [
     slug: 'business',
     name: 'Business',
     description: 'Full assessments for teams shipping production software.',
-    price: 'GH₵29',
+    price: '$29',
     cadence: '/ month',
     features: [
       'Full assessments without daily limits',

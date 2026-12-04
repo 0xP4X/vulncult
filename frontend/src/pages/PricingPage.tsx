@@ -143,7 +143,7 @@ export function PricingPage() {
                 <tr>
                   <th className="px-4 py-2">Feature</th>
                   <th className="px-4 py-2">Free</th>
-                  <th className="px-4 py-2 text-ink">Business, {businessPlan?.price ?? 'GH₵29'}</th>
+                  <th className="px-4 py-2 text-ink">Business, {businessPlan?.price ?? '$29'}</th>
                   <th className="px-4 py-2">Enterprise</th>
                 </tr>
               </thead>
