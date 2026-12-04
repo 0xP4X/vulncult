@@ -21,14 +21,14 @@
           "type": "list",
           "ordered": false,
           "items": [
-            "<strong>Assesses the external surface.</strong> 27 modules across web policy, transport, exposure, edge, email and runtime, from security headers, cookies, CORS and CSP to TLS, sensitive files, API discovery, email authentication and the PHP2Shell runtime issue. See the <a href=\"/docs/module-reference\">module reference</a>.",
+            "<strong>Assesses the external surface.</strong> 43 modules across web policy, transport, exposure, edge, email, runtime, network, active testing, AI-generated-code risks and known vulnerabilities, from security headers, cookies, CORS and CSP to TLS, sensitive files, API discovery, email authentication, port and service detection and CVE matching. See the <a href=\"/docs/module-reference\">module reference</a>.",
             "<strong>Requires authorization.</strong> Every assessment includes an explicit authorization attestation. Targets must resolve inside the service's approved assessment scope before a request is sent.",
             "<strong>Records evidence.</strong> Each result describes what was observed, how confident the check is, the recommended action and the limits of the conclusion.",
             "<strong>Produces portable reports.</strong> Reports are available as JSON for ticketing, audit trails and downstream automation.",
             "<strong>Ranks the next actions.</strong> A deterministic orchestration plan groups findings by priority, identifies coverage gaps and includes an evidence manifest.",
-            "<strong>Supports a documented API.</strong> Create an account, generate an API key and run assessments from your own systems. See <a href=\"/docs/api-access\">API access</a> and the <a href=\"/docs/api-reference\">API reference</a>.",
+            "<strong>Supports a documented API.</strong> Create an account, generate an API key and run assessments from your own systems. See <a href=\"/docs/api-access\">API access</a> and the <a href=\"/docs/api-reference\">API reference</a>. The <code>vulncult</code> command-line tool uses the same API; see the <a href=\"/docs/cli-reference\">CLI reference</a>.",
             "<strong>Produces deterministic briefs and change reviews.</strong> A compact brief restates recorded evidence, and a comparison shows resolved, new and regressed checks between two runs. See <a href=\"/docs/ai-and-mcp\">AI and MCP integration</a>.",
-            "<strong>Connects to Claude Code through MCP.</strong> The included stdio server, local plugin and opt-in Streamable HTTP endpoint expose scoped assessment and reporting tools without sending raw target evidence to the model."
+            "<strong>Connects to Claude Code through MCP.</strong> A hosted MCP endpoint at <code>https://vulncult.fly.dev/mcp</code>, plus a local stdio server and Claude Code plugin, expose scoped assessment and reporting tools without sending raw target evidence to the model."
           ]
         }
       ]
@@ -42,7 +42,7 @@
           "items": [
             "<strong>Authorize the target.</strong> Confirm that you own the system or have written permission to assess it.",
             "<strong>Choose a target and profile.</strong> Use the web console or the API. Profiles select a coherent set of modules.",
-            "<strong>Run the bounded checks.</strong> The service sends a limited number of observational requests. It does not modify the target or deliver exploit payloads.",
+            "<strong>Run the bounded checks.</strong> Passive by default: the service sends a limited number of observational requests. Active checks and safe proof-of-concept templates run only in the <code>active</code> and <code>comprehensive</code> profiles, after the authorization attestation, and never change or extract data.",
             "<strong>Review the evidence.</strong> The report separates failures, warnings, informational results and checks that could not be completed.",
             "<strong>Remediate and re-assess.</strong> Apply the recommendation, then run the assessment again to verify the change."
           ]

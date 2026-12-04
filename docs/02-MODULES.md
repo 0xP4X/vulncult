@@ -1,6 +1,6 @@
 # Module reference
 
-VulnCult includes 28 external assessment modules across web policy, transport, exposure, edge, email, runtime and known vulnerabilities. Each runs as part of a profile or can be selected directly through the API.
+VulnCult includes 43 assessment modules across web policy, transport, exposure, edge, email, runtime, network, active testing, AI-generated-code risks and known vulnerabilities. Each runs as part of a profile or can be selected directly through the API.
 
 | Module | ID | Category | Default severity |
 | --- | --- | --- | --- |
@@ -31,6 +31,21 @@ VulnCult includes 28 external assessment modules across web policy, transport, e
 | CDN & WAF hints | `cdn_waf` | Edge | Info |
 | Email authentication | `email_auth` | Email | Medium |
 | PHP2Shell CVEs | `php2shell` | Runtime | Critical |
+| Port scanning | `port_scan` | Network | High |
+| Service detection | `service_detection` | Network | High |
+| OS fingerprinting | `os_fingerprint` | Network | Medium |
+| DNS enumeration | `dns_enumeration` | Network | Medium |
+| Active exploit verification | `active_exploits` | Active | Critical |
+| Web vulnerability scanning | `web_vulns` | Active | Critical |
+| Exposed credentials | `secrets_exposure` | AI code | Critical |
+| Weak authentication patterns | `insecure_auth_patterns` | AI code | High |
+| Prototype pollution | `prototype_pollution` | AI code | High |
+| DOM clobbering | `dom_clobbering` | AI code | Medium |
+| JWT weaknesses | `jwt_issues` | AI code | High |
+| AI feature surface | `ai_feature_risks` | AI code | High |
+| Dependency manifests | `supply_chain_risks` | AI code | Medium |
+| Browser-only validation | `client_side_validation` | AI code | Medium |
+| Weak cryptography | `crypto_weaknesses` | AI code | High |
 | Known vulnerabilities | `known_vulns` | Vulnerabilities | High |
 
 ## Web modules
@@ -226,6 +241,52 @@ Customer scans remain observational. Active session/upload probes not sent to ex
 
 Version correlation records fixed releases, backport caveat, and residual session-filename plus LFI risk that patching does not remove.
 
+## Network modules
+
+### Port scanning — `port_scan`
+
+Connect-scans 38 common service ports (FTP, SSH, Telnet, SMTP, databases, remote desktop, Redis, the Docker API, Elasticsearch and others) on the address that passed the scope check, and flags risky services exposed to the internet.
+
+### Service detection — `service_detection`
+
+Identifies service versions, TLS certificates and HTTP titles on open ports.
+
+### OS fingerprinting — `os_fingerprint`
+
+Infers the operating system family from TCP/IP stack behaviour.
+
+### DNS enumeration — `dns_enumeration`
+
+Enumerates DNS records (A, AAAA, MX, NS, TXT, CNAME), checks whether zone transfer is allowed and looks for subdomains.
+
+## Active modules
+
+### Active exploit verification — `active_exploits`
+
+Runs safe proof-of-concept templates to confirm exploitability.
+
+### Web vulnerability scanning — `web_vulns`
+
+Sends non-destructive probes for SQL injection, XSS, path traversal, SSRF and remote code execution.
+
+Active modules run only in the `active` and `comprehensive` profiles, after the authorization attestation. Their probes never change or extract data. Run them only where you have permission for active testing.
+
+## AI-generated code modules
+
+Checks for risks common in front-end code produced with AI assistants. They inspect the files and JavaScript the site already serves to the browser.
+
+| Module | What it looks for |
+| --- | --- |
+| `secrets_exposure` | API keys, tokens and private keys in files the browser can fetch. |
+| `insecure_auth_patterns` | Tokens kept in browser storage, unprotected auth cookies, missing rate limiting. |
+| `prototype_pollution` | Prototype-pollution sinks in the JavaScript bundles the site ships. |
+| `dom_clobbering` | Element names that shadow built-in browser globals. |
+| `jwt_issues` | Exposed JSON Web Tokens using the `none` algorithm or lacking an expiry. |
+| `ai_feature_risks` | Exposed model endpoints and system prompts leaked to the client. |
+| `supply_chain_risks` | Publicly downloadable dependency manifests and risky patterns in them. |
+| `client_side_validation` | Forms whose only visible validation runs in the browser. |
+| `crypto_weaknesses` | Broken primitives such as MD5, SHA-1, RC4 and DES in shipped code. |
+
 ## Vulnerabilities module
 
 ### Known vulnerabilities — `known_vulns`
@@ -245,7 +306,7 @@ Accounts with the full report get an alert when a CVE matching a site's detected
 | Profile | Modules |
 | --- | --- |
 | `free` | `headers`, `cookies` |
-| `full` | Every module in the catalog |
+| `full` | Every module in the catalog (43) |
 | `web` | `headers`, `cookies`, `cookies_deep`, `cors`, `cors_deep`, `methods`, `methods_deep`, `disclosure`, `tech_fingerprint`, `listing`, `securitytxt`, `robots`, `api_discovery`, `infoleak`, `mixed_content`, `csp_deep`, `clickjacking`, `subresource`, `js_deps`, `cache_headers`, `known_vulns` |
 | `transport` | `tls`, `hsts_preload`, `redirects` |
 | `exposure` | `exposure`, `securitytxt`, `robots`, `api_discovery`, `infoleak`, `mixed_content` |
@@ -253,6 +314,10 @@ Accounts with the full report get an alert when a CVE matching a site's detected
 | `edge` | `cdn_waf` |
 | `infrastructure` | `tls`, `methods`, `disclosure`, `exposure`, `cdn_waf`, `known_vulns` |
 | `php` | `php2shell` |
+| `network` | `port_scan`, `service_detection`, `os_fingerprint`, `dns_enumeration` |
+| `ai_code` | `secrets_exposure`, `insecure_auth_patterns`, `prototype_pollution`, `dom_clobbering`, `jwt_issues`, `ai_feature_risks`, `supply_chain_risks`, `client_side_validation`, `crypto_weaknesses` |
+| `active` | `active_exploits`, `web_vulns`, `port_scan`, `service_detection` |
+| `comprehensive` | Every module in the catalog |
 
 Select a profile in the scanner or specify through the API. Unknown module IDs are rejected.
 
@@ -261,7 +326,7 @@ Select a profile in the scanner or specify through the API. Unknown module IDs a
 Every module follows the same rules:
 
 - Bounded request count and timeout
-- No exploit payloads against customer targets
+- Passive and observational by default; the `active_exploits` and `web_vulns` modules (profiles `active` and `comprehensive`) send safe, non-destructive probes and proof-of-concept templates only after the authorization attestation
 - No persistent writes or command execution against customer targets
 - Evidence and caveats stored with the result
 - Clear `pass`, `warn`, `fail`, or `unknown` status

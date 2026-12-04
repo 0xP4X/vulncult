@@ -304,7 +304,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "name": "Port scanning",
         "category": "Network",
         "severity": "high",
-        "description": "Scans top 1000 TCP ports for open services using async connect scans.",
+        "description": "Connect-scans 38 common service ports and flags risky exposed services such as databases, remote desktop and the Docker API.",
     },
     {
         "id": "service_detection",

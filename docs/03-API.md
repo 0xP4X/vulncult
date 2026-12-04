@@ -24,17 +24,23 @@ API keys carry scopes. The default key has:
 | `GET` | `/api/health` | No | Service status, profiles and module IDs |
 | `GET` | `/api/modules` | No | Module catalog and profile definitions |
 | `GET` | `/api/advisories` | No | Search the vulnerability intelligence catalog |
-| `GET` | `/api/advisories/<cve_id>` | No | Retrieve one advisory |
+| `GET` | `/api/advisories/<cve_id>` | No | Retrieve one advisory; signed-in accounts with the full report also get `my_sites` |
 | `POST` | `/api/v1/verify` | Key | Run an authorized assessment |
 | `GET` | `/api/v1/runs` | Key | List reports created by your account, newest first |
 | `GET` | `/api/v1/runs/<id>` | Key | Retrieve a report created by your account |
 | `GET` | `/api/v1/runs/<id>/brief` | Key | Retrieve a deterministic assessment brief |
 | `GET` | `/api/v1/runs/<id>/compare/<base-id>` | Key | Compare two runs for the same target |
+| `GET`, `POST` | `/api/v1/runs/<id>/receipt` | Key | Signed ledger receipt for a run (signed on request if it was not yet) |
+| `POST` | `/api/v1/runs/<id>/share` | Key | Create or return the public proof link |
+| `GET` | `/api/v1/advisories/<cve_id>/exposure` | Key | Your sites whose latest scan detected an affected version |
+| `GET` | `/api/v1/compliance` | Key | Compliance coverage matrix for your organization |
 | `GET` | `/api/v1/usage` | Key | Current key and monthly usage |
 | `GET` | `/api/docs` | No | List public documentation |
 | `GET` | `/api/docs/<name>` | No | Retrieve one document as rendered HTML |
 | `GET` | `/api/legal` | No | List legal and trust documents |
 | `GET` | `/api/legal/<slug>` | No | Retrieve one legal document as rendered HTML |
+| `GET` | `/api/ledger/keys`, `/api/ledger/checkpoints`, `/api/ledger/head` | No | Public signing keys, checkpoints and chain head of the security ledger |
+| `POST` | `/api/ledger/verify` | No | Verify a receipt; see [Verify a proof of assessment](/docs/verify-proof) |
 
 Account signup, sign-in, billing and key management use the website session at `/api/auth/*` and `/api/account/*`. Those routes are intended for the VulnCult web application, not for API-key clients. The signed-in PDF export is `GET /api/runs/<id>/pdf`; it requires an active export entitlement and returns `402` otherwise.
 
@@ -54,15 +60,19 @@ Content-Type: application/json
 | `authorized` | boolean | Yes | Must be `true`. |
 | `path` | string | No | Path for the baseline probe. Default `/`. |
 | `probe_path` | string | No | Additional probe path. Defaults to `path`. |
-| `profile` | string | No | `full`, `free`, `web`, `infrastructure` or `php`. Default `full`. |
+| `profile` | string | No | One of `full`, `free`, `web`, `transport`, `exposure`, `email`, `edge`, `infrastructure`, `php`, `network`, `ai_code`, `active`, `comprehensive`. Default `full`. |
 | `modules` | string[] | No | Non-empty list of explicit module IDs. Overrides the profile. Unknown modules return `400`. |
 | `authorization_reference` | string | External targets | Approval, ticket or contract reference. Required for every non-loopback target. |
 | `authorization_contact` | string | No | Contact for the authorization record. |
+| `auth_cookies` | object | No | Session cookies (`{"name": "value"}`) for an authenticated scan. |
+| `auth_headers` | object | No | Extra request headers for an authenticated scan. |
+| `auth_basic` | [string, string] | No | `[user, password]` for HTTP Basic authentication. |
+| `auth_bearer` | string | No | Bearer token sent in the `Authorization` header. |
 
 ### Example
 
 ```bash
-curl -s https://vulncult.com/api/v1/verify \
+curl -s https://vulncult.fly.dev/api/v1/verify \
   -H "Authorization: Bearer $VULNCULT_API_KEY" \
   -H 'Content-Type: application/json' \
   -d '{
@@ -97,7 +107,14 @@ A successful request returns the complete report:
       "informational": 4
     },
     "findings": [],
-    "modules": ["headers", "cookies", "cors", "methods", "disclosure", "listing", "tls", "exposure", "php2shell"]
+    "modules": ["headers", "cookies", "cors", "methods", "disclosure", "listing", "tls", "exposure", "php2shell"],
+    "posture": {
+      "method": "vulncult-posture/v3",
+      "grade": "B",
+      "score": 84,
+      "label": "Good",
+      "complete": true
+    }
   },
   "checks": [],
   "authorization": {
@@ -118,6 +135,12 @@ A successful request returns the complete report:
     "locked_checks": 0,
     "locked_evidence": false,
     "locked_exports": false
+  },
+  "ledger": {
+    "seq": 1042,
+    "entry_hash": "…",
+    "shared": false,
+    "verify_url": null
   }
 }
 ```
@@ -131,7 +154,7 @@ GET /api/v1/runs/<id>
 Authorization: Bearer vc_live_example_key
 ```
 
-Returns the report if it was created by the same account. Reports created by another account return `404`. A caller without a full-report entitlement receives a redacted preview. Report IDs are sensitive; share them only with people who need the findings.
+Returns the report if it was created by the same account, with `summary.posture` (grade and score) and `ledger` (its signed ledger entry, or `null`). Reports created by another account return `404`. A caller without a full-report entitlement receives a redacted preview. Report IDs are sensitive; share them only with people who need the findings.
 
 ## List reports
 
@@ -162,6 +185,34 @@ Authorization: Bearer vc_live_example_key
 
 Compares the current run (`<id>`) with a base run (`<base-id>`). Both must belong to the same account and assess the same target. The response classifies each changed check as `resolved`, `new`, `regressed`, `worsened`, `improved`, `persisted`, `removed`, `verification_gap` or `coverage_gap`, and includes risk and posture deltas plus evidence digests. Raw evidence is not returned.
 
+## Signed receipt and proof link
+
+```http
+GET /api/v1/runs/<id>/receipt
+POST /api/v1/runs/<id>/share
+Authorization: Bearer vc_live_example_key
+```
+
+`receipt` returns `entry` (the run's ledger entry) and `receipt` (everything needed to verify it offline). If the run was never signed, it is signed on request; `503` means signing failed and can be retried. `share` also creates the public proof link, or returns the existing one, in `entry.verify_url`. See [Verify a proof of assessment](/docs/verify-proof).
+
+## Exposure to an advisory
+
+```http
+GET /api/v1/advisories/<cve_id>/exposure
+Authorization: Bearer vc_live_example_key
+```
+
+Returns `cve_id` and `sites`: your sites whose latest scan detected a product version inside the advisory's affected range, with the detected version, fixed version and confidence. Matches are version-based, not proven. Requires a full-report entitlement (`402` otherwise); an unknown CVE returns `404`.
+
+## Compliance coverage
+
+```http
+GET /api/v1/compliance
+Authorization: Bearer vc_live_example_key
+```
+
+Returns the compliance coverage matrix for your organization's programme. Returns `404` until your organization has a programme.
+
 ## Usage
 
 ```http
@@ -185,13 +236,14 @@ The limit depends on the account plan. Business includes 10,000 requests per key
 | --- | --- |
 | `400` | Invalid target, profile, module, scope or request payload |
 | `401` | Missing, invalid, revoked or expired API key |
-| `402` | The signed-in report export or brief requires a paid full-report entitlement |
+| `402` | The brief, comparison, exposure lookup or signed-in PDF requires a paid full-report entitlement |
 | `403` | The key lacks the required scope or the account has no active subscription |
-| `404` | Report, advisory, legal document or documentation page not found |
+| `404` | Report, advisory, compliance programme, legal document or documentation page not found |
 | `413` | Request body exceeds the configured limit |
 | `415` | Request body is not JSON |
 | `429` | Rate limit or monthly quota reached |
 | `500` | Unexpected verification failure |
+| `503` | A run could not be signed for the ledger; retry |
 
 Error bodies use a single message and a stable code where applicable:
 
@@ -211,4 +263,4 @@ API keys have a monthly request allowance and a short-window request limit. Busi
 - API responses are marked `no-store` and should be handled as sensitive.
 - Unowned or anonymous reports are exposed only as previews; full evidence, briefs and PDFs require the owning account.
 - The default in-process rate limiter is intended for a single application process. For multiple workers, set `VV_RATE_LIMIT_BACKEND=cache` and `VV_REDIS_URL`; all workers then share counters through Redis. If Redis is unreachable, the limiter logs the failure and falls back to the process-local bucket.
-- The API does not deliver exploit payloads or modify target systems.
+- The API does not modify target systems. Scans are passive by default; active checks and safe proof-of-concept templates run only in the `active` and `comprehensive` profiles, after the authorization attestation, and never change or extract data.
