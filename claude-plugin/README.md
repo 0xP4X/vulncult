@@ -43,6 +43,6 @@ mcp__plugin_vulncult_api__
 
 They include scanning, reports, briefs, comparisons, advisories, signed proof and `check_exposure`, which lists the sites whose latest scan detected a software version a given CVE affects (version-based, not proven; full-report plan).
 
-The server is local and uses stdio. It never sends raw response evidence to the model by default. A scan requires explicit authorization and a traceable authorization reference.
+The plugin runs the server locally over stdio. To use the hosted endpoint instead, connect to `https://vulncult.fly.dev/mcp` with your API key as a bearer token (`vulncult mcp setup` prints the command). The server never sends raw response evidence to the model by default. A scan requires explicit authorization and a traceable authorization reference.
 
 The same features are in the terminal through the `vulncult` CLI (`vulncult mcp setup` prints the connection commands). See `docs/06-AI-AND-MCP.md` in the repository for the full security model.

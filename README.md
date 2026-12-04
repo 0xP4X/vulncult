@@ -11,8 +11,8 @@ authentication.
 
 ## What it does
 
-- **Assesses in layers.** 27 external modules cover web policy, transport,
-  exposure, edge, email and PHP runtime risk.
+- **Assesses in layers.** 43 modules cover web policy, transport, exposure, edge,
+  email, PHP runtime, network, AI-generated-code risks and known vulnerabilities.
 - **Requires authorization.** Every scan needs an explicit authorization flag and
   the target must resolve inside the configured allowlist.
 - **Records evidence.** Each finding includes what was observed, confidence,
@@ -36,13 +36,14 @@ authentication.
 - **Keeps payments optional and honest.** Paystack checkout, callbacks and signed
   webhooks are supported when keys and plan codes are configured. Without them the
   product shows a request-access path instead of a fake checkout.
-- **Maintains a cross-vendor intelligence catalog.** CISA KEV and NVD importers
-  populate CVE metadata, exploitation status and product ranges. The catalog is
+- **Maintains a cross-vendor intelligence catalog.** A daily sync from NVD, OSV,
+  CISA KEV and FIRST EPSS populates CVE metadata, exploitation status and product
+  ranges. The catalog is
   browsable at `/intelligence`; imported metadata is not a confirmed finding.
 
 ## Plans and report access
 
-Standard is free and does not require an account. It includes one limited scan
+The Free plan does not require an account. It includes one limited scan
 every 24 hours using the headers and cookies modules, the preview report and local
 browser history. Reports in the preview show one finding and three checks without
 evidence, remediation or orchestration.
@@ -148,8 +149,14 @@ VV_API_PROXY='http://127.0.0.1:8099' npm run dev
 ## Vulnerability intelligence
 
 The catalog is cross-vendor. It is not tied to PHP or to the built-in scan
-modules. Seed it from CISA KEV, enrich it from NVD or CVE.org, then implement
-checks explicitly:
+modules. The worker syncs it daily from NVD, OSV, CISA KEV and FIRST EPSS; run
+the same sync by hand with:
+
+```bash
+python3 manage.py sync_vulnerability_catalogue
+```
+
+The importers below remain for manual seeding and enrichment:
 
 ```bash
 # All known-exploited records from CISA KEV (use a positive limit for a subset)
@@ -174,7 +181,15 @@ in [docs/03-API.md](docs/03-API.md).
 
 ## AI and MCP access
 
-VulnCult exposes reports to AI clients through a local stdio MCP server. The
+VulnCult exposes reports to AI clients through MCP. The hosted service serves it
+over Streamable HTTP at `https://vulncult.fly.dev/mcp` (bearer API key):
+
+```bash
+claude mcp add --transport http vulncult https://vulncult.fly.dev/mcp \
+  --header "Authorization: Bearer $VULNCULT_API_KEY"
+```
+
+Locally, the same tools run as a stdio server or Claude Code plugin. The
 server returns compact findings, deterministic assessment briefs, change reviews
 and advisory metadata. It does not expose raw response bodies, headers or cookies
 and never generates findings.
@@ -186,8 +201,10 @@ claude --plugin-dir "$PWD/claude-plugin"
 
 Set the plugin API URL to the running instance, such as
 `http://127.0.0.1:8099`, and provide a Business/Enterprise API key. The plugin
-adds `/vulncult:assess`, `/vulncult:triage` and `/vulncult:verify-fix`, plus tools
-for scans, briefs, comparisons, advisories and usage. Scans require explicit
+adds `/vulncult:status`, `/vulncult:assess`, `/vulncult:triage`,
+`/vulncult:verify-fix`, `/vulncult:proof` and `/vulncult:compliance`, plus tools
+for scans, grades, briefs, comparisons, signed proof, advisories, exposure and
+usage. Scans require explicit
 authorization and a traceable authorization reference.
 
 Other MCP clients can launch `mcp_server/server.py` with `VULNCULT_API_URL` and
@@ -196,6 +213,15 @@ Other MCP clients can launch `mcp_server/server.py` with `VULNCULT_API_URL` and
 `Authorization: Bearer <api-key>`; run behind TLS in production. See
 [docs/06-AI-AND-MCP.md](docs/06-AI-AND-MCP.md) for the security model and
 [docs/04-API-ACCESS.md](docs/04-API-ACCESS.md) for key management.
+
+## CLI
+
+```bash
+git clone https://github.com/0xP4X/vulncult && cd vulncult
+cargo install --path crates/vulncult-cli --locked
+```
+
+See [docs/09-CLI.md](docs/09-CLI.md) for commands and flags.
 
 ## Migrating existing runs
 
@@ -250,8 +276,7 @@ allowlists or retention limits need to be edited in source.
 | `VV_PHP_BINARY` | `php` from `PATH` | PHP binary for the managed lab |
 | `VV_API_PROXY` | `http://127.0.0.1:8099` | Vite development proxy target |
 | `VV_MCP_REMOTE` | `0` | Enable Streamable HTTP MCP at `/mcp` |
-| `VV_MCP_HOST` | `127.0.0.1` | Public MCP hostname used for transport checks |
-| `VV_MCP_API_URL` | bound host and port | Internal API base used by remote MCP tools |
+| `VV_MCP_API_URL` | `VV_SITE_URL` | API base used by remote MCP tools; the endpoint accepts only hosts in `VV_ALLOWED_HOSTS` |
 | `VV_MAX_REQUEST_BYTES` | `65536` | Maximum JSON API request body |
 | `VV_SESSION_AGE` | `28800` | Session lifetime in seconds |
 | `VV_SECURE_COOKIES` | production only | Require secure session and CSRF cookies |
@@ -317,19 +342,8 @@ Do not add public ranges you do not control.
 
 ## Modules
 
-| Module | ID | Category | Default severity |
-| --- | --- | --- | --- |
-| Security headers | `headers` | Web | Medium |
-| Cookie security | `cookies` | Web | Medium |
-| CORS policy | `cors` | Web | High |
-| HTTP methods | `methods` | Web | Low |
-| Server disclosure | `disclosure` | Web | Low |
-| Directory listing | `listing` | Web | Medium |
-| TLS and transport | `tls` | Transport | High |
-| Sensitive files | `exposure` | Exposure | High |
-| PHP advisory set | `php2shell` | Runtime | Critical |
-
-The API exposes the same catalog at `/api/modules`. Advisory modules include
+See [docs/02-MODULES.md](docs/02-MODULES.md) for all 43 modules and 13 profiles.
+The API serves the same catalog at `/api/modules`. Advisory modules include
 `cves` and `fixed_versions` from the vulnerability catalog.
 
 ## PHP2Shell module
@@ -374,6 +388,9 @@ and checks read from that catalog rather than maintaining separate CVE lists.
 - **Free-scan reservation.** A cache-backed guard prevents concurrent free scans
   for the same account or IP. Configure `VV_REDIS_URL` when running multiple
   workers so the guard and quota are shared.
+- **Passive by default.** Active checks and safe proof-of-concept templates run
+  only in the `active` and `comprehensive` profiles, after the authorization
+  attestation, and never change or extract data.
 - **Local evidence.** Django stores reports in the deployment database.
 - **No public exposure by default.** Bind to loopback and place the service behind
   authenticated TLS termination.
@@ -466,6 +483,8 @@ python3 manage.py backfill_run_details --run <run-id>
 - [API reference](docs/03-API.md)
 - [API access and plans](docs/04-API-ACCESS.md)
 - [Responsible use](docs/05-RESPONSIBLE-USE.md)
+- [AI and MCP integration](docs/06-AI-AND-MCP.md)
+- [CLI reference](docs/09-CLI.md)
 
 Advisory intelligence is available at `/intelligence`; import and enrichment
 commands are documented above and in the Django management command help.

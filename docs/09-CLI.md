@@ -4,10 +4,10 @@
 
 ## Install
 
-Build from the repository with Rust 1.80 or newer:
+Build from source with a current stable Rust toolchain (Linux, macOS and Windows):
 
 ```bash
-git clone <your vulncult repository> && cd vulncult
+git clone https://github.com/0xP4X/vulncult && cd vulncult
 cargo install --path crates/vulncult-cli --locked
 vulncult --version
 ```
@@ -119,7 +119,7 @@ vulncult mcp setup           # hosted MCP endpoint: commands for Claude Code and
 vulncult mcp setup --local --repo /path/to/vulncult
 ```
 
-The MCP server offers the same features as tools: `security_status`, `scan_target`, `get_scan`, `get_assessment_brief`, `compare_scans`, `target_history`, `get_proof`, `share_proof`, `verify_receipt`, `compliance_status`, `search_advisories`, `get_advisory`, `get_usage` and `list_modules`.
+The MCP server offers the same features as tools: `security_status`, `scan_target`, `list_scans`, `get_scan`, `get_assessment_brief`, `compare_scans`, `target_history`, `check_exposure`, `get_proof`, `share_proof`, `verify_receipt`, `compliance_status`, `search_advisories`, `get_advisory`, `get_usage` and `list_modules`.
 
 ## Output
 

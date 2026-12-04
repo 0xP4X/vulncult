@@ -15,7 +15,13 @@ The launcher uses stdio and does not open a network port. It calls the VulnCult 
 
 ## Remote HTTP
 
-The Django ASGI application can expose the same tools at `/mcp` over Streamable HTTP. Install the root requirements, then start with `VV_MCP_REMOTE=1`. Clients send `Authorization: Bearer <api-key>` on every request. Set `VV_MCP_HOST` to the public hostname and `VV_MCP_API_URL` to the internal API base. Terminate TLS at the proxy. See `docs/06-AI-AND-MCP.md` for the security model.
+The hosted service exposes the same tools at `https://vulncult.fly.dev/mcp` over Streamable HTTP:
+
+```bash
+claude mcp add --transport http vulncult https://vulncult.fly.dev/mcp --header "Authorization: Bearer $VULNCULT_API_KEY"
+```
+
+To self-host it, install the root requirements and start the Django ASGI application with `VV_MCP_REMOTE=1`. Clients send `Authorization: Bearer <api-key>` on every request. Add the public hostname to `VV_ALLOWED_HOSTS`; tools call the API through `VV_SITE_URL` (override with `VV_MCP_API_URL`). Terminate TLS at the proxy. See `docs/06-AI-AND-MCP.md` for the security model.
 
 ## Tools
 
@@ -23,10 +29,17 @@ The Django ASGI application can expose the same tools at `/mcp` over Streamable 
 - `scan_target`
 - `list_scans`
 - `get_scan`
+- `check_exposure`
 - `get_assessment_brief`
 - `compare_scans`
 - `search_advisories`
 - `get_advisory`
 - `get_usage`
+- `security_status`
+- `target_history`
+- `get_proof`
+- `share_proof`
+- `verify_receipt`
+- `compliance_status`
 
 Raw response evidence is not returned by `get_scan` or `scan_target`. Use the brief and comparison tools for AI-client review.
