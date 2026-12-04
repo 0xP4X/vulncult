@@ -24,7 +24,7 @@ function greeting(name: string) {
 /* ------------------------------------------------------------------ */
 
 function GettingStarted({ account }: { account: AccountResponse }) {
-  const price = account.checkout.price || 'GH₵29';
+  const price = account.checkout.price || '$29';
   const latest = account.reports[0];
   const steps = [
     {
@@ -220,7 +220,7 @@ export function AccountOverviewPage() {
       {!subscriber ? (
         <LockedNotice
           title="Free preview"
-          body={`One finding visible per report. Business unlocks full reports for ${account.checkout.price || 'GH₵29'}/mo.`}
+          body={`One finding visible per report. Business unlocks full reports for ${account.checkout.price || '$29'}/mo.`}
         />
       ) : null}
 
