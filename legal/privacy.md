@@ -25,7 +25,7 @@ This policy applies to the hosted VulnCult Service.
 
 We do not intentionally store IP addresses in the analytics database. When proxy trust is enabled, the application may use a forwarded address transiently for rate limiting and security decisions. Raw IP addresses are not written to traffic analytics.
 
-We do not collect special-category data, and we ask that you do not submit it. Do not include secrets, credentials, personal data of third parties, or unnecessary confidential information in assessment messages or target paths.
+We do not collect special-category data, and we ask that you do not submit it. Do not include secrets, credentials, personal data of third parties, or unnecessary confidential information in assessment messages or target paths. If you supply session cookies, headers or credentials for an authenticated scan, they are sent to the target with that scan's requests; use a dedicated test account.
 
 ## 2. Why we use data
 
@@ -36,6 +36,7 @@ We process personal data to:
 - generate reports and maintain assessment history;
 - operate, secure, debug, and improve the Service;
 - manage accounts, subscriptions, invoices, cancellation and support;
+- send service emails, such as exposure alerts when a newly known-exploited vulnerability matches software detected on a site you scanned;
 - measure aggregate site and product usage where consent has been given;
 - comply with law and enforce our Terms and Acceptable Use Policy.
 
@@ -69,6 +70,8 @@ We share personal data only as needed:
 - in connection with a merger, acquisition, or transfer of assets, subject to appropriate safeguards.
 
 We do not sell personal data. VulnCult does not send assessment target data to advertising or analytics platforms. Payment processing is handled by Paystack. Paystack receives the account email, name, plan, amount, currency, transaction reference and payment status needed to process the subscription; it does not receive report contents. See the [Subprocessors page](/legal/subprocessors) for how to request the current list.
+
+To keep its vulnerability catalogue current, the Service downloads public vulnerability data from NVD, OSV, CISA KEV and FIRST EPSS. These are one-way downloads of public data: no customer, account or target data is sent to these sources, so they are not subprocessors.
 
 ## 6. International transfers
 
@@ -105,7 +108,7 @@ The Service is not directed to children under 16, and we do not knowingly collec
 
 We do not use personal data for solely automated decisions that produce legal or similarly significant effects. The assessment orchestrator, brief and change review apply deterministic, evidence-grounded rules to prioritize checks and remediation steps. They do not use customer data to train foundation models, and VulnCult does not call an external model provider to produce them.
 
-If you connect a third-party AI client, such as Claude Code, to your account through an API key and the VulnCult MCP server, report data you request through that client is returned to the client and processed under that provider's terms. VulnCult does not operate that client or send reports to it automatically. Use a dedicated, least-privilege key and review the client provider's data-handling terms. See the [AI and Orchestration Policy](/legal/ai-policy).
+If you connect a third-party AI client, such as Claude Code, to your account through an API key and the VulnCult MCP server, report data you request through that client is returned to the client and processed under that provider's terms. VulnCult does not operate that client or send reports to it automatically. Use a dedicated, least-privilege key and review the client provider's data-handling terms. VulnCult also operates a hosted MCP endpoint (`https://vulncult.fly.dev/mcp`). It authenticates each request with the customer's API key, runs on the same infrastructure as the Service, and applies the same data handling as the API: usage is recorded against the key and tools return the same compact outputs without raw evidence by default. It does not call a model provider. See the [AI and Orchestration Policy](/legal/ai-policy).
 
 ## 12. Changes
 
