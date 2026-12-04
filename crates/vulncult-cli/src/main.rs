@@ -86,6 +86,7 @@ pub fn run() -> anyhow::Result<i32> {
             cloud::advisories(&api, &query, severity.as_deref(), kev, limit, json_out).map(|_| 0)?
         }
         Commands::Advisory { cve } => cloud::advisory(&api, &cve, json_out).map(|_| 0)?,
+        Commands::Exposure { cve } => cloud::exposure(&api, &cve, json_out).map(|_| 0)?,
         Commands::Mcp(McpCmd::Setup { local, repo }) => cloud::mcp_setup(&api, local, repo.as_deref()).map(|_| 0)?,
         Commands::Doctor => cloud::doctor(&api)?,
         Commands::Completions { shell } => {
