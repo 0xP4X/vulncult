@@ -1,6 +1,6 @@
 # Module reference
 
-VulnCult includes 27 external assessment modules across web policy, transport, exposure, edge, email and runtime. Each runs as part of a profile or can be selected directly through the API.
+VulnCult includes 28 external assessment modules across web policy, transport, exposure, edge, email, runtime and known vulnerabilities. Each runs as part of a profile or can be selected directly through the API.
 
 | Module | ID | Category | Default severity |
 | --- | --- | --- | --- |
@@ -31,6 +31,7 @@ VulnCult includes 27 external assessment modules across web policy, transport, e
 | CDN & WAF hints | `cdn_waf` | Edge | Info |
 | Email authentication | `email_auth` | Email | Medium |
 | PHP2Shell CVEs | `php2shell` | Runtime | Critical |
+| Known vulnerabilities | `known_vulns` | Vulnerabilities | High |
 
 ## Web modules
 
@@ -225,18 +226,32 @@ Customer scans remain observational. Active session/upload probes not sent to ex
 
 Version correlation records fixed releases, backport caveat, and residual session-filename plus LFI risk that patching does not remove.
 
+## Vulnerabilities module
+
+### Known vulnerabilities — `known_vulns`
+
+Matches the software versions a scan detected against a vulnerability catalogue, offline:
+
+- `software_inventory` (info) lists each product and version found, where it was seen (a response header, page markup or an asset URL) and a confidence: high, medium or low
+- One `vuln_<product>` check (warn) per product whose detected version falls in a known affected range, with up to 20 CVEs ranked by active exploitation: CISA Known Exploited Vulnerabilities (KEV) first, then EPSS exploit probability, then CVSS
+- Each match records the fixed version, a recommended upgrade target, how many matched CVEs are on KEV and when the catalogue was last synced; a catalogue older than three days is flagged as stale
+
+Matches are version-based, not proven: a distribution may backport fixes without changing the version number, so low-confidence versions are marked uncertain. A match never counts as a confirmed finding. The catalogue combines OSV (CC BY 4.0), the NVD, CISA KEV and FIRST EPSS, and is synced daily; matching makes no extra requests to the target.
+
+Accounts with the full report get an alert when a CVE matching a site's detected software is newly added to KEV or reaches a high EPSS score, and each advisory page lists the user's sites that may be affected.
+
 ## Profiles
 
 | Profile | Modules |
 | --- | --- |
 | `free` | `headers`, `cookies` |
 | `full` | Every module in the catalog |
-| `web` | `headers`, `cookies`, `cookies_deep`, `cors`, `cors_deep`, `methods`, `methods_deep`, `disclosure`, `tech_fingerprint`, `listing`, `securitytxt`, `robots`, `api_discovery`, `infoleak`, `mixed_content`, `csp_deep`, `clickjacking`, `subresource`, `js_deps`, `cache_headers` |
+| `web` | `headers`, `cookies`, `cookies_deep`, `cors`, `cors_deep`, `methods`, `methods_deep`, `disclosure`, `tech_fingerprint`, `listing`, `securitytxt`, `robots`, `api_discovery`, `infoleak`, `mixed_content`, `csp_deep`, `clickjacking`, `subresource`, `js_deps`, `cache_headers`, `known_vulns` |
 | `transport` | `tls`, `hsts_preload`, `redirects` |
 | `exposure` | `exposure`, `securitytxt`, `robots`, `api_discovery`, `infoleak`, `mixed_content` |
 | `email` | `email_auth` |
 | `edge` | `cdn_waf` |
-| `infrastructure` | `tls`, `methods`, `disclosure`, `exposure`, `cdn_waf` |
+| `infrastructure` | `tls`, `methods`, `disclosure`, `exposure`, `cdn_waf`, `known_vulns` |
 | `php` | `php2shell` |
 
 Select a profile in the scanner or specify through the API. Unknown module IDs are rejected.

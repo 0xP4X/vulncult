@@ -3,14 +3,14 @@
   "title": "Module reference",
   "category": "Product",
   "order": 30,
-  "summary": "VulnCult includes 27 external assessment modules across web policy, transport, exposure, edge, email and runtime. Each module can run as part of a profile or be selected directly through the API.",
+  "summary": "VulnCult includes 28 external assessment modules across web policy, transport, exposure, edge, email, runtime and known vulnerabilities. Each module can run as part of a profile or be selected directly through the API.",
   "sections": [
     {
       "heading": null,
       "blocks": [
         {
           "type": "paragraph",
-          "html": "VulnCult includes 27 external assessment modules across web policy, transport, exposure, edge, email and runtime. Each module can run as part of a profile or be selected directly through the API."
+          "html": "VulnCult includes 28 external assessment modules across web policy, transport, exposure, edge, email, runtime and known vulnerabilities. Each module can run as part of a profile or be selected directly through the API."
         },
         {
           "type": "table",
@@ -182,6 +182,12 @@
               "<code>php2shell</code>",
               "Runtime",
               "Critical"
+            ],
+            [
+              "Known vulnerabilities",
+              "<code>known_vulns</code>",
+              "Vulnerabilities",
+              "High"
             ]
           ]
         }
@@ -584,6 +590,36 @@
       ]
     },
     {
+      "heading": "Vulnerabilities module",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "<strong>Known vulnerabilities — <code>known_vulns</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Matches the software versions a scan detected against a vulnerability catalogue, offline:"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "<code>software_inventory</code> (info) lists each product and version found, where it was seen (a response header, page markup or an asset URL) and a confidence: high, medium or low",
+            "One <code>vuln_&lt;product&gt;</code> check (warn) per product whose detected version falls in a known affected range, with up to 20 CVEs ranked by active exploitation: CISA Known Exploited Vulnerabilities (KEV) first, then EPSS exploit probability, then CVSS",
+            "Each match records the fixed version, a recommended upgrade target, how many matched CVEs are on KEV and when the catalogue was last synced; a catalogue older than three days is flagged as stale"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "Matches are version-based, not proven: a distribution may backport fixes without changing the version number, so low-confidence versions are marked uncertain. A match never counts as a confirmed finding. The catalogue combines OSV (CC BY 4.0), the NVD, CISA KEV and FIRST EPSS, and is synced daily; matching makes no extra requests to the target."
+        },
+        {
+          "type": "paragraph",
+          "html": "Accounts with the full report get an alert when a CVE matching a site's detected software is newly added to KEV or reaches a high EPSS score, and each advisory page lists the user's sites that may be affected."
+        }
+      ]
+    },
+    {
       "heading": "Profiles",
       "blocks": [
         {
@@ -603,7 +639,7 @@
             ],
             [
               "<code>web</code>",
-              "<code>headers</code>, <code>cookies</code>, <code>cookies_deep</code>, <code>cors</code>, <code>cors_deep</code>, <code>methods</code>, <code>methods_deep</code>, <code>disclosure</code>, <code>tech_fingerprint</code>, <code>listing</code>, <code>securitytxt</code>, <code>robots</code>, <code>api_discovery</code>, <code>infoleak</code>, <code>mixed_content</code>, <code>csp_deep</code>, <code>clickjacking</code>, <code>subresource</code>, <code>js_deps</code>, <code>cache_headers</code>"
+              "<code>headers</code>, <code>cookies</code>, <code>cookies_deep</code>, <code>cors</code>, <code>cors_deep</code>, <code>methods</code>, <code>methods_deep</code>, <code>disclosure</code>, <code>tech_fingerprint</code>, <code>listing</code>, <code>securitytxt</code>, <code>robots</code>, <code>api_discovery</code>, <code>infoleak</code>, <code>mixed_content</code>, <code>csp_deep</code>, <code>clickjacking</code>, <code>subresource</code>, <code>js_deps</code>, <code>cache_headers</code>, <code>known_vulns</code>"
             ],
             [
               "<code>transport</code>",
@@ -623,7 +659,7 @@
             ],
             [
               "<code>infrastructure</code>",
-              "<code>tls</code>, <code>methods</code>, <code>disclosure</code>, <code>exposure</code>, <code>cdn_waf</code>"
+              "<code>tls</code>, <code>methods</code>, <code>disclosure</code>, <code>exposure</code>, <code>cdn_waf</code>, <code>known_vulns</code>"
             ],
             [
               "<code>php</code>",

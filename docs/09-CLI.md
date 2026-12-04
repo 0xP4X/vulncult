@@ -98,7 +98,10 @@ It exits 1 while any VulnCult-tested requirement is overdue or has no evidence, 
 ```bash
 vulncult advisories openssl --kev       # known-exploited only
 vulncult advisory CVE-2024-3094
+vulncult exposure CVE-2021-41773        # which of your sites may be affected
 ```
+
+`vulncult exposure` lists each of your sites whose latest scan detected a version in the CVE's affected range, with the detected version, its confidence and the fixed version. Matches are version-based, not proven; confirm the running version before acting. It needs the full-report plan. `vulncult report` also shows a Possible known vulnerabilities section, KEV matches first.
 
 ## Local code scan
 

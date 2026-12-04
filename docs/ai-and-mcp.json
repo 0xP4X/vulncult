@@ -152,6 +152,10 @@
               "Read one advisory record."
             ],
             [
+              "<code>check_exposure</code>",
+              "Which of your sites may be affected by a CVE: each site whose latest scan detected a version in the affected range, with the detection confidence. Version-based, not proven. Needs the full-report plan."
+            ],
+            [
               "<code>get_usage</code>",
               "Check key scope and monthly usage."
             ],
@@ -183,7 +187,7 @@
         },
         {
           "type": "paragraph",
-          "html": "The server never forwards raw evidence by default. <code>get_scan</code> returns check metadata and evidence digests, not response bodies."
+          "html": "The server never forwards raw evidence by default. <code>get_scan</code> returns check metadata and evidence digests, not response bodies, plus any possible known vulnerabilities (version matches, labelled as unproven)."
         },
         {
           "type": "paragraph",

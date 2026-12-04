@@ -270,6 +270,47 @@ def build_report_html(report: dict[str, Any], *, ledger: dict[str, Any] | None =
         for f in fix_first
     )
 
+    # ---- Possible known vulnerabilities (version matches, not proven) ---------------
+    vuln_checks = [c for c in checks if str(c.get("id") or "").startswith("vuln_") and isinstance(c.get("evidence"), dict)]
+    vulns_html = ""
+    if vuln_checks:
+        totals = ((summary.get("posture") or {}).get("possible_vulns") or {}) if isinstance(summary, dict) else {}
+        blocks = []
+        for c in vuln_checks:
+            ev = c["evidence"]
+            confidence = str(ev.get("confidence") or "")
+            cat = ev.get("catalogue") if isinstance(ev.get("catalogue"), dict) else {}
+            rows = "".join(
+                f"""<tr><td class="mono">{e(cv.get('cve_id'))}</td>
+                <td><span class="pill pill-{e(cv.get('severity') if cv.get('severity') in SEVERITY_ORDER else 'info')}">{e(str(cv.get('severity') or 'unscored').capitalize())}{(' ' + e(cv.get('cvss'))) if cv.get('cvss') is not None else ''}</span></td>
+                <td>{'<span class="pill pill-critical">KEV</span>' if cv.get('kev') else ''}</td>
+                <td>{e(f"{float(cv['epss']) * 100:.1f}%") if isinstance(cv.get('epss'), (int, float)) else ''}</td>
+                <td>{e(cv.get('fixed_version') or '')}</td>
+                <td>{e(cv.get('title'))}</td></tr>"""
+                for cv in ev.get("cves") or [] if isinstance(cv, dict)
+            )
+            more = int(ev.get("more") or 0)
+            blocks.append(f"""
+<div class="vuln">
+  <h3>{e(ev.get('product_name') or ev.get('product'))} <span class="mono">{e(ev.get('version'))}</span></h3>
+  <p class="muted">Detected from {e(ev.get('source') or 'the scanned responses')}, {e('uncertain version' if confidence == 'low' else (confidence + ' confidence') if confidence else 'unknown confidence')}
+  {f"· {int(ev.get('kev_count') or 0)} matched CVE(s) on the Known Exploited Vulnerabilities (KEV) list" if ev.get('kev_count') else ''}
+  {f"· upgrade to {e(ev.get('recommended_version'))} or later" if ev.get('recommended_version') else ''}</p>
+  {'<p class="muted">The version is uncertain: distributions may backport fixes without changing the version number. Confirm the running version before acting.</p>' if confidence == 'low' else ''}
+  <table class="checks"><thead><tr><th>CVE</th><th>Severity</th><th>KEV</th><th>EPSS</th><th>Fixed in</th><th>Title</th></tr></thead><tbody>{rows}</tbody></table>
+  <p class="muted small">{f"{more} more matched CVE(s) not listed. " if more else ''}Catalogue synced {e(_when(cat.get('synced_at')) if cat.get('synced_at') else 'never')}.{' The catalogue is out of date; recent CVEs may be missing.' if cat.get('stale') else ''}</p>
+</div>""")
+        intro = (
+            f"{n(int(totals.get('cves') or 0), 'CVE')} across {n(int(totals.get('products') or 0), 'product')}; "
+            f"{int(totals.get('kev') or 0)} of the listed CVEs are on the KEV list. " if totals else ""
+        )
+        vulns_html = (
+            '<h2 style="margin-top:10mm">Possible known vulnerabilities</h2>'
+            f'<p class="lede">{intro}Matched from the software versions the scan detected: version-based, not proven on the target. '
+            "EPSS is the FIRST Exploit Prediction Scoring System probability of exploitation in the next 30 days.</p>"
+            + "".join(blocks)
+        )
+
     # ---- Finding cards -------------------------------------------------------------
     def card(f: dict[str, Any], index: int) -> str:
         sev = str(f.get("severity") or "info")
@@ -433,6 +474,8 @@ table.evidence {{ width: 100%; border-collapse: collapse; margin-top: 1mm; backg
 table.evidence th {{ text-align: left; font-weight: 500; color: #5b6675; font-size: 7.5pt; width: 32mm; padding: 1.3mm 2mm; vertical-align: top; }}
 table.evidence td {{ font-family: PlexMono, monospace; font-size: 7.3pt; padding: 1.3mm 2mm; word-break: break-word; }}
 .area {{ font-size: 10pt; color: #35586f; margin: 5mm 0 2mm; }}
+.vuln {{ margin: 0 0 5mm; page-break-inside: avoid; }}
+.vuln p {{ margin: 0 0 1.5mm; }}
 .empty {{ padding: 8mm; text-align: center; color: #5b6675; border: 1px dashed #d8dee7; border-radius: 2mm; }}
 
 /* Checks table */
@@ -511,6 +554,7 @@ ul.plain li {{ margin-bottom: 1.2mm; }}
   <h2>Exposures</h2>
   <p class="lede">Results that could give an attacker a way in. These determine the grade.</p>
   {findings_html}
+  {vulns_html}
   {('<h2 style="margin-top:10mm">Hardening improvements</h2><p class="lede">Defence-in-depth gaps, grouped by cause. Worth fixing, but not weaknesses on their own: together they can lower the score by at most ' + str(int(posture['hardening']['cap'])) + ' points.</p>' + hardening_html) if hardening_html else ''}
   {('<h3 style="margin-top:8mm">Accepted risks</h3><p class="muted">Findings the organization reviewed and accepted. They are excluded from the score.</p>' + accepted_html) if accepted_html else ''}
 </section>

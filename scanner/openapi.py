@@ -53,6 +53,7 @@ def build_openapi_schema(servers: list[str]) -> dict[str, Any]:
         "tags": [
             {"name": "Assessments", "description": "Start and monitor bounded scans."},
             {"name": "Reports", "description": "Retrieve and compare saved reports."},
+            {"name": "Advisories", "description": "Advisory exposure across your sites."},
             {"name": "Account", "description": "API key usage and limits."},
         ],
         "paths": {
@@ -205,6 +206,62 @@ def build_openapi_schema(servers: list[str]) -> dict[str, Any]:
                             "Active full-report subscription required.", "402"
                         ),
                         "404": _error_response("Run not found for this account.", "404"),
+                        **_auth_responses(),
+                    },
+                }
+            },
+            "/api/v1/advisories/{cve_id}/exposure": {
+                "get": {
+                    "operationId": "getAdvisoryExposure",
+                    "summary": "List your sites that may be affected by a CVE.",
+                    "description": (
+                        "Sites whose latest scan detected a software version inside the CVE's affected range. "
+                        "Matches are version-based, not proven; each site carries the detection confidence."
+                    ),
+                    "tags": ["Advisories"],
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [
+                        {
+                            "name": "cve_id",
+                            "in": "path",
+                            "required": True,
+                            "schema": {"type": "string", "pattern": "^CVE-\\d{4}-\\d{4,7}$"},
+                        }
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "Possibly affected sites.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "required": ["cve_id", "sites"],
+                                        "properties": {
+                                            "cve_id": {"type": "string"},
+                                            "sites": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "hostname": {"type": "string"},
+                                                        "run_id": {"type": "string"},
+                                                        "product": {"type": "string"},
+                                                        "version": {"type": "string"},
+                                                        "fixed_version": {"type": ["string", "null"]},
+                                                        "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
+                                                        "scanned_at": {"type": "string", "format": "date-time"},
+                                                    },
+                                                },
+                                            },
+                                        },
+                                    }
+                                }
+                            },
+                        },
+                        "402": _error_response(
+                            "Active full-report subscription required.", "402"
+                        ),
+                        "404": _error_response("Advisory not found.", "404"),
                         **_auth_responses(),
                     },
                 }

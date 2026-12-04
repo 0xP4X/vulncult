@@ -64,6 +64,7 @@ The MCP server exposes the API as tools that a local MCP client can call. The de
 | `compare_scans` | Compare two runs for the same target. |
 | `search_advisories` | Search the local advisory catalog. |
 | `get_advisory` | Read one advisory record. |
+| `check_exposure` | Which of your sites may be affected by a CVE: each site whose latest scan detected a version in the affected range, with the detection confidence. Version-based, not proven. Needs the full-report plan. |
 | `get_usage` | Check key scope and monthly usage. |
 | `security_status` | Every assessed site with its latest grade, previous grade and trend. |
 | `target_history` | Every saved scan of one host with its grade. |
@@ -72,7 +73,7 @@ The MCP server exposes the API as tools that a local MCP client can call. The de
 | `verify_receipt` | Verify any receipt locally and against the public ledger. |
 | `compliance_status` | Regulator Autopilot coverage against your organization's compliance framework: requirements overdue, without evidence, or still to record. |
 
-The server never forwards raw evidence by default. `get_scan` returns check metadata and evidence digests, not response bodies.
+The server never forwards raw evidence by default. `get_scan` returns check metadata and evidence digests, not response bodies, plus any possible known vulnerabilities (version matches, labelled as unproven).
 
 ### Manual setup
 
