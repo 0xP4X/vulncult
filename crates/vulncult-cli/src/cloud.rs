@@ -835,7 +835,7 @@ pub fn advisories(api: &Api, query: &str, severity: Option<&str>, kev: bool, lim
     for r in &rows {
         let epss = r["epss_score"].as_f64().map(|e| format!("EPSS {:>3.0}%", e * 100.0)).unwrap_or_else(|| "        ".into());
         let kev_tag = if r["known_exploited"].as_bool().unwrap_or(false) { red("KEV") } else { dim("   ") };
-        lines.push(format!("{}  {} {}  {}  {}", bold(&pad(s(r, &["cve_id"]), 16)), ui::severity(s(r, &["severity"])), kev_tag, dim(&epss), clip(s(r, &["title"]), width.saturating_sub(48))));
+        lines.push(format!("{}  {} {}  {}  {}", bold(&pad(s(r, &["cve_id"]), 16)), advisory_severity(r), kev_tag, dim(&epss), clip(s(r, &["title"]), width.saturating_sub(54))));
     }
     if rows.is_empty() {
         lines.push("No advisories match.".into());
@@ -846,6 +846,20 @@ pub fn advisories(api: &Api, query: &str, severity: Option<&str>, kev: bool, lim
     Ok(())
 }
 
+/// An advisory no source has scored yet (severity "unknown").
+fn unscored(r: &Value) -> bool {
+    matches!(s(r, &["severity"]), "" | "unknown")
+}
+
+/// Severity column for the advisory list, 16 columns wide either way.
+fn advisory_severity(r: &Value) -> String {
+    if unscored(r) {
+        dim("Not scored yet  ")
+    } else {
+        format!("{}      ", ui::severity(s(r, &["severity"])))
+    }
+}
+
 pub fn advisory(api: &Api, cve: &str, json_out: bool) -> Result<()> {
     let r = api.get_public(&format!("/api/advisories/{}", urlencode(cve.trim())))?;
     if json_out {
@@ -854,7 +868,11 @@ pub fn advisory(api: &Api, cve: &str, json_out: bool) -> Result<()> {
     let width = inner();
     let mut lines = vec![
         String::new(),
-        format!("{}  CVSS {}", ui::severity(s(&r, &["severity"])), bold(&r["cvss_score"].to_string())),
+        match (unscored(&r), r["cvss_score"].as_f64()) {
+            (true, _) => dim("Not scored yet"),
+            (false, Some(score)) => format!("{}  CVSS {}", ui::severity(s(&r, &["severity"])), bold(&format!("{score:.1}"))),
+            (false, None) => ui::severity(s(&r, &["severity"])),
+        },
         bold(&clip(s(&r, &["title"]), width)),
         String::new(),
     ];
