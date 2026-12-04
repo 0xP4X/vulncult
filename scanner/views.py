@@ -182,7 +182,8 @@ def advisories(request: HttpRequest) -> JsonResponse:
 
 @require_safe
 def advisory_detail(request: HttpRequest, cve_id: str) -> JsonResponse:
-    advisory = Advisory.objects.filter(cve_id=cve_id).first()
+    # CVE ids are stored upper-case; accept any case, as the v1 API does.
+    advisory = Advisory.objects.filter(cve_id__iexact=cve_id.strip()).first()
     if advisory is None:
         return error("advisory not found", 404)
     payload = advisory.to_detail()
