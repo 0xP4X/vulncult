@@ -60,7 +60,7 @@ export function RunPage() {
           ) : run.data ? (
             <>
               <ReportView run={run.data} />
-              {run.data.ledger ? <LedgerProof runId={run.data.id} ledger={run.data.ledger} /> : null}
+              {run.data.ledger ? <LedgerProof runId={run.data.id} ledger={run.data.ledger} fullReport={Boolean(run.data.access?.full_report)} /> : null}
             </>
           ) : null}
         </div>
