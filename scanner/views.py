@@ -185,7 +185,15 @@ def advisory_detail(request: HttpRequest, cve_id: str) -> JsonResponse:
     advisory = Advisory.objects.filter(cve_id=cve_id).first()
     if advisory is None:
         return error("advisory not found", 404)
-    return JsonResponse(advisory.to_detail())
+    payload = advisory.to_detail()
+    user = request.user
+    if user.is_authenticated and has_full_report(user):
+        from scanner.vulns.alerts import exposure_sites
+        payload["my_sites"] = exposure_sites(advisory, user.pk)
+        response = JsonResponse(payload)
+        response["Cache-Control"] = "private, no-store"
+        return response
+    return JsonResponse(payload)
 
 
 def client_address(request: HttpRequest) -> str:

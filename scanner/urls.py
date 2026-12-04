@@ -131,6 +131,7 @@ urlpatterns = [
     path("v1/runs/<str:run_id>/receipt", api_v1.run_receipt, name="v1-run-receipt"),
     path("v1/runs/<str:run_id>/share", api_v1.run_share, name="v1-run-share"),
     path("v1/runs/<str:run_id>", api_v1.run_detail, name="v1-run-detail"),
+    path("v1/advisories/<str:cve_id>/exposure", api_v1.advisory_exposure, name="v1-advisory-exposure"),
     path("v1/compliance", api_v1.compliance, name="v1-compliance"),
     path("v1/usage", api_v1.usage, name="v1-usage"),
     path("runs", views.runs, name="runs"),

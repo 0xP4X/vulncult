@@ -28,8 +28,9 @@ from scanner.models import (
     Advisory, AffectedRange, ExposureAlert, Organization, OrganizationMembership, ProgrammeAsset, Run,
 )
 from scanner.vulns.fingerprint import Detection
-from scanner.vulns.matching import match_detections
+from scanner.vulns.matching import _highest, match_detections
 from scanner.vulns.products import PRODUCTS
+from scanner.vulns.versions import in_range
 from scanner.webhooks import emit_vulnerability_alert
 
 logger = logging.getLogger(__name__)
@@ -76,14 +77,17 @@ def _inventory(report: Any) -> list[Detection] | None:
     return None
 
 
-def _latest_inventories():
+def _latest_inventories(owner_id: int | None = None):
     """Yield (owner_id, hostname, run, detections) for the latest inventory run per owner and site.
 
     Runs are streamed newest first per owner with the report deferred; a report is
     loaded only for a site not yet settled, so older runs of a settled site cost nothing.
     """
     settled: set[tuple[int, str]] = set()
-    runs = (Run.objects.filter(owner__isnull=False)
+    runs = Run.objects.filter(owner__isnull=False)
+    if owner_id is not None:
+        runs = runs.filter(owner_id=owner_id)
+    runs = (runs
             .order_by("owner_id", "-created_at", "id")
             .only("id", "owner_id", "target", "created_at")
             .iterator(chunk_size=500))
@@ -98,6 +102,39 @@ def _latest_inventories():
             continue  # this run did not fingerprint software; an older one may have
         settled.add(key)
         yield run.owner_id, host, run, detections
+
+
+def exposure_sites(advisory: Advisory, owner_id: int) -> list[dict[str, Any]]:
+    """The owner's sites whose latest inventory scan detected a version this advisory affects.
+
+    Version-based and unproven: a range the version cannot be ordered against
+    (``in_range`` -> None) is not a match. Sorted by hostname.
+    """
+    ranges = [r for r in advisory.ranges.all() if r.version_start or r.version_end]
+    if not ranges:
+        return []
+    keys = {r.product_key for r in ranges}
+    sites: list[dict[str, Any]] = []
+    for _owner, host, run, detections in _latest_inventories(owner_id):
+        for det in detections:
+            if not det.version or det.product_key not in keys:
+                continue
+            fixed = [r.fixed_version for r in ranges if r.product_key == det.product_key and in_range(
+                det.version, start=r.version_start or None, start_inclusive=r.start_inclusive,
+                end=r.version_end or None, end_inclusive=r.end_inclusive) is True]
+            if not fixed:
+                continue
+            sites.append({
+                "hostname": host,
+                "run_id": run.pk,
+                "product": det.product_key,
+                "version": det.version,
+                "fixed_version": _highest([f for f in fixed if f]),
+                "confidence": det.confidence,
+                "scanned_at": run.created_at.isoformat(timespec="seconds") if run.created_at else None,
+            })
+    sites.sort(key=lambda s: (s["hostname"], s["product"]))
+    return sites
 
 
 def _programme_admins(hostname: str, scanner_id: int) -> dict[int, str]:
