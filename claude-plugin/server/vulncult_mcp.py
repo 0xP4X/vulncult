@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from contextvars import ContextVar
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -158,9 +159,46 @@ def _compact_report(report: dict[str, Any], check_limit: int = 30) -> dict[str, 
             "skipped_checks": orchestration.get("skipped_checks") or [],
             "limitations": orchestration.get("limitations") or [],
         },
+        "possible_vulns": (summary.get("posture") or {}).get("possible_vulns")
+        if isinstance(summary.get("posture"), dict) else None,
+        "vulnerabilities": _compact_vulns(checks),
         "evidence_manifest": (orchestration.get("evidence") or {}).get("manifest_digest"),
         "raw_evidence_included": False,
     }
+
+
+def _kev_first(cve: dict[str, Any]):
+    def neg(value: Any) -> float:
+        return -float(value) if isinstance(value, (int, float)) else 1.0
+    return (not cve.get("kev"), neg(cve.get("epss")), neg(cve.get("cvss")), str(cve.get("cve_id") or ""))
+
+
+def _compact_vulns(checks: list[dict[str, Any]], top: int = 5) -> list[dict[str, Any]]:
+    """Possible known vulnerabilities (vuln_* checks): product, version, confidence and top CVEs, KEV first.
+
+    Matches are version-based and unproven; a redacted preview may carry no CVE list.
+    """
+    rows = []
+    for check in checks:
+        if not str(check.get("id") or "").startswith("vuln_"):
+            continue
+        evidence = check.get("evidence") if isinstance(check.get("evidence"), dict) else {}
+        cves = sorted((c for c in evidence.get("cves") or [] if isinstance(c, dict)), key=_kev_first)
+        rows.append({
+            "check_id": check.get("id"),
+            "product": evidence.get("product"),
+            "version": evidence.get("version"),
+            "confidence": evidence.get("confidence"),
+            "severity": check.get("severity"),
+            "kev_count": evidence.get("kev_count"),
+            "top_cves": [
+                {k: c.get(k) for k in ("cve_id", "title", "severity", "cvss", "kev", "epss", "fixed_version")}
+                for c in cves[:top]
+            ],
+            "more_cves": max(0, len(cves) - top) + int(evidence.get("more") or 0),
+        })
+    rows.sort(key=lambda r: (-(r["kev_count"] or 0), str(r["product"] or "")))
+    return rows
 
 
 def _compact_posture(posture: Any) -> dict[str, Any] | None:
@@ -349,6 +387,20 @@ def get_scan(run_id: str, check_limit: int = 30) -> dict[str, Any]:
         raise VulnCultError("check_limit must be between 1 and 100")
     report = _request("GET", f"/api/v1/runs/{run_id.strip()}")
     return _compact_report(report, check_limit=check_limit)
+
+
+@SERVER.tool()
+def check_exposure(cve_id: str) -> dict[str, Any]:
+    """List which of your sites may be affected by a CVE (needs the full-report plan).
+
+    Matches are version-based and unproven: the latest scan of each site saw a software
+    version inside the CVE's affected range. Each site carries the detection confidence;
+    confirm the running version before acting.
+    """
+    cve = cve_id.strip().upper()
+    if not re.fullmatch(r"CVE-\d{4}-\d{4,7}", cve):
+        raise VulnCultError("cve_id must look like CVE-2024-12345")
+    return _request("GET", f"/api/v1/advisories/{cve}/exposure")
 
 
 @SERVER.tool()
