@@ -27,6 +27,12 @@ from urllib.parse import urlsplit
 from django.conf import settings
 
 SEVERITY_ORDER = ["critical", "high", "medium", "low", "info"]
+
+
+def _cve_severity_label(severity: object) -> str:
+    """A CVE's severity for display; CVEs without a CVSS score yet read as such."""
+    value = str(severity or "").strip().lower()
+    return "Not scored yet" if value in ("", "unknown") else value.capitalize()
 SEVERITY_COLOR = {
     "critical": "#b23b34",
     "high": "#c2652a",
@@ -282,7 +288,7 @@ def build_report_html(report: dict[str, Any], *, ledger: dict[str, Any] | None =
             cat = ev.get("catalogue") if isinstance(ev.get("catalogue"), dict) else {}
             rows = "".join(
                 f"""<tr><td class="mono">{e(cv.get('cve_id'))}</td>
-                <td><span class="pill pill-{e(cv.get('severity') if cv.get('severity') in SEVERITY_ORDER else 'info')}">{e(str(cv.get('severity') or 'unscored').capitalize())}{(' ' + e(cv.get('cvss'))) if cv.get('cvss') is not None else ''}</span></td>
+                <td><span class="pill pill-{e(cv.get('severity') if cv.get('severity') in SEVERITY_ORDER else 'info')}">{e(_cve_severity_label(cv.get('severity')))}{(' ' + e(cv.get('cvss'))) if cv.get('cvss') is not None else ''}</span></td>
                 <td>{'<span class="pill pill-critical">KEV</span>' if cv.get('kev') else ''}</td>
                 <td>{e(f"{float(cv['epss']) * 100:.1f}%") if isinstance(cv.get('epss'), (int, float)) else ''}</td>
                 <td>{e(cv.get('fixed_version') or '')}</td>

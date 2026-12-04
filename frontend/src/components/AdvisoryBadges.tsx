@@ -1,5 +1,5 @@
 import type { AdvisorySeverity, AdvisoryStatus } from '../lib/types';
-import { cn, titleCase } from '../lib/utils';
+import { cn, isUnscoredSeverity, NOT_SCORED_LABEL, titleCase } from '../lib/utils';
 import { Badge } from './ui/Badge';
 
 const severityStyles: Record<AdvisorySeverity, string> = {
@@ -45,7 +45,7 @@ export function AdvisorySeverityBadge({
   const numericScore = typeof score === 'string' ? parseFloat(score) : score;
   return (
     <Badge className={cn(severityStyles[severity] ?? severityStyles.unknown)}>
-      {severity === 'unknown' ? 'Not scored' : severity}
+      {isUnscoredSeverity(severity) ? NOT_SCORED_LABEL : severity}
       {numericScore !== null && numericScore !== undefined && !isNaN(numericScore) ? ` ${numericScore.toFixed(1)}` : ''}
     </Badge>
   );

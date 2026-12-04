@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import type { Check, ReportPosture, VulnCve, VulnEvidence } from '../../lib/types';
 import { Badge } from '../ui/Badge';
 import { Notice } from '../ui/Notice';
+import { isUnscoredSeverity, NOT_SCORED_LABEL } from '../../lib/utils';
 
 type Sev = 'critical' | 'high' | 'medium' | 'low';
 const sevVariant = (s: string): Sev | 'muted' => (['critical', 'high', 'medium', 'low'].includes(s) ? (s as Sev) : 'muted');
@@ -31,8 +32,8 @@ function CveRow({ cve }: { cve: VulnCve }) {
       <Link to={`/intelligence/${encodeURIComponent(cve.cve_id)}`} className="font-mono text-[0.78rem] font-semibold text-brand-600 hover:underline">
         {cve.cve_id}
       </Link>
-      <Badge variant={sevVariant(cve.severity)} size="sm" className="capitalize">
-        {cve.severity || 'unscored'}
+      <Badge variant={sevVariant(cve.severity)} size="sm" className={isUnscoredSeverity(cve.severity) ? undefined : 'capitalize'}>
+        {isUnscoredSeverity(cve.severity) ? NOT_SCORED_LABEL : cve.severity}
         {cve.cvss !== null && cve.cvss !== undefined ? ` ${cve.cvss.toFixed(1)}` : ''}
       </Badge>
       {cve.kev ? (

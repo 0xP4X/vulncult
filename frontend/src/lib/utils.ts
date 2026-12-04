@@ -66,6 +66,14 @@ export function formatDuration(start: string, end: string) {
   return remaining ? `${minutes}m ${remaining}s` : `${minutes}m`;
 }
 
+/** Copy for a CVE that has no CVSS score yet (severity "unknown" or missing). */
+export const NOT_SCORED_LABEL = 'Not scored yet';
+
+export function isUnscoredSeverity(severity: string | null | undefined) {
+  const value = (severity ?? '').trim().toLowerCase();
+  return value === '' || value === 'unknown';
+}
+
 export function titleCase(value: string) {
   return value
     .replaceAll('_', ' ')

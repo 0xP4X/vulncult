@@ -11,7 +11,7 @@ import {
 import { Container } from '../components/ui/Container';
 import { ArrowLeft, Fire } from '@phosphor-icons/react';
 import { EmptyArt } from '../components/graphics/EmptyArt';
-import { cn, formatDay } from '../lib/utils';
+import { cn, formatDay, isUnscoredSeverity, NOT_SCORED_LABEL } from '../lib/utils';
 
 const sourceLabels: Record<string, string> = {
   'cisa-kev': 'CISA KEV',
@@ -363,8 +363,8 @@ function RiskSignals({ data }: { data: AdvisoryDetail }) {
           </svg>
           <div>
             <p className="text-[1.6rem] font-semibold leading-none tabular-nums text-ink">{cvss === null ? '—' : cvss.toFixed(1)}</p>
-            <p className="mt-1 text-[0.75rem] font-medium capitalize" style={{ color }}>
-              {data.severity === 'unknown' ? 'Not scored' : data.severity}
+            <p className={cn('mt-1 text-[0.75rem] font-medium', !isUnscoredSeverity(data.severity) && 'capitalize')} style={{ color }}>
+              {isUnscoredSeverity(data.severity) ? NOT_SCORED_LABEL : data.severity}
             </p>
           </div>
         </div>

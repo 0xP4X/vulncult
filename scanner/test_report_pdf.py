@@ -62,3 +62,15 @@ class ReportPdfVulnTests(SimpleTestCase):
         empty = _report()
         empty["checks"] = []
         self.assertNotIn("Possible known vulnerabilities", build_report_html(empty))
+
+    def test_unscored_cve_reads_not_scored_yet(self):
+        report = _report()
+        cves = report["checks"][0]["evidence"]["cves"]
+        cves.append({"cve_id": "CVE-2099-0001", "title": "Unscored", "cvss": None, "severity": "unknown",
+                     "kev": False, "epss": None, "fixed_version": ""})
+        cves.append({"cve_id": "CVE-2099-0002", "title": "Blank", "cvss": None, "severity": "",
+                     "kev": False, "epss": None, "fixed_version": ""})
+        html_text = build_report_html(report)
+        self.assertEqual(html_text.count("Not scored yet"), 2)
+        self.assertNotIn(">Unknown<", html_text)
+        self.assertNotIn("Unscored<", html_text.replace("<td>Unscored</td>", ""))
