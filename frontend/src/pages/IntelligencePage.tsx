@@ -15,7 +15,7 @@ import {
 import { Button } from '../components/ui/Button';
 import { Container } from '../components/ui/Container';
 import { PageHero } from '../components/ui/PageHero';
-import { cn, formatDay } from '../lib/utils';
+import { cn, formatDay, NOT_SCORED_LABEL } from '../lib/utils';
 
 
 const pageSize = 30;
@@ -26,7 +26,7 @@ const severityOptions = [
   { value: 'high', label: 'High' },
   { value: 'medium', label: 'Medium' },
   { value: 'low', label: 'Low' },
-  { value: 'unknown', label: 'Not scored' },
+  { value: 'unknown', label: NOT_SCORED_LABEL },
 ];
 
 const statusOptions = [
@@ -374,7 +374,7 @@ function CvssMeter({ score, severity }: { score: number | string | null; severit
   const value = score === null || score === '' ? null : Number(score);
   const color = cvssColor[severity] ?? 'var(--line-strong)';
   if (value === null || Number.isNaN(value)) {
-    return <span className="text-[0.75rem] text-muted">Not scored</span>;
+    return <span className="text-[0.75rem] text-muted">{NOT_SCORED_LABEL}</span>;
   }
   return (
     <span className="flex items-center gap-2" title={`CVSS ${value.toFixed(1)}, ${severity}`}>

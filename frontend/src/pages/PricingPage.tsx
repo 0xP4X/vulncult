@@ -12,7 +12,7 @@ import { usePlans } from '../lib/plans';
 
 const comparison = [
   ['Checks per day', '1 limited check', 'Unlimited', 'Unlimited'],
-  ['Assessment modules', 'Headers + cookies', 'All 27', 'All 27'],
+  ['Assessment modules', 'Headers + cookies', 'All modules', 'All modules'],
   ['Report findings', '1 visible finding', 'Full set', 'Full set'],
   ['Evidence and remediation', 'Preview only', 'Included', 'Included'],
   ['PDF and JSON exports', '—', 'Included', 'Included'],
@@ -36,7 +36,7 @@ const faqs = [
   {
     question: 'What is MCP, and is it included?',
     answer:
-      'MCP lets Claude Code call VulnCult’s assessment and report tools directly. The local MCP server and scoped API keys are included with Business. The same authorization and safe-scan rules apply.',
+      'MCP lets Claude Code call VulnCult’s assessment and report tools directly. The hosted MCP endpoint, the local MCP server and scoped API keys are included with Business. The same authorization and safe-scan rules apply.',
   },
   {
     question: 'Do you charge per target or per scan?',
@@ -143,7 +143,7 @@ export function PricingPage() {
                 <tr>
                   <th className="px-4 py-2">Feature</th>
                   <th className="px-4 py-2">Free</th>
-                  <th className="px-4 py-2 text-ink">Business, {businessPlan?.price ?? 'GH₵29'}</th>
+                  <th className="px-4 py-2 text-ink">Business, {businessPlan?.price ?? '$29'}</th>
                   <th className="px-4 py-2">Enterprise</th>
                 </tr>
               </thead>

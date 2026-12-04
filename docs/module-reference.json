@@ -3,14 +3,14 @@
   "title": "Module reference",
   "category": "Product",
   "order": 30,
-  "summary": "VulnCult includes 27 external assessment modules across web policy, transport, exposure, edge, email and runtime. Each module can run as part of a profile or be selected directly through the API.",
+  "summary": "VulnCult includes 43 assessment modules across web policy, transport, exposure, edge, email, runtime, network, active testing, AI-generated-code risks and known vulnerabilities. Each module can run as part of a profile or be selected directly through the API.",
   "sections": [
     {
       "heading": null,
       "blocks": [
         {
           "type": "paragraph",
-          "html": "VulnCult includes 27 external assessment modules across web policy, transport, exposure, edge, email and runtime. Each module can run as part of a profile or be selected directly through the API."
+          "html": "VulnCult includes 43 assessment modules across web policy, transport, exposure, edge, email, runtime, network, active testing, AI-generated-code risks and known vulnerabilities. Each module can run as part of a profile or be selected directly through the API."
         },
         {
           "type": "table",
@@ -182,6 +182,102 @@
               "<code>php2shell</code>",
               "Runtime",
               "Critical"
+            ],
+            [
+              "Port scanning",
+              "<code>port_scan</code>",
+              "Network",
+              "High"
+            ],
+            [
+              "Service detection",
+              "<code>service_detection</code>",
+              "Network",
+              "High"
+            ],
+            [
+              "OS fingerprinting",
+              "<code>os_fingerprint</code>",
+              "Network",
+              "Medium"
+            ],
+            [
+              "DNS enumeration",
+              "<code>dns_enumeration</code>",
+              "Network",
+              "Medium"
+            ],
+            [
+              "Active exploit verification",
+              "<code>active_exploits</code>",
+              "Active",
+              "Critical"
+            ],
+            [
+              "Web vulnerability scanning",
+              "<code>web_vulns</code>",
+              "Active",
+              "Critical"
+            ],
+            [
+              "Exposed credentials",
+              "<code>secrets_exposure</code>",
+              "AI code",
+              "Critical"
+            ],
+            [
+              "Weak authentication patterns",
+              "<code>insecure_auth_patterns</code>",
+              "AI code",
+              "High"
+            ],
+            [
+              "Prototype pollution",
+              "<code>prototype_pollution</code>",
+              "AI code",
+              "High"
+            ],
+            [
+              "DOM clobbering",
+              "<code>dom_clobbering</code>",
+              "AI code",
+              "Medium"
+            ],
+            [
+              "JWT weaknesses",
+              "<code>jwt_issues</code>",
+              "AI code",
+              "High"
+            ],
+            [
+              "AI feature surface",
+              "<code>ai_feature_risks</code>",
+              "AI code",
+              "High"
+            ],
+            [
+              "Dependency manifests",
+              "<code>supply_chain_risks</code>",
+              "AI code",
+              "Medium"
+            ],
+            [
+              "Browser-only validation",
+              "<code>client_side_validation</code>",
+              "AI code",
+              "Medium"
+            ],
+            [
+              "Weak cryptography",
+              "<code>crypto_weaknesses</code>",
+              "AI code",
+              "High"
+            ],
+            [
+              "Known vulnerabilities",
+              "<code>known_vulns</code>",
+              "Vulnerabilities",
+              "High"
             ]
           ]
         }
@@ -584,6 +680,152 @@
       ]
     },
     {
+      "heading": "Network modules",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "<strong>Port scanning — <code>port_scan</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Connect-scans 38 common service ports (FTP, SSH, Telnet, SMTP, databases, remote desktop, Redis, the Docker API, Elasticsearch and others) on the address that passed the scope check, and flags risky services exposed to the internet."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Service detection — <code>service_detection</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Identifies service versions, TLS certificates and HTTP titles on open ports."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>OS fingerprinting — <code>os_fingerprint</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Infers the operating system family from TCP/IP stack behaviour."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>DNS enumeration — <code>dns_enumeration</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Enumerates DNS records (A, AAAA, MX, NS, TXT, CNAME), checks whether zone transfer is allowed and looks for subdomains."
+        }
+      ]
+    },
+    {
+      "heading": "Active modules",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "<strong>Active exploit verification — <code>active_exploits</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Runs safe proof-of-concept templates to confirm exploitability."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Web vulnerability scanning — <code>web_vulns</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Sends non-destructive probes for SQL injection, XSS, path traversal, SSRF and remote code execution."
+        },
+        {
+          "type": "paragraph",
+          "html": "Active modules run only in the <code>active</code> and <code>comprehensive</code> profiles, after the authorization attestation. Their probes never change or extract data. Run them only where you have permission for active testing."
+        }
+      ]
+    },
+    {
+      "heading": "AI-generated code modules",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Checks for risks common in front-end code produced with AI assistants. They inspect the files and JavaScript the site already serves to the browser."
+        },
+        {
+          "type": "table",
+          "head": [
+            "Module",
+            "What it looks for"
+          ],
+          "rows": [
+            [
+              "<code>secrets_exposure</code>",
+              "API keys, tokens and private keys in files the browser can fetch."
+            ],
+            [
+              "<code>insecure_auth_patterns</code>",
+              "Tokens kept in browser storage, unprotected auth cookies, missing rate limiting."
+            ],
+            [
+              "<code>prototype_pollution</code>",
+              "Prototype-pollution sinks in the JavaScript bundles the site ships."
+            ],
+            [
+              "<code>dom_clobbering</code>",
+              "Element names that shadow built-in browser globals."
+            ],
+            [
+              "<code>jwt_issues</code>",
+              "Exposed JSON Web Tokens using the <code>none</code> algorithm or lacking an expiry."
+            ],
+            [
+              "<code>ai_feature_risks</code>",
+              "Exposed model endpoints and system prompts leaked to the client."
+            ],
+            [
+              "<code>supply_chain_risks</code>",
+              "Publicly downloadable dependency manifests and risky patterns in them."
+            ],
+            [
+              "<code>client_side_validation</code>",
+              "Forms whose only visible validation runs in the browser."
+            ],
+            [
+              "<code>crypto_weaknesses</code>",
+              "Broken primitives such as MD5, SHA-1, RC4 and DES in shipped code."
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "Vulnerabilities module",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "<strong>Known vulnerabilities — <code>known_vulns</code></strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Matches the software versions a scan detected against a vulnerability catalogue, offline:"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "<code>software_inventory</code> (info) lists each product and version found, where it was seen (a response header, page markup or an asset URL) and a confidence: high, medium or low",
+            "One <code>vuln_&lt;product&gt;</code> check (warn) per product whose detected version falls in a known affected range, with up to 20 CVEs ranked by active exploitation: CISA Known Exploited Vulnerabilities (KEV) first, then EPSS exploit probability, then CVSS",
+            "Each match records the fixed version, a recommended upgrade target, how many matched CVEs are on KEV and when the catalogue was last synced; a catalogue older than three days is flagged as stale"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "html": "Matches are version-based, not proven: a distribution may backport fixes without changing the version number, so low-confidence versions are marked uncertain. A match never counts as a confirmed finding. The catalogue combines OSV (CC BY 4.0), the NVD, CISA KEV and FIRST EPSS, and is synced daily; matching makes no extra requests to the target."
+        },
+        {
+          "type": "paragraph",
+          "html": "Accounts with the full report get an alert when a CVE matching a site's detected software is newly added to KEV or reaches a high EPSS score, and each advisory page lists the user's sites that may be affected."
+        }
+      ]
+    },
+    {
       "heading": "Profiles",
       "blocks": [
         {
@@ -599,11 +841,11 @@
             ],
             [
               "<code>full</code>",
-              "Every module in the catalog"
+              "Every module in the catalog (43)"
             ],
             [
               "<code>web</code>",
-              "<code>headers</code>, <code>cookies</code>, <code>cookies_deep</code>, <code>cors</code>, <code>cors_deep</code>, <code>methods</code>, <code>methods_deep</code>, <code>disclosure</code>, <code>tech_fingerprint</code>, <code>listing</code>, <code>securitytxt</code>, <code>robots</code>, <code>api_discovery</code>, <code>infoleak</code>, <code>mixed_content</code>, <code>csp_deep</code>, <code>clickjacking</code>, <code>subresource</code>, <code>js_deps</code>, <code>cache_headers</code>"
+              "<code>headers</code>, <code>cookies</code>, <code>cookies_deep</code>, <code>cors</code>, <code>cors_deep</code>, <code>methods</code>, <code>methods_deep</code>, <code>disclosure</code>, <code>tech_fingerprint</code>, <code>listing</code>, <code>securitytxt</code>, <code>robots</code>, <code>api_discovery</code>, <code>infoleak</code>, <code>mixed_content</code>, <code>csp_deep</code>, <code>clickjacking</code>, <code>subresource</code>, <code>js_deps</code>, <code>cache_headers</code>, <code>known_vulns</code>"
             ],
             [
               "<code>transport</code>",
@@ -623,11 +865,27 @@
             ],
             [
               "<code>infrastructure</code>",
-              "<code>tls</code>, <code>methods</code>, <code>disclosure</code>, <code>exposure</code>, <code>cdn_waf</code>"
+              "<code>tls</code>, <code>methods</code>, <code>disclosure</code>, <code>exposure</code>, <code>cdn_waf</code>, <code>known_vulns</code>"
             ],
             [
               "<code>php</code>",
               "<code>php2shell</code>"
+            ],
+            [
+              "<code>network</code>",
+              "<code>port_scan</code>, <code>service_detection</code>, <code>os_fingerprint</code>, <code>dns_enumeration</code>"
+            ],
+            [
+              "<code>ai_code</code>",
+              "<code>secrets_exposure</code>, <code>insecure_auth_patterns</code>, <code>prototype_pollution</code>, <code>dom_clobbering</code>, <code>jwt_issues</code>, <code>ai_feature_risks</code>, <code>supply_chain_risks</code>, <code>client_side_validation</code>, <code>crypto_weaknesses</code>"
+            ],
+            [
+              "<code>active</code>",
+              "<code>active_exploits</code>, <code>web_vulns</code>, <code>port_scan</code>, <code>service_detection</code>"
+            ],
+            [
+              "<code>comprehensive</code>",
+              "Every module in the catalog"
             ]
           ]
         },
@@ -649,7 +907,7 @@
           "ordered": false,
           "items": [
             "Bounded request count and timeout",
-            "No exploit payloads against customer targets",
+            "Passive and observational by default; the <code>active_exploits</code> and <code>web_vulns</code> modules (profiles <code>active</code> and <code>comprehensive</code>) send safe, non-destructive probes and proof-of-concept templates only after the authorization attestation",
             "No persistent writes or command execution against customer targets",
             "Evidence and caveats stored with the result",
             "Clear <code>pass</code>, <code>warn</code>, <code>fail</code> or <code>unknown</code> status"

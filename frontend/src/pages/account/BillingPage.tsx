@@ -264,10 +264,10 @@ export function BillingPage() {
               <p className="text-[0.875rem] font-semibold text-ink">
                 {account.entitlements.staff
                   ? 'No subscription required'
-                  : `Business is ${account.checkout.price || 'GH₵29'} per month`}
+                  : `Business is ${account.checkout.price || '$29'} per month`}
               </p>
               <p className="mt-1 text-[0.82rem] leading-5 text-muted">
-                Full assessments, all 27 modules, full findings and evidence, PDF/JSON exports, and 10,000 API
+                Full assessments, all modules, full findings and evidence, PDF/JSON exports, and 10,000 API
                 requests per month.
               </p>
               {!account.entitlements.staff ? (

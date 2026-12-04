@@ -206,7 +206,7 @@ export function AccountLayout() {
                   <div className="mb-3 rounded-sm border border-line bg-surface-soft/60 p-3">
                     <p className="text-[0.78rem] font-semibold text-ink">Free preview</p>
                     <p className="mt-0.5 text-[0.74rem] leading-5 text-muted">
-                      Full reports and API access from {data.checkout.price || 'GH₵29'}/mo.
+                      Full reports and API access from {data.checkout.price || '$29'}/mo.
                     </p>
                     <ButtonLink to="/checkout/business" size="sm" className="mt-2.5 w-full">
                       Upgrade

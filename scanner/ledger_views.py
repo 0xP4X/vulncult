@@ -16,7 +16,8 @@ from django.views.decorators.http import require_http_methods, require_safe
 
 from scanner import ledger
 from scanner.models import LedgerCheckpoint, LedgerEntry, LedgerKey
-from scanner.views import _run_for_viewer, error, require_same_origin
+from scanner.entitlements import has_full_report
+from scanner.views import _can_view_full_run, _run_for_viewer, error, require_same_origin
 
 
 def _public(response: JsonResponse, cache: int = 60) -> JsonResponse:
@@ -174,10 +175,19 @@ def run_entry(request: HttpRequest, run_id: str) -> JsonResponse:
 
 @require_safe
 def run_signed_report(request: HttpRequest, run_id: str) -> HttpResponse:
-    """The exact stored report whose SHA-256 the ledger entry records."""
+    """The exact stored report whose SHA-256 the ledger entry records.
+
+    This is the full report (every check and its evidence), so it carries the
+    same gate as the brief: an active full-report plan and full access to the run.
+    The receipt (a signed summary statement) stays available without it.
+    """
     run, entry, failure = _entry_for_run(request, run_id)
     if failure is not None:
         return failure
+    if not has_full_report(request.user):
+        return error("an active full-report subscription is required", 402)
+    if not _can_view_full_run(run, request.user):
+        return error("run not found", 404)
     response = HttpResponse(ledger.canonical(run.report), content_type="application/json; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="vulncult-report-{run.id}.json"'
     response["Cache-Control"] = "no-store"

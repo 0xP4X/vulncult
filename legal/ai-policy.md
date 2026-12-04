@@ -51,6 +51,8 @@ A customer may choose to connect an AI client, such as Claude Code, to the Servi
 
 A third-party AI client selected by a customer is not a VulnCult subprocessor.
 
+VulnCult also operates a hosted MCP endpoint (`https://vulncult.fly.dev/mcp`). It authenticates each request with the customer's API key, runs on the same infrastructure as the Service, and applies the same data handling as the API: usage is recorded against the key and tools return the same compact outputs without raw evidence by default. It does not call a model provider.
+
 ## 4. Human oversight
 
 A qualified human remains responsible for interpreting reports, validating findings, deciding whether to act, and communicating with the target owner. Automated results are not a substitute for professional judgment. Destructive or high-impact actions are outside the Service and are not delegated to automation.

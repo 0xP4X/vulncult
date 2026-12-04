@@ -52,7 +52,7 @@ Both reports must belong to the same account and assess the same target.
 
 ## MCP server
 
-The MCP server exposes the API as tools that a local MCP client can call. The default transport is stdio; an opt-in Streamable HTTP endpoint is available for remote clients.
+The MCP server exposes the API as tools an MCP client can call. VulnCult hosts it over Streamable HTTP at `https://vulncult.fly.dev/mcp` (API-key bearer authentication). A local stdio server is available for self-hosted or offline use.
 
 | Tool | Purpose |
 | --- | --- |
@@ -64,17 +64,29 @@ The MCP server exposes the API as tools that a local MCP client can call. The de
 | `compare_scans` | Compare two runs for the same target. |
 | `search_advisories` | Search the local advisory catalog. |
 | `get_advisory` | Read one advisory record. |
+| `check_exposure` | Which of your sites may be affected by a CVE: each site whose latest scan detected a version in the affected range, with the detection confidence. Version-based, not proven. Needs the full-report plan. |
 | `get_usage` | Check key scope and monthly usage. |
 | `security_status` | Every assessed site with its latest grade, previous grade and trend. |
 | `target_history` | Every saved scan of one host with its grade. |
 | `get_proof` | The signed ledger receipt for a run, verified locally against the published key. |
 | `share_proof` | Create a public proof link for a run. Only after the user asks. |
 | `verify_receipt` | Verify any receipt locally and against the public ledger. |
-| `compliance_status` | Regulator Autopilot coverage against your organization's compliance framework: requirements overdue, without evidence, or still to record. |
+| `compliance_status` | Regulator Autopilot coverage against your organization's compliance framework: requirements overdue, without evidence, or still to record. Returns a not-found error until your organization has a compliance programme. |
 
-The server never forwards raw evidence by default. `get_scan` returns check metadata and evidence digests, not response bodies.
+The server never forwards raw evidence by default. `get_scan` returns check metadata and evidence digests, not response bodies, plus any possible known vulnerabilities (version matches, labelled as unproven).
 
-### Manual setup
+### Hosted endpoint
+
+Connect Claude Code to the hosted endpoint with a Business or Enterprise API key:
+
+```bash
+claude mcp add --transport http vulncult https://vulncult.fly.dev/mcp \
+  --header "Authorization: Bearer $VULNCULT_API_KEY"
+```
+
+`vulncult mcp setup` prints the same command and a `.mcp.json` entry.
+
+### Local stdio server
 
 ```bash
 python3 -m pip install -r claude-plugin/server/requirements.txt
@@ -95,10 +107,10 @@ claude mcp add vulncult \
   -- python3 /absolute/path/to/vulncult/mcp_server/server.py
 ```
 
-### Remote Streamable HTTP
+### Self-hosting the HTTP endpoint
 
-The ASGI service can expose the same tools at `/mcp` for clients that cannot run a
-local process. Install the server requirements, then opt in and restart:
+A self-hosted ASGI service can expose the same tools at `/mcp`. Install the server
+requirements, then opt in and restart:
 
 ```bash
 python3 -m pip install -r requirements.txt
@@ -110,7 +122,7 @@ Connect with a Business or Enterprise API key:
 
 ```bash
 claude mcp add --transport http vulncult \
-  https://mcp.example.com/mcp \
+  https://your-host/mcp \
   --header "Authorization: Bearer $VULNCULT_API_KEY"
 ```
 
@@ -124,7 +136,7 @@ uses API-key bearer authentication; OAuth is not implemented.
 
 ### Claude Code plugin
 
-The repository includes a local plugin in `claude-plugin/`. It bundles the MCP server, three commands and a manifest that prompts for the API URL and key.
+The repository includes a local plugin in `claude-plugin/`. It bundles the MCP server, six commands and a manifest that prompts for the API URL and key.
 
 ```bash
 claude --plugin-dir /absolute/path/to/vulncult/claude-plugin
@@ -138,9 +150,12 @@ Claude Code prompts for:
 Commands:
 
 ```text
-/vulncult:assess https://app.example.com full
+/vulncult:status [host]
+/vulncult:assess https://app.example.com full TICKET-42
 /vulncult:triage
 /vulncult:verify-fix base-run-id current-run-id
+/vulncult:proof run-id [share]
+/vulncult:compliance [all]
 ```
 
 Plugin tools are namespaced:
@@ -173,7 +188,7 @@ If VulnCult later enables a server-side model-assisted explanation layer, the [A
 
 ## Roadmap
 
-1. **Local MCP and Claude Code plugin** — available now.
+1. **Hosted and local MCP, Claude Code plugin** — available now.
 2. **Remote MCP endpoint** — available now over Streamable HTTP with API-key bearer authentication. OAuth and delegated scopes remain roadmap work.
 3. **Model-assisted narrative** — optional, grounded only in a signed brief, with no raw evidence and a strict output schema.
 4. **Remediation workflow integrations** — ticket creation, ownership and verification status, still with human approval.

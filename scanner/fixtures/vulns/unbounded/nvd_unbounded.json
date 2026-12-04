@@ -1,0 +1,55 @@
+{
+  "resultsPerPage": 2,
+  "startIndex": 0,
+  "totalResults": 2,
+  "format": "NVD_CVE",
+  "version": "2.0",
+  "timestamp": "2026-12-03T06:00:00.000",
+  "vulnerabilities": [
+    {
+      "cve": {
+        "id": "CVE-2099-0101",
+        "published": "2099-01-02T03:04:05.000",
+        "lastModified": "2099-01-03T03:04:05.000",
+        "vulnStatus": "Analyzed",
+        "descriptions": [{"lang": "en", "value": "Synthetic: an nginx CPE with no version bounds, plus a bounded one."}],
+        "configurations": [
+          {
+            "nodes": [
+              {
+                "operator": "OR",
+                "negate": false,
+                "cpeMatch": [
+                  {"vulnerable": true, "criteria": "cpe:2.3:a:nginx:nginx:*:*:*:*:*:*:*:*", "matchCriteriaId": "00000000-0000-4000-8000-000000000101"},
+                  {"vulnerable": true, "criteria": "cpe:2.3:a:nginx:nginx:*:*:*:*:*:*:*:*", "versionEndExcluding": "1.25.4", "matchCriteriaId": "00000000-0000-4000-8000-000000000102"}
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "cve": {
+        "id": "CVE-2099-0102",
+        "published": "2099-01-02T03:04:05.000",
+        "lastModified": "2099-01-03T03:04:05.000",
+        "vulnStatus": "Analyzed",
+        "descriptions": [{"lang": "en", "value": "Synthetic: an nginx CPE whose version is '-' (not applicable)."}],
+        "configurations": [
+          {
+            "nodes": [
+              {
+                "operator": "OR",
+                "negate": false,
+                "cpeMatch": [
+                  {"vulnerable": true, "criteria": "cpe:2.3:a:nginx:nginx:-:*:*:*:*:*:*:*", "matchCriteriaId": "00000000-0000-4000-8000-000000000103"}
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -4,10 +4,10 @@
 
 ## Install
 
-Build from the repository with Rust 1.80 or newer:
+Build from source with a current stable Rust toolchain (Linux, macOS and Windows):
 
 ```bash
-git clone <your vulncult repository> && cd vulncult
+git clone https://github.com/0xP4X/vulncult && cd vulncult
 cargo install --path crates/vulncult-cli --locked
 vulncult --version
 ```
@@ -98,7 +98,10 @@ It exits 1 while any VulnCult-tested requirement is overdue or has no evidence, 
 ```bash
 vulncult advisories openssl --kev       # known-exploited only
 vulncult advisory CVE-2024-3094
+vulncult exposure CVE-2021-41773        # which of your sites may be affected
 ```
+
+`vulncult exposure` lists each of your sites whose latest scan detected a version in the CVE's affected range, with the detected version, its confidence and the fixed version. Matches are version-based, not proven; confirm the running version before acting. It needs the full-report plan. `vulncult report` also shows a Possible known vulnerabilities section, KEV matches first.
 
 ## Local code scan
 
@@ -116,7 +119,7 @@ vulncult mcp setup           # hosted MCP endpoint: commands for Claude Code and
 vulncult mcp setup --local --repo /path/to/vulncult
 ```
 
-The MCP server offers the same features as tools: `security_status`, `scan_target`, `get_scan`, `get_assessment_brief`, `compare_scans`, `target_history`, `get_proof`, `share_proof`, `verify_receipt`, `compliance_status`, `search_advisories`, `get_advisory`, `get_usage` and `list_modules`.
+The MCP server offers the same features as tools: `security_status`, `scan_target`, `list_scans`, `get_scan`, `get_assessment_brief`, `compare_scans`, `target_history`, `check_exposure`, `get_proof`, `share_proof`, `verify_receipt`, `compliance_status`, `search_advisories`, `get_advisory`, `get_usage` and `list_modules`.
 
 ## Output
 

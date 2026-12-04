@@ -110,7 +110,7 @@
       "blocks": [
         {
           "type": "paragraph",
-          "html": "The MCP server exposes the API as tools that a local MCP client can call. The default transport is stdio; an opt-in Streamable HTTP endpoint is available for remote clients."
+          "html": "The MCP server exposes the API as tools an MCP client can call. VulnCult hosts it over Streamable HTTP at <code>https://vulncult.fly.dev/mcp</code> (API-key bearer authentication). A local stdio server is available for self-hosted or offline use."
         },
         {
           "type": "table",
@@ -152,6 +152,10 @@
               "Read one advisory record."
             ],
             [
+              "<code>check_exposure</code>",
+              "Which of your sites may be affected by a CVE: each site whose latest scan detected a version in the affected range, with the detection confidence. Version-based, not proven. Needs the full-report plan."
+            ],
+            [
               "<code>get_usage</code>",
               "Check key scope and monthly usage."
             ],
@@ -177,17 +181,34 @@
             ],
             [
               "<code>compliance_status</code>",
-              "Regulator Autopilot coverage against your organization's compliance framework: requirements overdue, without evidence, or still to record."
+              "Regulator Autopilot coverage against your organization's compliance framework: requirements overdue, without evidence, or still to record. Returns a not-found error until your organization has a compliance programme."
             ]
           ]
         },
         {
           "type": "paragraph",
-          "html": "The server never forwards raw evidence by default. <code>get_scan</code> returns check metadata and evidence digests, not response bodies."
+          "html": "The server never forwards raw evidence by default. <code>get_scan</code> returns check metadata and evidence digests, not response bodies, plus any possible known vulnerabilities (version matches, labelled as unproven)."
         },
         {
           "type": "paragraph",
-          "html": "<strong>Manual setup</strong>"
+          "html": "<strong>Hosted endpoint</strong>"
+        },
+        {
+          "type": "paragraph",
+          "html": "Connect Claude Code to the hosted endpoint with a Business or Enterprise API key:"
+        },
+        {
+          "type": "code",
+          "language": "bash",
+          "code": "claude mcp add --transport http vulncult https://vulncult.fly.dev/mcp \\\n  --header \"Authorization: Bearer $VULNCULT_API_KEY\""
+        },
+        {
+          "type": "paragraph",
+          "html": "<code>vulncult mcp setup</code> prints the same command and a <code>.mcp.json</code> entry."
+        },
+        {
+          "type": "paragraph",
+          "html": "<strong>Local stdio server</strong>"
         },
         {
           "type": "code",
@@ -209,11 +230,11 @@
         },
         {
           "type": "paragraph",
-          "html": "<strong>Remote Streamable HTTP</strong>"
+          "html": "<strong>Self-hosting the HTTP endpoint</strong>"
         },
         {
           "type": "paragraph",
-          "html": "The ASGI service can expose the same tools at <code>/mcp</code> for clients that cannot run a local process. Install the server requirements, then opt in and restart:"
+          "html": "A self-hosted ASGI service can expose the same tools at <code>/mcp</code>. Install the server requirements, then opt in and restart:"
         },
         {
           "type": "code",
@@ -227,7 +248,7 @@
         {
           "type": "code",
           "language": "bash",
-          "code": "claude mcp add --transport http vulncult \\\n  https://mcp.example.com/mcp \\\n  --header \"Authorization: Bearer $VULNCULT_API_KEY\""
+          "code": "claude mcp add --transport http vulncult \\\n  https://your-host/mcp \\\n  --header \"Authorization: Bearer $VULNCULT_API_KEY\""
         },
         {
           "type": "paragraph",
@@ -239,7 +260,7 @@
         },
         {
           "type": "paragraph",
-          "html": "The repository includes a local plugin in <code>claude-plugin/</code>. It bundles the MCP server, three commands and a manifest that prompts for the API URL and key."
+          "html": "The repository includes a local plugin in <code>claude-plugin/</code>. It bundles the MCP server, six commands and a manifest that prompts for the API URL and key."
         },
         {
           "type": "code",
@@ -265,7 +286,7 @@
         {
           "type": "code",
           "language": "text",
-          "code": "/vulncult:assess https://app.example.com full\n/vulncult:triage\n/vulncult:verify-fix base-run-id current-run-id"
+          "code": "/vulncult:status [host]\n/vulncult:assess https://app.example.com full TICKET-42\n/vulncult:triage\n/vulncult:verify-fix base-run-id current-run-id\n/vulncult:proof run-id [share]\n/vulncult:compliance [all]"
         },
         {
           "type": "paragraph",
@@ -322,7 +343,7 @@
           "type": "list",
           "ordered": true,
           "items": [
-            "<strong>Local MCP and Claude Code plugin</strong> — available now.",
+            "<strong>Hosted and local MCP, Claude Code plugin</strong> — available now.",
             "<strong>Remote MCP endpoint</strong> — available now over Streamable HTTP with API-key bearer authentication. OAuth and delegated scopes remain roadmap work.",
             "<strong>Model-assisted narrative</strong> — optional, grounded only in a signed brief, with no raw evidence and a strict output schema.",
             "<strong>Remediation workflow integrations</strong> — ticket creation, ownership and verification status, still with human approval."

@@ -19,12 +19,12 @@
       "blocks": [
         {
           "type": "paragraph",
-          "html": "Build from the repository with Rust 1.80 or newer:"
+          "html": "Build from source with a current stable Rust toolchain (Linux, macOS and Windows):"
         },
         {
           "type": "code",
           "language": "bash",
-          "code": "git clone <your vulncult repository> && cd vulncult\ncargo install --path crates/vulncult-cli --locked\nvulncult --version"
+          "code": "git clone https://github.com/0xP4X/vulncult && cd vulncult\ncargo install --path crates/vulncult-cli --locked\nvulncult --version"
         },
         {
           "type": "paragraph",
@@ -149,7 +149,11 @@
         {
           "type": "code",
           "language": "bash",
-          "code": "vulncult advisories openssl --kev       # known-exploited only\nvulncult advisory CVE-2024-3094"
+          "code": "vulncult advisories openssl --kev       # known-exploited only\nvulncult advisory CVE-2024-3094\nvulncult exposure CVE-2021-41773        # which of your sites may be affected"
+        },
+        {
+          "type": "paragraph",
+          "html": "<code>vulncult exposure</code> lists each of your sites whose latest scan detected a version in the CVE's affected range, with the detected version, its confidence and the fixed version. Matches are version-based, not proven; confirm the running version before acting. It needs the full-report plan. <code>vulncult report</code> also shows a Possible known vulnerabilities section, KEV matches first."
         }
       ]
     },
@@ -173,7 +177,7 @@
         },
         {
           "type": "paragraph",
-          "html": "The MCP server offers the same features as tools: <code>security_status</code>, <code>scan_target</code>, <code>get_scan</code>, <code>get_assessment_brief</code>, <code>compare_scans</code>, <code>target_history</code>, <code>get_proof</code>, <code>share_proof</code>, <code>verify_receipt</code>, <code>compliance_status</code>, <code>search_advisories</code>, <code>get_advisory</code>, <code>get_usage</code> and <code>list_modules</code>."
+          "html": "The MCP server offers the same features as tools: <code>security_status</code>, <code>scan_target</code>, <code>list_scans</code>, <code>get_scan</code>, <code>get_assessment_brief</code>, <code>compare_scans</code>, <code>target_history</code>, <code>check_exposure</code>, <code>get_proof</code>, <code>share_proof</code>, <code>verify_receipt</code>, <code>compliance_status</code>, <code>search_advisories</code>, <code>get_advisory</code>, <code>get_usage</code> and <code>list_modules</code>."
         }
       ]
     },

@@ -18,11 +18,12 @@ from scanner import ledger
 from scanner.brief import build_assessment_brief
 from scanner.compare import build_change_review
 from scanner.entitlements import has_full_report
-from scanner.models import Run
+from scanner.models import Advisory, Run
+from scanner.vulns.alerts import exposure_sites
 from scanner.organizations import current_membership
 from scanner.regulatory.coverage import active_programme, coverage_matrix
 from scanner.orchestrator import build_orchestration
-from scanner.report_access import report_for_viewer
+from scanner.report_access import posture_for_report, report_for_viewer
 from scanner.services import api_limiter
 from scanner.ledger_views import entry_public
 from scanner.models import LedgerEntry
@@ -94,7 +95,7 @@ def run_detail(request: HttpRequest, run_id: str) -> JsonResponse:
         if not report.get("orchestration"):
             report = {**report, "orchestration": build_orchestration(report)}
         payload = report_for_viewer(report, key.user)
-        payload["summary"] = {**(payload.get("summary") or {}), "posture": posture_assess(report.get("checks") or [])}
+        payload["summary"] = {**(payload.get("summary") or {}), "posture": posture_for_report(report)}
         entry = LedgerEntry.objects.filter(run_id=str(run.id)).first()
         payload["ledger"] = entry_public(entry, can_share=True) if entry else None
         response = JsonResponse(payload)
@@ -308,6 +309,24 @@ def _ledger_entry(request: HttpRequest, run_id: str, *, share: bool) -> JsonResp
     response = JsonResponse({"entry": entry_public(entry, can_share=True), "receipt": ledger.receipt(entry)})
     response["Cache-Control"] = "no-store"
     return _finish(key, request, response, started, run)
+
+
+@require_safe
+def advisory_exposure(request: HttpRequest, cve_id: str) -> JsonResponse:
+    """Which of the key owner's sites run a version this CVE affects (version-based, unproven)."""
+    try:
+        key = authenticate_api_key(request, scope="reports")
+    except ApiAuthError as exc:
+        return auth_error_response(exc)
+    started = time.perf_counter()
+    advisory = Advisory.objects.filter(cve_id__iexact=cve_id).first()
+    if advisory is None:
+        response = error("advisory not found", 404)
+    elif not has_full_report(key.user):
+        response = error("an active full-report subscription is required", 402)
+    else:
+        response = JsonResponse({"cve_id": advisory.cve_id, "sites": exposure_sites(advisory, key.user.pk)})
+    return _finish(key, request, response, started)
 
 
 @require_safe

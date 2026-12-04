@@ -9,6 +9,7 @@ import type {
   AccountAnalytics,
   AccountResponse,
   AdvisoryDetail,
+  ExposureAlert,
   AssessmentBrief,
   AdvisoryList,
   AdvisoryQuery,
@@ -305,6 +306,8 @@ export const api = {
     const suffix = params.toString();
     return request<AdvisoryList>(`/api/advisories${suffix ? `?${suffix}` : ''}`);
   },
+  alerts: () => request<{ alerts: ExposureAlert[]; unread: number }>('/api/alerts'),
+  markAlertRead: (id: number) => request<{ ok?: boolean }>(`/api/alerts/${id}/read`, { method: 'POST' }),
   advisory: (cveId: string) =>
     request<AdvisoryDetail>(`/api/advisories/${encodeURIComponent(cveId)}`),
   track: (name: string, label = '', path = window.location.pathname) => {

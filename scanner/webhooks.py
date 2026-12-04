@@ -6,7 +6,7 @@ import logging
 
 from django.utils import timezone
 
-from scanner.models import AssessmentJob, Run, WebhookDelivery, WebhookSubscription
+from scanner.models import AssessmentJob, ExposureAlert, Run, WebhookDelivery, WebhookSubscription
 
 logger = logging.getLogger(__name__)
 
@@ -77,4 +77,30 @@ def emit_key_quota_exhausted(*, customer_id) -> None:
         "key_quota_exhausted",
         {"quota": {"scope": "assess", "month": timezone.now().strftime("%Y-%m")}},
         customer_id,
+    )
+
+
+def emit_vulnerability_alert(*, alert: ExposureAlert, product: str = "", detected_version: str = "",
+                             fixed_version: str = "") -> None:
+    """Notify the alert owner's webhooks that a scanned site may run newly exploited software."""
+    advisory = alert.advisory
+    _emit(
+        WebhookSubscription.EventType.VULNERABILITY_ALERT.value,
+        {
+            "alert": {
+                "id": alert.id,
+                "cve_id": advisory.cve_id,
+                "title": advisory.title,
+                "hostname": alert.hostname,
+                "reason": alert.reason,
+                "known_exploited": advisory.known_exploited,
+                "epss": advisory.epss_score or None,
+                "product": product,
+                "detected_version": detected_version,
+                "fixed_version": fixed_version,
+                "run_id": alert.run_id,
+                "created_at": alert.created_at.isoformat(),
+            },
+        },
+        alert.owner_id,
     )

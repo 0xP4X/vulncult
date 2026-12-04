@@ -11,7 +11,16 @@ import { CopyButton } from './ui/CopyButton';
  * The report's entry in the VulnCult security ledger: proof that this result
  * was recorded at a point in time and has not been changed since.
  */
-export function LedgerProof({ runId, ledger }: { runId: string; ledger: LedgerInfo }) {
+export function LedgerProof({
+  runId,
+  ledger,
+  fullReport = false,
+}: {
+  runId: string;
+  ledger: LedgerInfo;
+  /** The signed report is the full report, so it is offered only with full-report access. */
+  fullReport?: boolean;
+}) {
   const queryClient = useQueryClient();
   const [error, setError] = useState('');
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['run', runId] });
@@ -88,12 +97,14 @@ export function LedgerProof({ runId, ledger }: { runId: string; ledger: LedgerIn
           <DownloadSimple size={15} aria-hidden="true" />
           Receipt
         </Button>
-        <a
-          href={`/api/runs/${encodeURIComponent(runId)}/signed-report`}
-          className="inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-[0.78rem] font-medium text-brand-600 hover:underline dark:text-brand-400"
-        >
-          Signed report (JSON)
-        </a>
+        {fullReport ? (
+          <a
+            href={`/api/runs/${encodeURIComponent(runId)}/signed-report`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-[0.78rem] font-medium text-brand-600 hover:underline dark:text-brand-400"
+          >
+            Signed report (JSON)
+          </a>
+        ) : null}
         <span className="ml-auto hidden text-[0.7rem] text-muted lg:inline">
           Anyone with the link sees the host, date, risk and check results. Never the full evidence.
         </span>

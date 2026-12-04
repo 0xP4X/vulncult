@@ -1,1 +1,0 @@
-import{E as e}from"./utils-BfvDBzd3.js";import{t}from"./Spinner-DiBo9srk.js";var n=e();function r({label:e=`Loading`}){return(0,n.jsx)(`div`,{className:`flex h-64 items-center justify-center rounded-sm border border-line bg-surface`,role:`status`,"aria-label":e,children:(0,n.jsx)(t,{})})}export{r as t};

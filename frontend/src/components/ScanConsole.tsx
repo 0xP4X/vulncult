@@ -13,7 +13,7 @@ const ALL_PROFILES: ScanProfile[] = ['full', 'web', 'transport', 'exposure', 'em
 interface ScanConsoleProps {
   fullAccess: boolean;
   initialTarget?: string;
-  /** Business price for the free-limit upsell, e.g. "GH₵29". */
+  /** Business price for the free-limit upsell, e.g. "$29". */
   upgradePrice?: string;
   className?: string;
   /** Lets the page react to a scan starting, e.g. hide a demo illustration. */

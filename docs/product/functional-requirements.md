@@ -25,7 +25,7 @@ VulnCult is an external security assessment platform for organizations of any si
 | ID | Requirement | Pri | Status | Acceptance |
 |---|---|---|---|---|
 | GLB-1 | No page, report, email, document or default names a specific country or regulator unless the customer chose that framework. | Must | Partial | The compliance page shows only the framework the customer selected, and a new account sees no country-specific text anywhere. |
-| GLB-2 | Prices are shown and charged in the customer's currency from a supported set (at least USD, EUR, GBP; local currencies where the payment provider supports them). | Must | Partial | Checkout today defaults to GHS through Paystack only. A customer in Germany sees EUR prices and pays by card. |
+| GLB-2 | Prices are shown and charged in the customer's currency from a supported set (at least USD, EUR, GBP; local currencies where the payment provider supports them). | Must | Partial | Checkout charges the plan's single configured currency through Paystack only. A customer billed in EUR sees EUR prices and pays by card. |
 | GLB-3 | A global card payment provider is supported (e.g. Stripe) alongside regional ones (Paystack). | Must | Proposed | A customer in any supported country can subscribe, upgrade, cancel and get receipts. |
 | GLB-4 | Dates, times and numbers display in the viewer's locale and time zone; stored times are UTC. | Should | Partial | A user in Tokyo sees schedule times in JST. |
 | GLB-5 | The interface and reports can be translated; English is the default. | Could | Proposed | Strings are externalized; adding French needs no code change. |
@@ -64,7 +64,7 @@ VulnCult is an external security assessment platform for organizations of any si
 | SCN-1 | Profiles group modules (free, web, transport, exposure, email, edge, infrastructure, network, active, ai_code, full, comprehensive). | Must | Built | Each profile runs exactly its modules. |
 | SCN-2 | Each scan has a request budget and deadline; it never exceeds them. | Must | Built | Budget exhaustion is reported, not silent. |
 | SCN-3 | A scan states what it could not test (WAF challenge, redirect elsewhere, access control, unreachable) and does not grade what it could not see. | Must | Built | A scan hitting a challenge page shows "not gradable" with the reason. |
-| SCN-4 | Scheduled scans (daily, weekly, monthly) run reliably in production. | Must | In progress | A schedule due at 09:00 produces a report within its poll interval; production runs a worker process. |
+| SCN-4 | Scheduled scans (daily, weekly, monthly) run reliably in production. | Must | Built | A schedule due at 09:00 produces a report within its poll interval; production runs a worker process. |
 | SCN-5 | Authenticated scans with cookies, headers, basic auth or bearer token. | Must | Built | A page behind a session cookie is assessed. |
 | SCN-6 | Authenticated scans by recorded login (form login with credentials stored encrypted, session re-established per scan). | Should | Proposed | A scan logs in with stored credentials and reports pages behind login. |
 | SCN-7 | Crawling: discover pages and parameters to test, within scope and budget. | Should | Proposed | A site with 50 linked pages has them listed in the report coverage. |
@@ -93,17 +93,17 @@ VulnCult is an external security assessment platform for organizations of any si
 | ID | Requirement | Pri | Status | Acceptance |
 |---|---|---|---|---|
 | NET-1 | Port scan and service/version detection on the authorized host. | Must | Partial | Open ports and service banners listed. |
-| NET-2 | Service versions matched to known CVEs (with KEV and EPSS). | Must | In progress | `vuln_*` checks list ranked CVEs for detected services. |
+| NET-2 | Service versions matched to known CVEs (with KEV and EPSS). | Must | Partial — HTTP and gateway versions are matched; non-HTTP service banners (SSH, FTP, databases) are not yet matched, and the `network` profile does not include `known_vulns`. | `vuln_*` checks list ranked CVEs for detected services. |
 | NET-3 | TLS: protocols, ciphers, certificate chain and expiry, HSTS. | Must | Built | Weak protocol is reported with evidence. |
 | NET-4 | DNS and email: SPF, DKIM, DMARC, DNSSEC, zone transfer, subdomain enumeration. | Must | Partial | Missing DMARC reported; DNSSEC Proposed. |
-| NET-5 | Edge and VPN gateway detection (Fortinet, Palo Alto, Citrix, Ivanti, F5, SonicWall, Cisco) with known-exploited CVE matching. | Must | In progress | A FortiGate login page is identified and matched. |
+| NET-5 | Edge and VPN gateway detection (Fortinet, Palo Alto, Citrix, Ivanti, F5, SonicWall, Cisco) with known-exploited CVE matching. | Must | Partial — Fortinet, Palo Alto, Citrix and Ivanti gateways are fingerprinted and matched; F5 BIG-IP, SonicWall and Cisco ASA are in the product registry but have no fingerprint rule yet, so they are not detected. | A FortiGate login page is identified and matched. |
 
 ### 5.5 CMS and platforms
 
 | ID | Requirement | Pri | Status | Acceptance |
 |---|---|---|---|---|
 | CMS-1 | WordPress: core, plugin and theme versions, matched to known vulnerabilities; user enumeration and xmlrpc exposure. | Must | Planned (CVE phase 2) | A vulnerable plugin version is reported with its CVE. |
-| CMS-2 | Drupal and Joomla: version and module detection with CVE matching. | Should | In progress (core) / Planned (modules) | Drupal core version matched. |
+| CMS-2 | Drupal and Joomla: version and module detection with CVE matching. | Should | Built (core) / Planned (modules) | Drupal core version matched. |
 | CMS-3 | Exposed admin panels (wp-admin, phpMyAdmin, cPanel, Jenkins, Grafana, Kibana) — login pages only, no credential attempts. | Must | Planned (CVE phase 2) | An exposed phpMyAdmin is reported. |
 
 ### 5.6 Cloud
@@ -117,11 +117,11 @@ VulnCult is an external security assessment platform for organizations of any si
 
 | ID | Requirement | Pri | Status | Acceptance |
 |---|---|---|---|---|
-| CVE-1 | A local vulnerability catalogue refreshed daily from NVD, OSV, CISA KEV and EPSS, scoped to products VulnCult can detect. | Must | In progress | The catalogue's last sync is under 24 hours old; a failing feed does not stop the others. |
-| CVE-2 | Every scan matches detected software versions to CVEs offline, ranked by known exploitation then EPSS, marked as possible (not proven). | Must | In progress | A scan of Apache 2.4.49 lists CVE-2021-41773 first, marked KEV. |
-| CVE-3 | Exposure alerts: when a CVE becomes known-exploited, customers whose latest scan of a site matched it are told the same day (email, webhook, dashboard). | Must | In progress | One alert per site and CVE, never repeated. |
-| CVE-4 | Searchable advisory catalogue with severity, KEV, EPSS, affected and fixed versions, and "your sites that may be affected". | Must | Partial | Searching "openssl" lists advisories; signed-in users see their affected sites. |
-| CVE-5 | Data-source attribution (OSV, FIRST EPSS) shown on advisory pages and docs. | Must | In progress | Attribution visible on every advisory page. |
+| CVE-1 | A local vulnerability catalogue refreshed daily from NVD, OSV, CISA KEV and EPSS, scoped to products VulnCult can detect. | Must | Built | The catalogue's last sync is under 24 hours old; a failing feed does not stop the others. |
+| CVE-2 | Every scan matches detected software versions to CVEs offline, ranked by known exploitation then EPSS, marked as possible (not proven). | Must | Built | A scan of Apache 2.4.49 lists CVE-2021-41773 first, marked KEV. |
+| CVE-3 | Exposure alerts: when a CVE becomes known-exploited, customers whose latest scan of a site matched it are told the same day (email, webhook, dashboard). | Must | Built | One alert per site and CVE, never repeated. |
+| CVE-4 | Searchable advisory catalogue with severity, KEV, EPSS, affected and fixed versions, and "your sites that may be affected". | Must | Built — CVSS for advisories outside detectable products is being filled by a daily NVD enrichment step (in progress on this branch). | Searching "openssl" lists advisories; signed-in users see their affected sites. |
+| CVE-5 | Data-source attribution (OSV, FIRST EPSS) shown on advisory pages and docs. | Must | Built | Attribution visible on every advisory page. |
 
 ## 7. Proof of exploitability
 
@@ -134,7 +134,7 @@ VulnCult is an external security assessment platform for organizations of any si
 
 | ID | Requirement | Pri | Status | Acceptance |
 |---|---|---|---|---|
-| GRD-1 | An A–F grade and 0–100 score driven by proven exposures; hardening gaps capped; unproven exposures cannot pull below C; version matches never change the grade. | Must | Built (v2) / In progress (v3) | A site showing only banners and missing headers is not graded below B. |
+| GRD-1 | An A–F grade and 0–100 score driven by proven exposures; hardening gaps capped; unproven exposures cannot pull below C; version matches never change the grade. | Must | Built (v3) | A site showing only banners and missing headers is not graded below B. |
 | GRD-2 | No grade when the scan could not see enough, with the reason. | Must | Built | A WAF challenge gives "not gradable". |
 | REP-1 | Web report with findings, evidence, remediation, coverage and limitations. | Must | Built | — |
 | REP-2 | PDF report and machine-readable JSON; SARIF for code scans. | Must | Built | — |

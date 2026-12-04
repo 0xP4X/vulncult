@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import type { AccountResponse } from '../../lib/types';
 import { cn, formatRelative, getPlanName, targetHostname } from '../../lib/utils';
 import { useAccount } from './AccountLayout';
 import { ButtonLink } from '../../components/ui/Button';
-import { RiskBadge, SeverityBadge } from '../../components/ui/Badge';
+import { Badge, RiskBadge, SeverityBadge } from '../../components/ui/Badge';
 import { Card, CardHeader, EmptyState, LockedNotice, PageHeader } from '../../components/account/Cards';
 import { Notice } from '../../components/ui/Notice';
 import { AttackSurfaceMap, ActivityTimeline, ModuleHealth } from '../../components/account/OverviewGraphics';
@@ -24,7 +24,7 @@ function greeting(name: string) {
 /* ------------------------------------------------------------------ */
 
 function GettingStarted({ account }: { account: AccountResponse }) {
-  const price = account.checkout.price || 'GH₵29';
+  const price = account.checkout.price || '$29';
   const latest = account.reports[0];
   const steps = [
     {
@@ -220,7 +220,7 @@ export function AccountOverviewPage() {
       {!subscriber ? (
         <LockedNotice
           title="Free preview"
-          body={`One finding visible per report. Business unlocks full reports for ${account.checkout.price || 'GH₵29'}/mo.`}
+          body={`One finding visible per report. Business unlocks full reports for ${account.checkout.price || '$29'}/mo.`}
         />
       ) : null}
 
@@ -267,6 +267,8 @@ export function AccountOverviewPage() {
           </div>
         </Card>
       </div>
+
+      <VulnerabilityAlerts />
 
       {/* Attack surface + priority fixes */}
       <div className="grid gap-5 lg:grid-cols-2">
@@ -372,5 +374,61 @@ export function AccountOverviewPage() {
         </Card>
       </div>
     </div>
+  );
+}
+
+/** New KEV or high-EPSS CVEs matching software detected on the user's sites. Hidden when there are none. */
+function VulnerabilityAlerts() {
+  const queryClient = useQueryClient();
+  const alertsQuery = useQuery({ queryKey: ['alerts'], queryFn: api.alerts, retry: false });
+  const markRead = useMutation({
+    mutationFn: (id: number) => api.markAlertRead(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['alerts'] }),
+  });
+  const alerts = alertsQuery.data?.alerts ?? [];
+  if (!alerts.length) return null;
+  const unread = alertsQuery.data?.unread ?? 0;
+  return (
+    <Card>
+      <CardHeader
+        title="Vulnerability alerts"
+        description={`${unread} unread · newly exploited or likely-to-be-exploited CVEs matching software on your sites (version-based, not proven)`}
+      />
+      <ul className="divide-y divide-line">
+        {alerts.slice(0, 8).map((alert) => (
+          <li key={alert.id} className={cn('flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center', alert.read_at && 'opacity-70')}>
+            <div className="min-w-0 flex-1">
+              <p className="flex flex-wrap items-center gap-2 text-[0.84rem] font-medium text-ink">
+                {!alert.read_at ? <span className="size-2 shrink-0 rounded-full bg-brand-500" aria-label="Unread" /> : null}
+                <Link to={`/intelligence/${encodeURIComponent(alert.cve_id)}`} className="font-mono hover:text-brand-600">
+                  {alert.cve_id}
+                </Link>
+                {alert.reason === 'kev' ? (
+                  <Badge variant="critical" size="sm">KEV</Badge>
+                ) : (
+                  <Badge variant="high" size="sm">EPSS {alert.epss !== null ? `${Math.round(alert.epss * 100)}%` : ''}</Badge>
+                )}
+              </p>
+              <p className="mt-0.5 break-words text-[0.76rem] text-muted">
+                <Link to={`/runs/${alert.run_id}`} className="font-mono hover:text-brand-600">{alert.hostname}</Link>
+                {' · '}
+                {alert.product} {alert.detected_version}
+                {alert.fixed_version ? `, fixed in ${alert.fixed_version}` : ''} · {formatRelative(alert.created_at)}
+              </p>
+            </div>
+            {!alert.read_at ? (
+              <button
+                type="button"
+                onClick={() => markRead.mutate(alert.id)}
+                disabled={markRead.isPending}
+                className="self-start text-[0.76rem] font-semibold text-brand-600 hover:text-brand-700 disabled:opacity-50 sm:self-center dark:text-brand-400"
+              >
+                Mark read
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

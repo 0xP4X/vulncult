@@ -117,6 +117,8 @@ pub enum Commands {
     },
     /// One advisory by CVE id
     Advisory { cve: String },
+    /// Which of your sites may run a version a CVE affects
+    Exposure { cve: String },
     /// Connect VulnCult to Claude Code or another MCP client
     #[command(subcommand)]
     Mcp(McpCmd),

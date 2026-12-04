@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import ipaddress
 import json
+import logging
 import os
 import re
 import secrets
@@ -303,7 +304,7 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "name": "Port scanning",
         "category": "Network",
         "severity": "high",
-        "description": "Scans top 1000 TCP ports for open services using async connect scans.",
+        "description": "Connect-scans 38 common service ports and flags risky exposed services such as databases, remote desktop and the Docker API.",
     },
     {
         "id": "service_detection",
@@ -403,17 +404,24 @@ MODULE_CATALOG: list[dict[str, Any]] = [
         "severity": "high",
         "description": "Spots broken primitives such as MD5, SHA-1, RC4, and DES in shipped code.",
     },
+    {
+        "id": "known_vulns",
+        "name": "Known vulnerabilities",
+        "category": "Vulnerabilities",
+        "severity": "high",
+        "description": "Matches detected software versions against known CVEs, ranked by active exploitation (offline).",
+    },
 ]
 
 PROFILES: dict[str, list[str]] = {
     "full": [module["id"] for module in MODULE_CATALOG],
     "free": ["headers", "cookies"],
-    "web": ["headers", "cookies", "cookies_deep", "cors", "cors_deep", "methods", "methods_deep", "disclosure", "tech_fingerprint", "listing", "securitytxt", "robots", "api_discovery", "infoleak", "mixed_content", "csp_deep", "clickjacking", "subresource", "js_deps", "cache_headers"],
+    "web": ["headers", "cookies", "cookies_deep", "cors", "cors_deep", "methods", "methods_deep", "disclosure", "tech_fingerprint", "listing", "securitytxt", "robots", "api_discovery", "infoleak", "mixed_content", "csp_deep", "clickjacking", "subresource", "js_deps", "cache_headers", "known_vulns"],
     "transport": ["tls", "hsts_preload", "redirects"],
     "exposure": ["exposure", "securitytxt", "robots", "api_discovery", "infoleak", "mixed_content"],
     "email": ["email_auth"],
     "edge": ["cdn_waf"],
-    "infrastructure": ["tls", "methods", "disclosure", "exposure", "cdn_waf"],
+    "infrastructure": ["tls", "methods", "disclosure", "exposure", "cdn_waf", "known_vulns"],
     "php": ["php2shell"],
     "network": ["port_scan", "service_detection", "os_fingerprint", "dns_enumeration"],
     "ai_code": [
@@ -431,7 +439,7 @@ PROFILES: dict[str, list[str]] = {
         "active_exploits", "web_vulns", "php2shell",
         "secrets_exposure", "insecure_auth_patterns", "prototype_pollution", "dom_clobbering",
         "jwt_issues", "ai_feature_risks", "supply_chain_risks", "client_side_validation",
-        "crypto_weaknesses",
+        "crypto_weaknesses", "known_vulns",
     ],
 }
 
@@ -486,6 +494,8 @@ MODULE_CHECK_IDS: dict[str, list[str]] = {
     "supply_chain_risks": ["supply_chain_risks"],
     "client_side_validation": ["client_side_validation"],
     "crypto_weaknesses": ["crypto_weaknesses"],
+    # Plus one dynamic "vuln_<product_key>" check per matched product (see check_module).
+    "known_vulns": ["software_inventory"],
 }
 
 for _module in MODULE_CATALOG:
@@ -495,6 +505,19 @@ CHECK_MODULES: dict[str, str] = {"scope": "core", "reachability": "core"}
 for _module_id, _check_ids in MODULE_CHECK_IDS.items():
     for _check_id in _check_ids:
         CHECK_MODULES[_check_id] = _module_id
+
+# Check ids generated per finding rather than listed in MODULE_CHECK_IDS.
+DYNAMIC_CHECK_PREFIXES: dict[str, str] = {"vuln_": "known_vulns"}
+
+
+def check_module(check_id: str, default: str = "core") -> str:
+    """The module a check id belongs to, including dynamic ids such as vuln_<product>."""
+    if check_id in CHECK_MODULES:
+        return CHECK_MODULES[check_id]
+    for prefix, module_id in DYNAMIC_CHECK_PREFIXES.items():
+        if check_id.startswith(prefix):
+            return module_id
+    return default
 
 
 def modules_for_profile(profile: str) -> list[str]:
@@ -5851,6 +5874,37 @@ def run_verification(
         )
 
 
+def known_vulns_unavailable(exc: BaseException) -> Check:
+    """The inventory check reported when the known_vulns module could not run."""
+    try:
+        from scanner.vulns.matching import catalogue_status
+
+        catalogue = catalogue_status()
+    except Exception:  # noqa: BLE001 - the catalogue itself may be what failed
+        catalogue = {"synced_at": None, "stale": True}
+    return Check(
+        id="software_inventory",
+        title="Software inventory",
+        status="unknown",
+        severity="info",
+        summary=f"Known-vulnerability matching could not run ({type(exc).__name__}).",
+        evidence={"detections": [], "catalogue": catalogue},
+        recommendation="Retry the scan.",
+        module="known_vulns",
+    )
+
+
+def _known_vulns_checks(target: Target, meta: dict[str, Any], *, probe_gateways: bool) -> list[Check]:
+    """Run the known_vulns module; a catalogue failure degrades to an unknown inventory check."""
+    try:
+        from scanner.vulns import matching  # needs Django models: import only when the module runs
+
+        return matching.check_known_vulns(target, meta, probe_gateways=probe_gateways)
+    except Exception as exc:  # noqa: BLE001 - one module must not abort the scan
+        logging.getLogger(__name__).exception("known_vulns module failed")
+        return [known_vulns_unavailable(exc)]
+
+
 def _run_scan(
     target: Target,
     *,
@@ -5988,6 +6042,8 @@ def _run_scan(
             checks.append(check_cdn_waf(target, meta))
         if not restricted and "js_deps" in requested:
             checks.append(check_js_dependencies(target, meta))
+        if not restricted and "known_vulns" in requested:
+            checks.extend(_known_vulns_checks(target, meta, probe_gateways="port_scan" in requested))
         if "email_auth" in requested:
             checks.append(check_email_authentication(target))
         # Network scanning modules
@@ -6136,7 +6192,7 @@ def _run_scan(
             )
 
     for check in checks:
-        check.module = CHECK_MODULES.get(check.id, check.module or "core")
+        check.module = check_module(check.id, check.module or "core")
     summary = summarize(checks, target, meta, requested)
     return sanitize_report(
         {

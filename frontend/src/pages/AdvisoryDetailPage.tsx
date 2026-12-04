@@ -11,11 +11,12 @@ import {
 import { Container } from '../components/ui/Container';
 import { ArrowLeft, Fire } from '@phosphor-icons/react';
 import { EmptyArt } from '../components/graphics/EmptyArt';
-import { cn, formatDay } from '../lib/utils';
+import { cn, formatDay, isUnscoredSeverity, NOT_SCORED_LABEL } from '../lib/utils';
 
 const sourceLabels: Record<string, string> = {
   'cisa-kev': 'CISA KEV',
   nvd: 'NVD',
+  osv: 'OSV',
 };
 
 const safetyLabels: Record<AdvisorySafetyClass, string> = {
@@ -132,6 +133,7 @@ export function AdvisoryDetailPage() {
 
           <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)] lg:items-start">
             <div className="space-y-5">
+              {data.my_sites?.length ? <MySites sites={data.my_sites} /> : null}
               <Card title="Description">
                 <p className="whitespace-pre-line text-[0.88rem] leading-7 text-muted-strong">
                   {data.description || 'The source did not provide a description.'}
@@ -240,12 +242,43 @@ export function AdvisoryDetailPage() {
                 <p className="flex items-start gap-2 text-[0.74rem] leading-6 text-muted">
                   Only assess systems you own or are explicitly authorized to test.
                 </p>
+                <p className="mt-3 text-[0.72rem] leading-5 text-muted">
+                  Affected ranges include data from{' '}
+                  <a href="https://osv.dev" target="_blank" rel="noreferrer" className="font-semibold text-brand-600 hover:underline dark:text-brand-400">OSV</a>, licensed{' '}
+                  <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className="underline">CC BY 4.0</a>. Exploit probability from{' '}
+                  <a href="https://www.first.org/epss/" target="_blank" rel="noreferrer" className="font-semibold text-brand-600 hover:underline dark:text-brand-400">FIRST EPSS</a>.
+                </p>
               </div>
             </aside>
           </div>
         </Container>
       </section>
     </>
+  );
+}
+
+/** The signed-in user's latest scans whose detected version falls in this CVE's range. */
+function MySites({ sites }: { sites: NonNullable<AdvisoryDetail['my_sites']> }) {
+  return (
+    <Card title="Your sites that may be affected">
+      <p className="text-[0.76rem] text-muted">From the software versions your latest scans detected: version-based, not proven.</p>
+      <ul className="mt-3 divide-y divide-line border-y border-line">
+        {sites.map((site) => (
+          <li key={`${site.hostname}-${site.run_id}-${site.product}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2.5 text-[0.8rem]">
+            <Link to={`/runs/${site.run_id}`} className="min-w-0 break-all font-mono font-semibold text-brand-600 hover:underline dark:text-brand-400">
+              {site.hostname}
+            </Link>
+            <span className="text-muted-strong">
+              {site.product} <span className="font-mono">{site.version}</span>
+              {site.confidence === 'low' ? <span className="text-[var(--severity-medium)]"> (uncertain version)</span> : null}
+            </span>
+            <span className="text-[0.74rem] text-muted sm:ml-auto">
+              {site.fixed_version ? `Fixed in ${site.fixed_version} · ` : ''}scanned {formatDay(site.scanned_at)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
@@ -330,8 +363,8 @@ function RiskSignals({ data }: { data: AdvisoryDetail }) {
           </svg>
           <div>
             <p className="text-[1.6rem] font-semibold leading-none tabular-nums text-ink">{cvss === null ? '—' : cvss.toFixed(1)}</p>
-            <p className="mt-1 text-[0.75rem] font-medium capitalize" style={{ color }}>
-              {data.severity === 'unknown' ? 'Not scored' : data.severity}
+            <p className={cn('mt-1 text-[0.75rem] font-medium', !isUnscoredSeverity(data.severity) && 'capitalize')} style={{ color }}>
+              {isUnscoredSeverity(data.severity) ? NOT_SCORED_LABEL : data.severity}
             </p>
           </div>
         </div>

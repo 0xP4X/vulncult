@@ -24,6 +24,7 @@ import { CopyButton } from './ui/CopyButton';
 import { Notice } from './ui/Notice';
 import { PostureDial } from './graphics/PostureDial';
 import { ModuleResults } from './report/ModuleResults';
+import { KnownVulnerabilities } from './report/KnownVulnerabilities';
 
 const severityOrder: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
 
@@ -187,6 +188,12 @@ export function ReportView({ run }: { run: Run }) {
       {checks.length ? (
         <div className="border-b border-line px-5 py-6 sm:px-7">
           <ModuleResults checks={checks} moduleIds={modules} onShowFindings={() => setTab('findings')} />
+        </div>
+      ) : null}
+
+      {checks.some((c) => c.id.startsWith('vuln_')) ? (
+        <div className="border-b border-line px-5 py-6 sm:px-7">
+          <KnownVulnerabilities checks={checks} posture={serverPosture} />
         </div>
       ) : null}
 

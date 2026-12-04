@@ -9,6 +9,8 @@ that error shapes, scopes and quota semantics stay explicit. Rendered at
 
 from typing import Any
 
+from verifier import PROFILES
+
 OPENAPI_VERSION = "3.1.0"
 API_TITLE = "VulnCult API"
 API_VERSION = "1.0.0"
@@ -41,6 +43,31 @@ def _auth_responses() -> dict[str, Any]:
     }
 
 
+def _run_id_parameter() -> dict[str, Any]:
+    return {
+        "name": "run_id",
+        "in": "path",
+        "required": True,
+        "schema": {"type": "string", "maxLength": 64},
+    }
+
+
+def _ledger_responses() -> dict[str, Any]:
+    return {
+        "200": {
+            "description": "Ledger entry and a receipt that can be verified offline.",
+            "content": {
+                "application/json": {
+                    "schema": {"$ref": "#/components/schemas/LedgerReceipt"}
+                }
+            },
+        },
+        "404": _error_response("Run not found for this account.", "404"),
+        "503": _error_response("The run could not be signed; retry.", "503"),
+        **_auth_responses(),
+    }
+
+
 def build_openapi_schema(servers: list[str]) -> dict[str, Any]:
     return {
         "openapi": OPENAPI_VERSION,
@@ -53,6 +80,7 @@ def build_openapi_schema(servers: list[str]) -> dict[str, Any]:
         "tags": [
             {"name": "Assessments", "description": "Start and monitor bounded scans."},
             {"name": "Reports", "description": "Retrieve and compare saved reports."},
+            {"name": "Advisories", "description": "Advisory exposure across your sites."},
             {"name": "Account", "description": "API key usage and limits."},
         ],
         "paths": {
@@ -150,7 +178,12 @@ def build_openapi_schema(servers: list[str]) -> dict[str, Any]:
             "/api/v1/runs/{run_id}": {
                 "get": {
                     "operationId": "getRun",
-                    "summary": "Retrieve the full report for a run.",
+                    "summary": "Retrieve the report for a run.",
+                    "description": (
+                        "Full report, or a redacted preview when the account has no full-report "
+                        "entitlement. Includes summary.posture (grade and score) and the run's "
+                        "ledger entry."
+                    ),
                     "tags": ["Reports"],
                     "security": [{"bearerAuth": []}],
                     "parameters": [
@@ -163,16 +196,13 @@ def build_openapi_schema(servers: list[str]) -> dict[str, Any]:
                     ],
                     "responses": {
                         "200": {
-                            "description": "Full report.",
+                            "description": "Full report, or redacted preview without a full-report entitlement.",
                             "content": {
                                 "application/json": {
                                     "schema": {"$ref": "#/components/schemas/Report"}
                                 }
                             },
                         },
-                        "402": _error_response(
-                            "Active full-report subscription required.", "402"
-                        ),
                         "404": _error_response("Run not found for this account.", "404"),
                         **_auth_responses(),
                     },
@@ -205,6 +235,62 @@ def build_openapi_schema(servers: list[str]) -> dict[str, Any]:
                             "Active full-report subscription required.", "402"
                         ),
                         "404": _error_response("Run not found for this account.", "404"),
+                        **_auth_responses(),
+                    },
+                }
+            },
+            "/api/v1/advisories/{cve_id}/exposure": {
+                "get": {
+                    "operationId": "getAdvisoryExposure",
+                    "summary": "List your sites that may be affected by a CVE.",
+                    "description": (
+                        "Sites whose latest scan detected a software version inside the CVE's affected range. "
+                        "Matches are version-based, not proven; each site carries the detection confidence."
+                    ),
+                    "tags": ["Advisories"],
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [
+                        {
+                            "name": "cve_id",
+                            "in": "path",
+                            "required": True,
+                            "schema": {"type": "string", "pattern": "^CVE-\\d{4}-\\d{4,7}$"},
+                        }
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "Possibly affected sites.",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "required": ["cve_id", "sites"],
+                                        "properties": {
+                                            "cve_id": {"type": "string"},
+                                            "sites": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "hostname": {"type": "string"},
+                                                        "run_id": {"type": "string"},
+                                                        "product": {"type": "string"},
+                                                        "version": {"type": "string"},
+                                                        "fixed_version": {"type": ["string", "null"]},
+                                                        "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
+                                                        "scanned_at": {"type": "string", "format": "date-time"},
+                                                    },
+                                                },
+                                            },
+                                        },
+                                    }
+                                }
+                            },
+                        },
+                        "402": _error_response(
+                            "Active full-report subscription required.", "402"
+                        ),
+                        "404": _error_response("Advisory not found.", "404"),
                         **_auth_responses(),
                     },
                 }
@@ -242,6 +328,52 @@ def build_openapi_schema(servers: list[str]) -> dict[str, Any]:
                             "Active full-report subscription required.", "402"
                         ),
                         "404": _error_response("Run not found for this account.", "404"),
+                        **_auth_responses(),
+                    },
+                }
+            },
+            "/api/v1/runs/{run_id}/receipt": {
+                "get": {
+                    "operationId": "getRunReceipt",
+                    "summary": "Retrieve the signed ledger receipt for a run.",
+                    "description": "Signs the run first if it has not been signed yet.",
+                    "tags": ["Reports"],
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [_run_id_parameter()],
+                    "responses": _ledger_responses(),
+                },
+                "post": {
+                    "operationId": "signRunReceipt",
+                    "summary": "Sign the run if needed and return its ledger receipt.",
+                    "tags": ["Reports"],
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [_run_id_parameter()],
+                    "responses": _ledger_responses(),
+                },
+            },
+            "/api/v1/runs/{run_id}/share": {
+                "post": {
+                    "operationId": "shareRun",
+                    "summary": "Create or return the public proof link for a run.",
+                    "description": "The link is returned in entry.verify_url.",
+                    "tags": ["Reports"],
+                    "security": [{"bearerAuth": []}],
+                    "parameters": [_run_id_parameter()],
+                    "responses": _ledger_responses(),
+                }
+            },
+            "/api/v1/compliance": {
+                "get": {
+                    "operationId": "getCompliance",
+                    "summary": "Compliance coverage matrix for the key owner's organization.",
+                    "tags": ["Account"],
+                    "security": [{"bearerAuth": []}],
+                    "responses": {
+                        "200": {
+                            "description": "Coverage matrix for the organization's active programme.",
+                            "content": {"application/json": {"schema": {"type": "object"}}},
+                        },
+                        "404": _error_response("No compliance programme yet.", "404"),
                         **_auth_responses(),
                     },
                 }
@@ -301,7 +433,8 @@ def build_openapi_schema(servers: list[str]) -> dict[str, Any]:
                         },
                         "profile": {
                             "type": "string",
-                            "enum": ["full", "web", "infrastructure", "php", "free"],
+                            "enum": list(PROFILES),
+                            "default": "full",
                             "description": "Module selection preset.",
                         },
                         "modules": {
@@ -331,6 +464,31 @@ def build_openapi_schema(servers: list[str]) -> dict[str, Any]:
                             "type": "string",
                             "maxLength": 200,
                             "description": "Optional contact recorded alongside the attestation.",
+                        },
+                        "probe_path": {
+                            "type": "string",
+                            "description": "Additional probe path. Defaults to path.",
+                        },
+                        "auth_cookies": {
+                            "type": "object",
+                            "additionalProperties": {"type": "string"},
+                            "description": "Session cookies (name to value) for an authenticated scan.",
+                        },
+                        "auth_headers": {
+                            "type": "object",
+                            "additionalProperties": {"type": "string"},
+                            "description": "Extra request headers for an authenticated scan.",
+                        },
+                        "auth_basic": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "description": "[user, password] for HTTP Basic authentication.",
+                        },
+                        "auth_bearer": {
+                            "type": "string",
+                            "description": "Bearer token sent in the Authorization header.",
                         },
                     },
                     "required": ["target", "authorized"],
@@ -427,6 +585,38 @@ def build_openapi_schema(servers: list[str]) -> dict[str, Any]:
                         "changed": {"type": "array", "items": {"type": "object"}},
                     },
                     "required": ["baseline", "current"],
+                },
+                "LedgerReceipt": {
+                    "type": "object",
+                    "properties": {
+                        "entry": {
+                            "type": "object",
+                            "properties": {
+                                "seq": {"type": "integer"},
+                                "entry_hash": {"type": "string"},
+                                "recorded_at": {"type": "string", "format": "date-time"},
+                                "key_id": {"type": "string"},
+                                "shared": {"type": "boolean"},
+                                "verify_url": {"type": ["string", "null"]},
+                                "can_share": {"type": "boolean"},
+                                "checkpointed": {"type": "boolean"},
+                            },
+                        },
+                        "receipt": {
+                            "type": "object",
+                            "properties": {
+                                "format": {"type": "string", "const": "vulncult-receipt/v1"},
+                                "seq": {"type": "integer"},
+                                "entry_hash": {"type": "string"},
+                                "body": {"type": "object"},
+                                "signature": {"type": "string"},
+                                "key_id": {"type": "string"},
+                                "public_key": {"type": "string"},
+                                "algorithm": {"type": "string"},
+                            },
+                        },
+                    },
+                    "required": ["entry", "receipt"],
                 },
                 "Usage": {
                     "type": "object",

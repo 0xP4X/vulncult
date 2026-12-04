@@ -71,3 +71,65 @@ class ApiV1CliTests(TestCase):
 
     def test_requires_key(self):
         self.assertEqual(self.client.get("/api/v1/compliance").status_code, 401)
+
+
+class ExposureApiTests(TestCase):
+    """Which of my sites run a version a CVE affects (latest inventory scan per site)."""
+
+    def setUp(self):
+        from scanner.test_vulns_alerts import seed_catalogue
+        seed_catalogue()
+        self.user = User.objects.create_user("ops@acme.test", "ops@acme.test", "p" * 16)
+        subscribe(self.user)
+        _, token = ApiKey.issue(self.user)
+        self.auth = {"HTTP_AUTHORIZATION": f"Bearer {token}"}
+
+    def run_for(self, owner, host, server, **kw):
+        from scanner.test_vulns_alerts import saved_run
+        return saved_run(owner=owner, host=host, server=server, **kw)
+
+    def test_lists_only_own_sites_on_affected_versions(self):
+        mine = self.run_for(self.user, "a.acme.test", "Apache/2.4.49")
+        self.run_for(self.user, "b.acme.test", "Apache/2.4.58")
+        self.run_for(self.user, "c.acme.test", "Apache/2.4.50", days_ago=3)
+        self.run_for(self.user, "c.acme.test", "Apache/2.4.60")  # latest scan is patched
+        other = User.objects.create_user("x@other.test", "x@other.test", "q" * 16)
+        self.run_for(other, "other.test", "Apache/2.4.49")
+        response = self.client.get("/api/v1/advisories/CVE-2021-41773/exposure", **self.auth)
+        self.assertEqual(response.status_code, 200, response.content)
+        data = response.json()
+        self.assertEqual(data["cve_id"], "CVE-2021-41773")
+        self.assertEqual(len(data["sites"]), 1)
+        site = data["sites"][0]
+        self.assertEqual(site["hostname"], "a.acme.test")
+        self.assertEqual(site["run_id"], mine.id)
+        self.assertEqual((site["product"], site["version"], site["fixed_version"]),
+                         ("apache_httpd", "2.4.49", "2.4.51"))
+        self.assertEqual(site["confidence"], "high")
+        self.assertTrue(site["scanned_at"])
+        self.assertIn("X-RateLimit-Limit", response)
+
+    def test_requires_full_report_entitlement(self):
+        from unittest import mock
+        with mock.patch("scanner.api_v1.has_full_report", return_value=False):
+            response = self.client.get("/api/v1/advisories/CVE-2021-41773/exposure", **self.auth)
+        self.assertEqual(response.status_code, 402)
+
+    def test_unknown_cve_is_404(self):
+        self.assertEqual(self.client.get("/api/v1/advisories/CVE-1999-0001/exposure", **self.auth).status_code, 404)
+
+    def test_requires_key(self):
+        self.assertEqual(self.client.get("/api/v1/advisories/CVE-2021-41773/exposure").status_code, 401)
+
+    def test_advisory_detail_has_my_sites_for_entitled_user(self):
+        self.run_for(self.user, "a.acme.test", "Apache/2.4.49")
+        self.client.force_login(self.user)
+        data = self.client.get("/api/advisories/CVE-2021-41773").json()
+        self.assertEqual([s["hostname"] for s in data["my_sites"]], ["a.acme.test"])
+
+    def test_advisory_detail_omits_my_sites_for_free_and_anonymous(self):
+        self.assertNotIn("my_sites", self.client.get("/api/advisories/CVE-2021-41773").json())
+        free = User.objects.create_user("free@x.test", "free@x.test", "f" * 16)
+        self.run_for(free, "f.test", "Apache/2.4.49")
+        self.client.force_login(free)
+        self.assertNotIn("my_sites", self.client.get("/api/advisories/CVE-2021-41773").json())

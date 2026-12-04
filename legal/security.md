@@ -8,7 +8,7 @@ VulnCult is an authorized, bounded assessment service. Security is part of the s
 
 - **Authorization gate.** A scan requires an explicit authorization attestation and a target inside the approved scope.
 - **Scope enforcement.** Target resolution and profile selection are checked before checks run. Out-of-scope targets are rejected.
-- **Bounded checks.** Checks are observational. The service does not send weaponized exploit payloads or modify customer systems.
+- **Bounded checks.** Checks are observational by default. Active checks and safe proof-of-concept templates run only in the `active` and `comprehensive` profiles, after the authorization attestation, and never change or extract data. The service does not modify customer systems.
 - **Rate and concurrency limits.** Public scan, lead, and event endpoints have configurable limits. Concurrent scans are capped.
 - **Request controls.** JSON API requests are size-limited and restricted to JSON where applicable. Mutating requests are checked for same-origin browser context.
 - **Administrative access.** Administrative access uses password validation, login throttling, secure session settings, and CSRF protection. Administrative pages are excluded from public analytics.

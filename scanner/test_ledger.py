@@ -10,6 +10,7 @@ from django.utils import timezone
 from scanner import ledger
 from scanner.models import LedgerCheckpoint, LedgerEntry, LedgerKey, Run
 from scanner.services import save_run
+from scanner.tests import subscribe
 
 User = get_user_model()
 
@@ -180,11 +181,38 @@ class LedgerTests(TestCase):
         self.assertEqual(self.client.get("/api/ledger/keys").json()["keys"][0]["algorithm"], "Ed25519")
         self.assertEqual(self.client.get("/api/ledger/head").json()["entries"], 1)
         self.assertEqual(len(self.client.get("/api/ledger/checkpoints").json()["checkpoints"]), 1)
+        subscribe(self.owner)
         self.client.force_login(self.owner)
         detail = self.client.get("/api/runs/listed").json()
         self.assertEqual(detail["ledger"]["seq"], 1)
         signed = self.client.get("/api/runs/listed/signed-report")
         self.assertEqual(ledger.sha256_hex(signed.content), json.loads(LedgerEntry.objects.get().body)["statement"]["report_sha256"])
+
+    def test_signed_report_requires_full_report_entitlement(self):
+        self.save("free-run")
+        self.client.force_login(self.owner)
+        denied = self.client.get("/api/runs/free-run/signed-report")
+        self.assertEqual(denied.status_code, 402)
+        self.assertNotIn(b"tls_protocols", denied.content)
+        # The receipt (a signed summary statement) still works for a free owner.
+        entry = self.client.get("/api/runs/free-run/ledger")
+        self.assertEqual(entry.status_code, 200)
+        self.assertTrue(ledger.verify_receipt(entry.json()["receipt"])["valid"])
+
+    def test_signed_report_for_paid_owner(self):
+        self.save("paid-run")
+        subscribe(self.owner)
+        self.client.force_login(self.owner)
+        signed = self.client.get("/api/runs/paid-run/signed-report")
+        self.assertEqual(signed.status_code, 200)
+        self.assertEqual(json.loads(signed.content)["checks"][0]["id"], "tls_protocols")
+
+    def test_signed_report_hidden_from_paid_outsider(self):
+        self.save("someone-elses")
+        other = User.objects.create_user("o@other.test", "o@other.test", "q" * 16)
+        subscribe(other)
+        self.client.force_login(other)
+        self.assertEqual(self.client.get("/api/runs/someone-elses/signed-report").status_code, 404)
 
     def test_bad_input_to_verify(self):
         self.assertFalse(self.client.post("/api/ledger/verify", data="{}", content_type="application/json").json()["valid"])

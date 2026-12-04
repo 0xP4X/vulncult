@@ -671,6 +671,133 @@ class Advisory(models.Model):
         }
 
 
+class AffectedRange(models.Model):
+    """One affected version range of a product (key from scanner.vulns.products) for an advisory."""
+
+    class Source(models.TextChoices):
+        NVD = "nvd", "NVD"
+        OSV = "osv", "OSV"
+
+    advisory = models.ForeignKey(Advisory, on_delete=models.CASCADE, related_name="ranges")
+    product_key = models.CharField(max_length=64, db_index=True)
+    version_start = models.CharField(max_length=64, blank=True)
+    start_inclusive = models.BooleanField(default=True)
+    version_end = models.CharField(max_length=64, blank=True)
+    end_inclusive = models.BooleanField(default=False)
+    fixed_version = models.CharField(max_length=64, blank=True)
+    source = models.CharField(max_length=8, choices=Source.choices)
+
+    class Meta:
+        ordering = ["advisory_id", "product_key", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=[
+                    "advisory",
+                    "product_key",
+                    "version_start",
+                    "start_inclusive",
+                    "version_end",
+                    "end_inclusive",
+                    "source",
+                ],
+                name="uniq_affected_range",
+            )
+        ]
+
+    def __str__(self) -> str:
+        low = f"{'[' if self.start_inclusive else '('}{self.version_start or '*'}"
+        high = f"{self.version_end or '*'}{']' if self.end_inclusive else ')'}"
+        return f"{self.product_key} {low}, {high}"
+
+
+class CatalogueSync(models.Model):
+    """One run of the daily vulnerability catalogue sync."""
+
+    class Status(models.TextChoices):
+        RUNNING = "running", "Running"
+        OK = "ok", "OK"
+        PARTIAL = "partial", "Partial"
+        FAILED = "failed", "Failed"
+
+    started_at = models.DateTimeField(default=timezone.now, db_index=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(
+        max_length=16, choices=Status.choices, default=Status.RUNNING, db_index=True
+    )
+    counts = models.JSONField(default=dict, blank=True)
+    errors = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+
+    def __str__(self) -> str:
+        return f"Catalogue sync {self.started_at:%Y-%m-%d %H:%M} {self.status}"
+
+    @classmethod
+    def latest_ok(cls) -> CatalogueSync | None:
+        """Newest finished sync that refreshed data: status ok or partial, by finished_at.
+
+        Partial counts because one failing source must not make the whole catalogue
+        look stale while the other feeds are current. Running and failed rows, and
+        rows without finished_at, are never returned.
+        """
+        return (
+            cls.objects.filter(
+                status__in=[cls.Status.OK, cls.Status.PARTIAL], finished_at__isnull=False
+            )
+            .order_by("-finished_at")
+            .first()
+        )
+
+
+class ExposureAlert(models.Model):
+    """A customer's host appears exposed to a known-exploited or high-EPSS advisory."""
+
+    class Reason(models.TextChoices):
+        KEV = "kev", "Known exploited"
+        EPSS = "epss", "High EPSS"
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="exposure_alerts",
+    )
+    hostname = models.CharField(max_length=255)
+    advisory = models.ForeignKey(Advisory, on_delete=models.CASCADE, related_name="exposure_alerts")
+    run = models.ForeignKey(
+        Run, on_delete=models.SET_NULL, null=True, blank=True, related_name="exposure_alerts"
+    )
+    reason = models.CharField(max_length=16, choices=Reason.choices)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "hostname", "advisory"], name="uniq_exposure_alert"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.hostname} {self.advisory.cve_id} ({self.reason})"
+
+
+class DailyTaskRun(models.Model):
+    """Claim row so a named daily task runs at most once per day across workers."""
+
+    name = models.CharField(max_length=64)
+    day = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-day", "name"]
+        constraints = [models.UniqueConstraint(fields=["name", "day"], name="uniq_daily_task_run")]
+
+    def __str__(self) -> str:
+        return f"{self.name} {self.day}"
+
+
 class AdminChatMessage(models.Model):
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1101,6 +1228,7 @@ class WebhookSubscription(models.Model):
         REPORT_READY = "report_ready", "Report ready"
         KEY_QUOTA_WARNING = "key_quota_warning", "Key quota warning"
         KEY_QUOTA_EXHAUSTED = "key_quota_exhausted", "Key quota exhausted"
+        VULNERABILITY_ALERT = "vulnerability_alert", "Vulnerability alert"
 
     customer = models.ForeignKey(
         settings.AUTH_USER_MODEL,

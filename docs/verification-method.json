@@ -76,7 +76,7 @@
           "rows": [
             [
               "<code>full</code>",
-              "All available modules."
+              "Every module (43)."
             ],
             [
               "<code>free</code>",
@@ -84,15 +84,47 @@
             ],
             [
               "<code>web</code>",
-              "Web policy: headers, cookies, CORS, methods, disclosure and listing."
+              "Web policy (21 modules): headers, cookies, CORS, methods, disclosure, CSP, clickjacking, SRI, JavaScript dependencies, discovery and known vulnerabilities."
+            ],
+            [
+              "<code>transport</code>",
+              "TLS, HSTS preload, redirects."
+            ],
+            [
+              "<code>exposure</code>",
+              "Sensitive files, security.txt, robots, API discovery, information leakage, mixed content."
+            ],
+            [
+              "<code>email</code>",
+              "SPF, DKIM, DMARC."
+            ],
+            [
+              "<code>edge</code>",
+              "CDN and WAF detection."
             ],
             [
               "<code>infrastructure</code>",
-              "Transport, methods, disclosure and sensitive-file exposure."
+              "TLS, methods, disclosure, sensitive files, CDN/WAF, known vulnerabilities."
             ],
             [
               "<code>php</code>",
               "PHP runtime and PHP2Shell exposure."
+            ],
+            [
+              "<code>network</code>",
+              "Port scan, service detection, OS fingerprint, DNS enumeration."
+            ],
+            [
+              "<code>ai_code</code>",
+              "Nine checks for risks common in AI-generated front-end code (exposed secrets, JWT, prototype pollution and more)."
+            ],
+            [
+              "<code>active</code>",
+              "Active exploit verification, web injection probes, port scan, service detection."
+            ],
+            [
+              "<code>comprehensive</code>",
+              "Every module."
             ]
           ]
         },
@@ -107,11 +139,20 @@
       "blocks": [
         {
           "type": "paragraph",
-          "html": "A remote assessment sees only what the target exposes to an unauthenticated request. It cannot prove the absence of a vulnerability, inspect server internals or understand application-specific authorization rules. Version correlation identifies a potentially affected runtime; it does not by itself prove exploitability."
+          "html": "A remote assessment sees only what the target exposes to the request: unauthenticated by default, or with the session cookies, headers or credentials you supply. It cannot prove the absence of a vulnerability, inspect server internals or understand application-specific authorization rules. Version correlation identifies a potentially affected runtime; it does not by itself prove exploitability."
         },
         {
           "type": "paragraph",
           "html": "The report records these caveats next to the result instead of hiding them. A <code>pass</code> result means the checked condition was not observed at the time of the assessment. It is not a guarantee."
+        }
+      ]
+    },
+    {
+      "heading": "Grade",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "html": "Each graded report carries an A–F grade and a 0–100 score (method <code>vulncult-posture/v3</code>). Proven exposures drive the grade; hardening gaps can lower it only by a capped amount; unproven exposures alone cannot pull a site below C; known-vulnerability version matches never change the grade. A scan that could not see enough, for example because content checks were blocked, is not graded."
         }
       ]
     },

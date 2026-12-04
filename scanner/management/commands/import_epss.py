@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import csv
 import logging
 from typing import Any
 
@@ -8,6 +7,7 @@ import requests
 from django.core.management.base import BaseCommand, CommandError
 
 from scanner.models import Advisory
+from scanner.vulns.epss import epss_values, parse_epss_csv
 
 logger = logging.getLogger(__name__)
 
@@ -60,18 +60,11 @@ class Command(BaseCommand):
                 continue
             matched += 1
 
-            ep = str(score_entry.get("epss") or "0")
-            percentile = str(score_entry.get("percentile") or "0")
-
-            try:
-                ep_value = float(ep)
-            except ValueError:
-                logger.warning("invalid EPSS %s for %s", ep, advisory.cve_id)
+            values = epss_values(score_entry)
+            if values is None:
+                logger.warning("invalid EPSS %s for %s", score_entry.get("epss"), advisory.cve_id)
                 continue
-            try:
-                percentile_value = float(percentile)
-            except ValueError:
-                percentile_value = None
+            ep_value, percentile_value = values
 
             if dry_run:
                 self.stdout.write(
@@ -104,8 +97,7 @@ class Command(BaseCommand):
         if input_path:
             try:
                 with open(input_path, encoding="utf-8", newline="") as handle:
-                    reader = csv.DictReader(handle)
-                    return {row["cve"]: row for row in reader if row.get("cve")}
+                    return parse_epss_csv(handle.read())
             except OSError as exc:
                 raise CommandError(f"could not read EPSS input: {exc}") from exc
 

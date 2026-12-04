@@ -10,18 +10,25 @@ const tools = [
   { name: 'scan_target', purpose: 'Run an authorized assessment.' },
   { name: 'list_scans', purpose: 'List saved reports with pagination.' },
   { name: 'get_scan', purpose: 'Read a compact report without raw evidence.' },
+  { name: 'check_exposure', purpose: 'Which of your sites may be affected by a CVE (version-based).' },
   { name: 'get_assessment_brief', purpose: 'Read the deterministic brief for a run.' },
   { name: 'compare_scans', purpose: 'Compare two runs for the same target.' },
-  { name: 'search_advisories', purpose: 'Search the local advisory catalog.' },
+  { name: 'search_advisories', purpose: 'Search the advisory catalog.' },
   { name: 'get_advisory', purpose: 'Read one advisory record.' },
   { name: 'get_usage', purpose: 'Check key scope and monthly usage.' },
+  { name: 'security_status', purpose: 'Every assessed site with its grade and trend.' },
+  { name: 'target_history', purpose: 'Every saved scan of one host with its grade.' },
+  { name: 'get_proof', purpose: 'The signed ledger receipt for a run, verified locally.' },
+  { name: 'share_proof', purpose: 'Create a public proof link for a run.' },
+  { name: 'verify_receipt', purpose: 'Verify any receipt against the public ledger.' },
+  { name: 'compliance_status', purpose: 'Compliance coverage for your organization.' },
 ];
 
 const transcript: TerminalLine[] = [
   { kind: 'user', text: 'Did last night’s deploy change anything on app.example.com?' },
-  { kind: 'tool', text: 'vulncult.compare_scans(target="app.example.com", last=2)' },
+  { kind: 'tool', text: 'vulncult.compare_scans(current_run_id="r_8f21", base_run_id="r_7c02")' },
   { kind: 'muted', text: '  resolved 1 · new 1 · regressed 0 · unchanged 24' },
-  { kind: 'tool', text: 'vulncult.get_assessment_brief(run="r_8f21")' },
+  { kind: 'tool', text: 'vulncult.get_assessment_brief(run_id="r_8f21")' },
   { kind: 'muted', text: '  new: content-security-policy missing (medium, confidence high)' },
   { kind: 'reply', text: 'One new finding: the deploy dropped the Content-Security-Policy header.' },
   { kind: 'reply', text: 'The earlier TLS 1.0 issue is resolved. Nothing regressed.' },
@@ -39,6 +46,18 @@ const staysOnServer = [
 ];
 
 const setups = {
+  hosted: {
+    label: 'Hosted (HTTP)',
+    intro: 'Connect Claude Code to the hosted VulnCult MCP endpoint with your API key.',
+    blocks: [
+      {
+        label: 'Connect',
+        code: `claude mcp add --transport http vulncult https://vulncult.fly.dev/mcp \\
+  --header "Authorization: Bearer $VULNCULT_API_KEY"`,
+      },
+    ],
+    note: 'Use a key with the assess and reports scopes and an active subscription. The key is checked on every request. vulncult mcp setup prints the same command.',
+  },
   local: {
     label: 'Local (stdio)',
     intro: 'Run the MCP server next to Claude Code against your VulnCult instance.',
@@ -46,46 +65,26 @@ const setups = {
       {
         label: 'Install and run',
         code: `python3 -m pip install -r claude-plugin/server/requirements.txt
-export VULNCULT_API_URL="http://127.0.0.1:8099"
+export VULNCULT_API_URL="https://vulncult.fly.dev"
 export VULNCULT_API_KEY="vc_live_your_key"
 python3 mcp_server/server.py`,
       },
       {
         label: 'Add to Claude Code',
         code: `claude mcp add vulncult \\
-  --env VULNCULT_API_URL=http://127.0.0.1:8099 \\
+  --env VULNCULT_API_URL=https://vulncult.fly.dev \\
   --env VULNCULT_API_KEY=vc_live_your_key \\
   -- python3 /absolute/path/to/vulncult/mcp_server/server.py`,
       },
     ],
     note: 'Use a key with the assess and reports scopes and an active subscription. The Claude Code plugin is also available with claude --plugin-dir ./claude-plugin.',
   },
-  remote: {
-    label: 'Remote (Streamable HTTP)',
-    intro: 'Expose the same tools over HTTP with bearer authentication.',
-    blocks: [
-      {
-        label: 'Enable on the service',
-        code: `VV_MCP_REMOTE=1 \\
-VV_MCP_HOST=mcp.example.com \\
-VV_MCP_API_URL=http://127.0.0.1:8099 \\
-python3 -m uvicorn server.asgi:application --host 127.0.0.1 --port 8099`,
-      },
-      {
-        label: 'Connect',
-        code: `claude mcp add --transport http vulncult \\
-  https://mcp.example.com/mcp \\
-  --header "Authorization: Bearer $VULNCULT_API_KEY"`,
-      },
-    ],
-    note: 'Terminate TLS at your proxy. Keys are validated on every request.',
-  },
 } as const;
 
 type SetupKey = keyof typeof setups;
 
 export function McpPage() {
-  const [setup, setSetup] = useState<SetupKey>('local');
+  const [setup, setSetup] = useState<SetupKey>('hosted');
   const active = setups[setup];
 
   return (

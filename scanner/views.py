@@ -16,6 +16,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.db import DatabaseError
 from django.db.models import Count, Q
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse
 from django.utils import timezone
@@ -31,7 +32,7 @@ from scanner.documents import (
 )
 from scanner.entitlements import has_full_report, has_report_export, user_entitlements
 from scanner.legal import LegalDocumentNotFound, list_legal_documents, render_legal_document
-from scanner.models import Advisory, ConsentRecord, Lead, Plan, Run, TrafficEvent
+from scanner.models import Advisory, CatalogueSync, ConsentRecord, Lead, Plan, Run, TrafficEvent
 from scanner.openapi import build_openapi_schema
 from scanner.orchestrator import build_orchestration
 from scanner.orchestrator_optimized import run_verification_optimized
@@ -153,7 +154,7 @@ def advisories(request: HttpRequest) -> JsonResponse:
     aggregates = Advisory.objects.aggregate(
         total=Count("cve_id"),
         known_exploited=Count("cve_id", filter=Q(known_exploited=True)),
-        with_checks=Count("check_id"),
+        with_checks=Count("check_id", filter=~Q(check_id="")),
         check_ready=Count("cve_id", filter=Q(status=Advisory.Status.CHECK_READY)),
         lab_verified=Count("cve_id", filter=Q(status=Advisory.Status.LAB_VERIFIED)),
     )
@@ -181,10 +182,19 @@ def advisories(request: HttpRequest) -> JsonResponse:
 
 @require_safe
 def advisory_detail(request: HttpRequest, cve_id: str) -> JsonResponse:
-    advisory = Advisory.objects.filter(cve_id=cve_id).first()
+    # CVE ids are stored upper-case; accept any case, as the v1 API does.
+    advisory = Advisory.objects.filter(cve_id__iexact=cve_id.strip()).first()
     if advisory is None:
         return error("advisory not found", 404)
-    return JsonResponse(advisory.to_detail())
+    payload = advisory.to_detail()
+    user = request.user
+    if user.is_authenticated and has_full_report(user):
+        from scanner.vulns.alerts import exposure_sites
+        payload["my_sites"] = exposure_sites(advisory, user.pk)
+        response = JsonResponse(payload)
+        response["Cache-Control"] = "private, no-store"
+        return response
+    return JsonResponse(payload)
 
 
 def client_address(request: HttpRequest) -> str:
@@ -194,6 +204,23 @@ def client_address(request: HttpRequest) -> str:
         if forwarded:
             return forwarded
     return remote
+
+
+CATALOGUE_STALE_AFTER = timedelta(days=3)
+
+
+def catalogue_health() -> dict:
+    """When the vulnerability catalogue last refreshed (ok or partial), in one query."""
+    try:
+        latest = CatalogueSync.latest_ok()
+    except DatabaseError:
+        logger.exception("health: catalogue sync lookup failed")
+        return {"synced_at": None, "stale": True}
+    synced_at = latest.finished_at if latest else None
+    return {
+        "synced_at": synced_at.isoformat(timespec="seconds") if synced_at else None,
+        "stale": synced_at is None or timezone.now() - synced_at > CATALOGUE_STALE_AFTER,
+    }
 
 
 @require_safe
@@ -212,6 +239,7 @@ def health(request: HttpRequest) -> JsonResponse:
         "time": timezone.now().isoformat(timespec="seconds"),
         "profiles": list(PROFILES),
         "modules": [module["id"] for module in MODULE_CATALOG],
+        "catalogue": catalogue_health(),
     }
     if dependencies:
         response_data["dependencies"] = dependencies
@@ -858,10 +886,10 @@ def run_detail(request: HttpRequest, run_id: str) -> JsonResponse:
     payload = report_for_viewer(
         report, request.user, owned=owned
     )
-    from scanner.posture import assess
+    from scanner.report_access import posture_for_report
 
     # Graded from the full result (with the author's accepted exceptions), the same for every viewer.
-    payload["summary"] = {**(payload.get("summary") or {}), "posture": assess(report.get("checks") or [])}
+    payload["summary"] = {**(payload.get("summary") or {}), "posture": posture_for_report(report)}
     if owned and run.owner_id:
         from scanner.ledger_views import entry_public
         from scanner.models import LedgerEntry

@@ -10,7 +10,7 @@ const fallbackPlans: Plan[] = [
     slug: 'business',
     name: 'Business',
     description: 'Full reporting and API access for one team.',
-    price: 'GH₵29',
+    price: '$29',
     cadence: '/ month',
     features: [],
     badge: 'Recommended',

@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from django.conf import settings
+from django.db import close_old_connections, connections
 
 from scanner.async_verifier import (
     async_request_once,
@@ -46,7 +47,6 @@ from scanner.verifier_optimized import (
     check_api_discovery_cached,
     check_cdn_waf_cached,
     check_tech_fingerprint_cached,
-    CHECK_MODULES,
     MODULE_CHECK_IDS,
     PROFILES,
     modules_for_profile,
@@ -54,6 +54,9 @@ from scanner.verifier_optimized import (
 # Checks that have no cached variant live in the base verifier.
 from verifier import (
     MODULE_CATALOG,
+    _known_vulns_checks,
+    known_vulns_unavailable,
+    check_module,
     check_api_discovery,
     check_cache_control,
     check_cdn_waf,
@@ -86,6 +89,25 @@ from verifier import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def check_known_vulns(target: Target, meta: dict[str, Any], *, probe_gateways: bool = False) -> list[Check]:
+    """known_vulns module (several checks); failures degrade to an unknown inventory check."""
+    return _known_vulns_checks(target, meta, probe_gateways=probe_gateways)
+
+
+def _known_vulns_in_worker(target: Target, meta: dict[str, Any], probe_gateways: bool) -> list[Check]:
+    """Run known_vulns on a pool thread with fresh DB connections.
+
+    Pool threads are reused and Django only refreshes connections on request
+    signals, so drop stale ones before the work and close ours after it.
+    """
+    close_old_connections()
+    try:
+        return check_known_vulns(target, meta, probe_gateways=probe_gateways)
+    finally:
+        close_old_connections()
+        connections.close_all()
 
 
 @dataclass
@@ -242,7 +264,7 @@ async def _run_scan_async(
 
         # Assign modules
         for check in checks:
-            check.module = CHECK_MODULES.get(check.id, check.module or "core")
+            check.module = check_module(check.id, check.module or "core")
         summary = summarize(checks, target, meta, requested)
         return sanitize_report({
             "id": scan_id,
@@ -313,7 +335,7 @@ async def _run_scan_async(
 
     # Assign modules
     for check in checks:
-        check.module = CHECK_MODULES.get(check.id, check.module or "core")
+        check.module = check_module(check.id, check.module or "core")
 
     metrics.checks_run = len(checks)
     metrics.checks_passed = sum(1 for c in checks if c.status == "pass")
@@ -553,6 +575,22 @@ async def _execute_batch_checks_async(
                             evidence={},
                             recommendation="Retry the scan.",
                         ))
+
+        # Known vulnerabilities: several checks, and catalogue queries must run off the event loop.
+        if "known_vulns" in requested:
+            from asgiref.sync import sync_to_async
+
+            try:
+                # Not thread_sensitive: the shared thread would serialise concurrent scans
+                # behind the gateway probe and keep a DB connection Django never refreshes.
+                known = await sync_to_async(_known_vulns_in_worker, thread_sensitive=False)(
+                    target, meta, "port_scan" in requested
+                )
+            except Exception as e:  # noqa: BLE001
+                logger.exception(f"known_vulns failed: {e}")
+                known = [known_vulns_unavailable(e)]
+            checks.extend(known)
+            metrics.checks_run += len(known)
 
     # TLS checks (sequential due to shared connections)
     tls_tasks = []

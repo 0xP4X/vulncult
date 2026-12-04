@@ -24,13 +24,12 @@ const covers: Record<string, ReactNode> = {
       <path className="dc-accent" d="M80.5 50l2.5 2.5 4.5-5" />
     </>
   ),
-  // 27 modules, grouped by category
+  // A grid of module tiles, grouped by category (illustrative)
   'module-reference': (
     <>
       {Array.from({ length: 27 }, (_, i) => {
         const col = i % 9;
         const row = Math.floor(i / 9);
-        // 17 web, 3 transport, 4 exposure, edge, email, runtime
         const group = i < 17 ? 'dc-line' : 'dc-fill dc-accent';
         return (
           <rect key={i} className={group} x={24 + col * 8.5} y={16 + row * 11} width="6" height="8" rx="1.5" />

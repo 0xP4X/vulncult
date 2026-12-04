@@ -1,0 +1,1 @@
+import{O as e,r as t}from"./utils-DfCwpHiu.js";var n=e();function r({className:e}){return(0,n.jsxs)(`div`,{className:t(`breathing-dots`,e),"aria-hidden":`true`,children:[(0,n.jsx)(`span`,{className:`dot`}),(0,n.jsx)(`span`,{className:`dot`}),(0,n.jsx)(`span`,{className:`dot`}),(0,n.jsx)(`span`,{className:`dot`})]})}export{r as t};

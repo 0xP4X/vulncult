@@ -2188,6 +2188,12 @@ class AdvisoryApiTests(TestCase):
         self.assertEqual(detail.json()["title"], "Critical edge issue")
         self.assertEqual(self.client.get("/api/advisories/CVE-2099-404").status_code, 404)
 
+    def test_detail_lookup_ignores_case(self) -> None:
+        detail = self.client.get("/api/advisories/cve-2099-0001")
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.json()["cve_id"], "CVE-2099-0001")
+        self.assertEqual(self.client.get("/api/advisories/%20cve-2099-0001%20").status_code, 200)
+
 
 class CatalogImportTests(TestCase):
     def test_kev_import_is_idempotent_and_preserves_workflow(self) -> None:

@@ -292,6 +292,11 @@ fn print_report(api: &Api, report: &Value, top: usize, extra: &[String], history
             lines.push(format!("{}{}", " ".repeat(15), dim(&format!("+ {} more in the full report", actions.len() - top))));
         }
     }
+    let vulns = vuln_lines(report);
+    if !vulns.is_empty() {
+        lines.push(String::new());
+        lines.extend(vulns);
+    }
     if !extra.is_empty() {
         lines.push(String::new());
         lines.extend(extra.iter().cloned());
@@ -830,7 +835,7 @@ pub fn advisories(api: &Api, query: &str, severity: Option<&str>, kev: bool, lim
     for r in &rows {
         let epss = r["epss_score"].as_f64().map(|e| format!("EPSS {:>3.0}%", e * 100.0)).unwrap_or_else(|| "        ".into());
         let kev_tag = if r["known_exploited"].as_bool().unwrap_or(false) { red("KEV") } else { dim("   ") };
-        lines.push(format!("{}  {} {}  {}  {}", bold(&pad(s(r, &["cve_id"]), 16)), ui::severity(s(r, &["severity"])), kev_tag, dim(&epss), clip(s(r, &["title"]), width.saturating_sub(48))));
+        lines.push(format!("{}  {} {}  {}  {}", bold(&pad(s(r, &["cve_id"]), 16)), advisory_severity(r), kev_tag, dim(&epss), clip(s(r, &["title"]), width.saturating_sub(54))));
     }
     if rows.is_empty() {
         lines.push("No advisories match.".into());
@@ -841,6 +846,20 @@ pub fn advisories(api: &Api, query: &str, severity: Option<&str>, kev: bool, lim
     Ok(())
 }
 
+/// An advisory no source has scored yet (severity "unknown").
+fn unscored(r: &Value) -> bool {
+    matches!(s(r, &["severity"]), "" | "unknown")
+}
+
+/// Severity column for the advisory list, 16 columns wide either way.
+fn advisory_severity(r: &Value) -> String {
+    if unscored(r) {
+        dim("Not scored yet  ")
+    } else {
+        format!("{}      ", ui::severity(s(r, &["severity"])))
+    }
+}
+
 pub fn advisory(api: &Api, cve: &str, json_out: bool) -> Result<()> {
     let r = api.get_public(&format!("/api/advisories/{}", urlencode(cve.trim())))?;
     if json_out {
@@ -849,7 +868,11 @@ pub fn advisory(api: &Api, cve: &str, json_out: bool) -> Result<()> {
     let width = inner();
     let mut lines = vec![
         String::new(),
-        format!("{}  CVSS {}", ui::severity(s(&r, &["severity"])), bold(&r["cvss_score"].to_string())),
+        match (unscored(&r), r["cvss_score"].as_f64()) {
+            (true, _) => dim("Not scored yet"),
+            (false, Some(score)) => format!("{}  CVSS {}", ui::severity(s(&r, &["severity"])), bold(&format!("{score:.1}"))),
+            (false, None) => ui::severity(s(&r, &["severity"])),
+        },
         bold(&clip(s(&r, &["title"]), width)),
         String::new(),
     ];
@@ -864,6 +887,148 @@ pub fn advisory(api: &Api, cve: &str, json_out: bool) -> Result<()> {
     }
     lines.push(String::new());
     println!("{}", panel(s(&r, &["cve_id"]), &lines));
+    Ok(())
+}
+
+// ---- possible known vulnerabilities -----------------------------------------
+
+/// Numeric-aware version order for picking the highest fixed version.
+fn version_key(v: &str) -> Vec<(u64, String)> {
+    v.split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|p| !p.is_empty())
+        .map(|p| {
+            let digits: String = p.chars().take_while(char::is_ascii_digit).collect();
+            (digits.parse().unwrap_or(0), p[digits.len()..].to_string())
+        })
+        .collect()
+}
+
+fn kev_first(a: &Value, b: &Value) -> std::cmp::Ordering {
+    let key = |c: &Value| {
+        (
+            !c["kev"].as_bool().unwrap_or(false),
+            -(c["epss"].as_f64().unwrap_or(-1.0) * 1e6) as i64,
+            -(c["cvss"].as_f64().unwrap_or(-1.0) * 1e3) as i64,
+        )
+    };
+    key(a).cmp(&key(b)).then_with(|| s(a, &["cve_id"]).cmp(s(b, &["cve_id"])))
+}
+
+fn kev_chip(kev: bool) -> String {
+    if kev { red("▲ KEV") } else { dim("     ") }
+}
+
+fn epss_chip(epss: Option<f64>) -> String {
+    epss.map(|e| format!("EPSS {:>3.0}%", e * 100.0)).unwrap_or_else(|| " ".repeat(9))
+}
+
+fn confidence_note(confidence: &str) -> String {
+    if confidence == "low" { yellow("uncertain detection") } else { dim(&format!("{confidence} confidence")) }
+}
+
+/// "Possible known vulnerabilities" section of the report panel: one block per
+/// `vuln_*` check (KEV products first), product version → fix, then its top CVEs, KEV first.
+pub fn vuln_lines(report: &Value) -> Vec<String> {
+    let mut checks: Vec<&Value> = report["checks"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|c| s(c, &["id"]).starts_with("vuln_"))
+        .collect();
+    if checks.is_empty() {
+        return vec![];
+    }
+    checks.sort_by_key(|c| (-n(&c["evidence"]["kev_count"]), s(c, &["evidence", "product"]).to_string()));
+    let width = inner();
+    let mut lines = vec![rule("Possible known vulnerabilities")];
+    let pv = &report["summary"]["posture"]["possible_vulns"];
+    if pv.is_object() {
+        let kev = n(&pv["kev"]);
+        let kev_text = if kev > 0 { red(&format!("{kev} known exploited")) } else { dim("none known exploited") };
+        lines.push(dim(&format!("{} products · {} CVEs · ", n(&pv["products"]), n(&pv["cves"]))) + &kev_text);
+    }
+    for c in checks {
+        let ev = &c["evidence"];
+        let mut cves: Vec<&Value> = ev["cves"].as_array().into_iter().flatten().collect();
+        cves.sort_by(|a, b| kev_first(a, b));
+        let fix = cves
+            .iter()
+            .map(|c| s(c, &["fixed_version"]))
+            .filter(|f| !f.is_empty())
+            .max_by_key(|f| version_key(f))
+            .map(|f| green(&format!("→ {f}")))
+            .unwrap_or_else(|| dim("→ no fix recorded"));
+        let name = format!("{} {}", s(ev, &["product"]), s(ev, &["version"]));
+        lines.push(format!(
+            "{} {}  {}  {}",
+            ui::severity(s(c, &["severity"])),
+            bold(&clip(&name, width.saturating_sub(48).max(12))),
+            fix,
+            confidence_note(s(ev, &["confidence"]))
+        ));
+        let shown = 3;
+        for cve in cves.iter().take(shown) {
+            let cvss = cve["cvss"].as_f64().map(|v| format!("CVSS {v:>4.1}")).unwrap_or_else(|| " ".repeat(9));
+            lines.push(format!(
+                "{}{}  {}  {}  {}",
+                " ".repeat(11),
+                pad(s(cve, &["cve_id"]), 16),
+                kev_chip(cve["kev"].as_bool().unwrap_or(false)),
+                dim(&epss_chip(cve["epss"].as_f64())),
+                dim(&cvss)
+            ));
+        }
+        let more = cves.len().saturating_sub(shown) as i64 + n(&ev["more"]);
+        if more > 0 {
+            lines.push(format!("{}{}", " ".repeat(11), dim(&format!("+ {more} more CVEs in the full report"))));
+        }
+    }
+    lines.push(dim(&clip("Matched by version number only; confirm the version you run before acting.", width)));
+    lines
+}
+
+/// Panel body for `vulncult exposure <CVE>`: each affected site, its detected version and fix.
+pub fn exposure_lines(data: &Value) -> Vec<String> {
+    let width = inner();
+    let sites: Vec<&Value> = data["sites"].as_array().into_iter().flatten().collect();
+    let mut lines = vec![String::new()];
+    if sites.is_empty() {
+        lines.push(green("None of your sites' latest scans show an affected version."));
+    } else {
+        let host_w = sites.iter().map(|x| ui::width_of(s(x, &["hostname"]))).max().unwrap_or(8).clamp(8, width / 3);
+        lines.push(dim(&format!("{} {} site(s) may run an affected version", "◆", sites.len())));
+        lines.push(String::new());
+        for site in sites {
+            let fixed = opt(site, "fixed_version").map(|f| green(&format!("→ {f}"))).unwrap_or_else(|| dim("→ no fix recorded"));
+            lines.push(format!(
+                "{}  {} {}  {}  {}",
+                bold(&pad(&clip(s(site, &["hostname"]), host_w), host_w)),
+                s(site, &["product"]),
+                s(site, &["version"]),
+                fixed,
+                confidence_note(s(site, &["confidence"]))
+            ));
+            lines.push(format!(
+                "{}  {}",
+                " ".repeat(host_w),
+                dim(&format!("scanned {} · run {}", ui::ago(s(site, &["scanned_at"])), s(site, &["run_id"])))
+            ));
+        }
+    }
+    lines.push(String::new());
+    lines.push(dim(&clip("Version-based match, not proven on the site. Confirm the version you run.", width)));
+    lines.push(String::new());
+    lines
+}
+
+pub fn exposure(api: &Api, cve: &str, json_out: bool) -> Result<()> {
+    let cve = cve.trim().to_uppercase();
+    let data = api.get(&format!("/api/v1/advisories/{}/exposure", urlencode(&cve)))?;
+    if json_out {
+        return print_json(&data);
+    }
+    println!("{}", panel(&format!("Exposure · {}", s(&data, &["cve_id"])), &exposure_lines(&data)));
+    hint(&format!("`vulncult advisory {cve}` for the advisory itself"));
     Ok(())
 }
 
@@ -1008,4 +1173,52 @@ mod tests {
         assert_eq!(streak_line(&r, &hist).len(), 1);
         assert!(streak_line(&report(Some("C"), json!([])), &hist).is_empty());
     }
+
+    fn vuln_report() -> Value {
+        json!({"summary": {"posture": {"possible_vulns": {"products": 2, "cves": 3, "kev": 1}}}, "checks": [
+            {"id": "vuln_nginx", "status": "warn", "severity": "high", "evidence": {
+                "product": "nginx", "version": "1.24.0", "confidence": "low", "kev_count": 0, "more": 0,
+                "cves": [{"cve_id": "CVE-2099-0002", "severity": "high", "cvss": 7.5, "kev": false, "epss": 0.62, "fixed_version": "1.25.0"}]}},
+            {"id": "vuln_apache_httpd", "status": "warn", "severity": "critical", "evidence": {
+                "product": "apache_httpd", "version": "2.4.49", "confidence": "high", "kev_count": 1, "more": 4,
+                "cves": [
+                    {"cve_id": "CVE-2099-0009", "severity": "critical", "cvss": 9.8, "kev": false, "epss": 0.2, "fixed_version": "2.4.60"},
+                    {"cve_id": "CVE-2021-41773", "severity": "high", "cvss": 7.5, "kev": true, "epss": 0.97, "fixed_version": "2.4.51"}]}}
+        ]})
+    }
+
+    #[test]
+    fn vuln_lines_put_kev_first() {
+        ui::init(true);
+        let text = vuln_lines(&vuln_report()).join("\n");
+        assert!(text.contains("Possible known vulnerabilities"));
+        let apache = text.find("apache_httpd 2.4.49").expect("apache row");
+        let nginx = text.find("nginx 1.24.0").expect("nginx row");
+        assert!(apache < nginx, "product with a KEV CVE first:\n{text}");
+        let kev = text.find("CVE-2021-41773").unwrap();
+        assert!(kev < text.find("CVE-2099-0009").unwrap(), "KEV CVE first:\n{text}");
+        assert!(text.contains("→ 2.4.60"), "fix is the highest fixed version:\n{text}");
+        assert!(text.contains("KEV") && text.contains("EPSS"));
+        assert!(text.contains("uncertain"), "low-confidence detection labelled:\n{text}");
+        assert!(text.contains("+ 4 more"));
+    }
+
+    #[test]
+    fn vuln_lines_empty_without_matches() {
+        assert!(vuln_lines(&report(Some("A"), json!([]))).is_empty());
+    }
+
+    #[test]
+    fn exposure_lines_list_sites() {
+        ui::init(true);
+        let data = json!({"cve_id": "CVE-2021-41773", "sites": [
+            {"hostname": "a.acme.test", "run_id": "r1", "product": "apache_httpd", "version": "2.4.49",
+             "fixed_version": "2.4.51", "confidence": "low", "scanned_at": "2026-12-01T10:00:00+00:00"}]});
+        let text = exposure_lines(&data).join("\n");
+        assert!(text.contains("a.acme.test") && text.contains("2.4.49") && text.contains("2.4.51"));
+        assert!(text.contains("uncertain"));
+        let none = exposure_lines(&json!({"cve_id": "CVE-1", "sites": []})).join("\n");
+        assert!(none.contains("None of your sites"));
+    }
+
 }

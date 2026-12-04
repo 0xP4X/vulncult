@@ -87,5 +87,37 @@ class ScanTests(unittest.TestCase):
         self.assertEqual(out["ledger"]["seq"], 4)
 
 
+class VulnTests(unittest.TestCase):
+    def test_check_exposure_passes_through(self):
+        payload = {"cve_id": "CVE-2021-41773", "sites": [{"hostname": "a.test", "confidence": "high"}]}
+        with mock.patch.object(m, "_request", return_value=payload) as req:
+            out = m.check_exposure(" cve-2021-41773 ")
+        req.assert_called_once_with("GET", "/api/v1/advisories/CVE-2021-41773/exposure")
+        self.assertEqual(out, payload)
+        self.assertIn("version", m.check_exposure.__doc__.lower())
+
+    def test_check_exposure_rejects_bad_id(self):
+        with self.assertRaises(m.VulnCultError):
+            m.check_exposure("../runs")
+
+    def test_get_scan_exposes_possible_vulns_kev_first(self):
+        cves = [
+            {"cve_id": "CVE-2099-0002", "title": "b", "cvss": 9.8, "severity": "critical", "kev": False,
+             "epss": 0.6, "fixed_version": "1.25.0"},
+            {"cve_id": "CVE-2099-0001", "title": "a", "cvss": 5.0, "severity": "medium", "kev": True,
+             "epss": 0.1, "fixed_version": "1.25.0"},
+        ]
+        report = {"id": "r1", "summary": {"posture": {"possible_vulns": {"products": 1, "cves": 2, "kev": 1}}},
+                  "checks": [{"id": "vuln_nginx", "status": "warn", "severity": "high", "evidence": {
+                      "product": "nginx", "version": "1.24.0", "confidence": "medium", "source": "header:server",
+                      "cves": cves, "more": 0, "kev_count": 1}}]}
+        with mock.patch.object(m, "_request", return_value=report):
+            out = m.get_scan("r1")
+        self.assertEqual(out["possible_vulns"], {"products": 1, "cves": 2, "kev": 1})
+        [vuln] = out["vulnerabilities"]
+        self.assertEqual((vuln["product"], vuln["version"], vuln["confidence"]), ("nginx", "1.24.0", "medium"))
+        self.assertEqual([c["cve_id"] for c in vuln["top_cves"]], ["CVE-2099-0001", "CVE-2099-0002"])
+
+
 if __name__ == "__main__":
     unittest.main()

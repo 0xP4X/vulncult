@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from django.test import SimpleTestCase
 
-from scanner.posture import HARDENING_CAP, assess, exposure_risk
+from scanner.posture import HARDENING_CAP, METHOD, assess, exposure_risk
 
 
 def c(check_id, status="pass", severity="info", **extra):
@@ -88,3 +88,43 @@ class PostureTests(SimpleTestCase):
     def test_stored_risk_ignores_hardening(self):
         self.assertEqual(exposure_risk(HARDENED_BUT_IMPERFECT), "info")
         self.assertEqual(exposure_risk(PASSING + [c("tls", "fail", "high")]), "high")
+
+
+def vuln(key, severity="critical", cves=1, kev=0, more=0):
+    listed = [{"cve_id": f"CVE-2026-{key}-{i}", "title": "t", "cvss": 9.8, "severity": severity,
+               "kev": i < kev, "epss": 0.5, "fixed_version": "2.0"} for i in range(cves)]
+    return c(f"vuln_{key}", "warn", severity, evidence={"product": key, "version": "1.0", "cves": listed, "more": more})
+
+
+class PostureV3Tests(SimpleTestCase):
+    def test_method_is_v3(self):
+        self.assertEqual(METHOD, "vulncult-posture/v3")
+        self.assertEqual(assess(PASSING)["method"], "vulncult-posture/v3")
+
+    def test_vuln_checks_do_not_change_grade(self):
+        base = HARDENED_BUT_IMPERFECT + [c("cors", "warn", "high")]
+        without = assess(base)
+        with_vuln = assess(base + [vuln("apache_httpd", "critical", cves=3, kev=1)])
+        for key in ("score", "grade", "headline", "label"):
+            self.assertEqual(without[key], with_vuln[key], key)
+        self.assertNotIn("vuln_apache_httpd", with_vuln["exposures"]["checks"])
+
+    def test_vuln_checks_do_not_raise_stored_risk(self):
+        self.assertEqual(exposure_risk(PASSING + [c("vuln_x", "fail", "critical")]), "info")
+
+    def test_possible_vulns_counted(self):
+        p = assess(PASSING + [vuln("apache_httpd", cves=2, kev=1), vuln("php", "high", cves=1)])
+        self.assertEqual(p["possible_vulns"], {"products": 2, "cves": 3, "kev": 1})
+
+    def test_possible_vulns_include_unlisted_cves(self):
+        p = assess(PASSING + [vuln("nginx", cves=20, kev=2, more=5)])
+        self.assertEqual(p["possible_vulns"], {"products": 1, "cves": 25, "kev": 2})
+
+    def test_no_vulns_counts_zero(self):
+        self.assertEqual(assess(PASSING)["possible_vulns"], {"products": 0, "cves": 0, "kev": 0})
+
+    def test_vuln_and_failed_inventory_do_not_make_scan_ungradable(self):
+        checks = [c(f"p{i}") for i in range(6)] + [c(f"u{i}", "unknown") for i in range(4)]
+        self.assertTrue(assess(checks)["complete"])
+        extra = checks + [c("software_inventory", "unknown")] + [c(f"vuln_{i}", "unknown") for i in range(3)]
+        self.assertTrue(assess(extra)["complete"])

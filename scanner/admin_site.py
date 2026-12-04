@@ -43,6 +43,10 @@ NAV_SECTIONS: list[tuple[str, str, list[tuple[str, str, str]]]] = [
     ]),
     ("Intelligence", "ph-book-open-text", [
         ("Advisory", "Advisories", "ph-book-open-text"),
+        ("AffectedRange", "Affected versions", "ph-stack"),
+        ("ExposureAlert", "Exposure alerts", "ph-bell-ringing"),
+        ("CatalogueSync", "Catalogue syncs", "ph-arrows-clockwise"),
+        ("DailyTaskRun", "Daily task runs", "ph-calendar-check"),
     ]),
     ("API and integrations", "ph-plugs-connected", [
         ("ApiKey", "API keys", "ph-key"),
@@ -114,7 +118,7 @@ class VulnCultAdminSite(AdminSite):
         }
 
     def index(self, request, extra_context=None):
-        from .admin_dashboards import needs_attention, overview_kpis
+        from .admin_dashboards import needs_attention, overview_kpis, worker_status
 
         period = self._period(request)
         days = period["days"]
@@ -129,6 +133,7 @@ class VulnCultAdminSite(AdminSite):
             "activity": activity_feed(10),
             "kpis": overview_kpis(business, traffic, security.get("dashboard", {})),
             "attention": needs_attention(),
+            "worker": worker_status(),
             **(extra_context or {}),
         }
         return self._render(request, self.index_template, "Dashboard", **context)

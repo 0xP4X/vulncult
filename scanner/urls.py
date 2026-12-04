@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.urls import path, include
 
 from scanner.regulatory import views as regulatory_views
+from scanner.vulns import views as vulns_views
 from scanner import accounts, api_v1, assessments, asset_views, enterprise_views, ledger_views, organizations, payments, sso_views, views
 
 urlpatterns = [
@@ -18,6 +19,8 @@ urlpatterns = [
     path("auth/email-verification", accounts.resend_email_verification, name="auth-email-verification"),
     path("auth/email-verification/confirm", accounts.verify_email, name="auth-email-verification-confirm"),
     path("account", accounts.account, name="account"),
+    path("alerts", vulns_views.alerts_list, name="alerts"),
+    path("alerts/<int:alert_id>/read", vulns_views.alert_mark_read, name="alert-read"),
     path("account/analytics", accounts.account_analytics, name="account-analytics"),
     path("account/assessments", assessments.create_assessment, name="account-assessments"),
     path("account/assessments/<uuid:job_id>", assessments.assessment_job, name="account-assessment-job"),
@@ -128,6 +131,7 @@ urlpatterns = [
     path("v1/runs/<str:run_id>/receipt", api_v1.run_receipt, name="v1-run-receipt"),
     path("v1/runs/<str:run_id>/share", api_v1.run_share, name="v1-run-share"),
     path("v1/runs/<str:run_id>", api_v1.run_detail, name="v1-run-detail"),
+    path("v1/advisories/<str:cve_id>/exposure", api_v1.advisory_exposure, name="v1-advisory-exposure"),
     path("v1/compliance", api_v1.compliance, name="v1-compliance"),
     path("v1/usage", api_v1.usage, name="v1-usage"),
     path("runs", views.runs, name="runs"),

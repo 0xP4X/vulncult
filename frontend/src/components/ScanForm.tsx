@@ -24,16 +24,16 @@ export const profileMeta: Record<ScanProfile, ProfileMeta> = {
 const primaryProfiles: ScanProfile[] = ['free', 'full'];
 const focusedProfiles: ScanProfile[] = ['web', 'transport', 'exposure', 'email', 'edge', 'infrastructure', 'php'];
 
-/** Module counts shown when the catalog has not loaded. `full` is the marketed 27. */
+/** Module counts shown when the catalog has not loaded (verifier.py PROFILES). */
 const fallbackCounts: Partial<Record<ScanProfile, number>> = {
   free: 2,
-  full: 27,
-  web: 20,
+  full: 43,
+  web: 21,
   transport: 3,
   exposure: 6,
   email: 1,
   edge: 1,
-  infrastructure: 5,
+  infrastructure: 6,
   php: 1,
 };
 
@@ -93,7 +93,6 @@ export function ScanForm({ onRun, allowed, catalogProfiles, initialTarget = '', 
   const authError = submitted && !authorized ? 'Confirm you are authorized before the assessment can start.' : null;
 
   function countFor(p: ScanProfile) {
-    if (p === 'full') return fallbackCounts.full ?? 27;
     return catalogProfiles?.[p]?.length ?? fallbackCounts[p] ?? 0;
   }
 

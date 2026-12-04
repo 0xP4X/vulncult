@@ -66,6 +66,8 @@ export interface ReportPosture {
   headline: string;
   exposures: { count: number; proven: number; by_severity: Record<'critical' | 'high' | 'medium' | 'low', number>; checks: string[] };
   hardening: { count: number; areas: { family: string; label: string; checks: string[] }[]; penalty: number; cap: number };
+  /** Version-based matches against the vulnerability catalogue (not proven). `kev` counts listed CVEs only. */
+  possible_vulns?: { products: number; cves: number; kev: number };
 }
 
 export interface ScanSummary {
@@ -300,6 +302,55 @@ export interface AdvisoryDetail extends AdvisorySummary {
   notes: string;
   epss_score?: string | null;
   epss_percentile?: string | null;
+  my_sites?: AdvisorySite[];
+}
+
+export interface AdvisorySite {
+  hostname: string;
+  run_id: string;
+  product: string;
+  version: string;
+  fixed_version: string | null;
+  confidence: 'high' | 'medium' | 'low';
+  scanned_at: string;
+}
+
+export interface VulnCve {
+  cve_id: string;
+  title: string;
+  cvss: number | null;
+  severity: string;
+  kev: boolean;
+  epss: number | null;
+  fixed_version: string | null;
+}
+
+export interface VulnEvidence {
+  product: string;
+  product_name?: string;
+  recommended_version?: string;
+  version: string;
+  confidence: 'high' | 'medium' | 'low';
+  source: string;
+  cves: VulnCve[];
+  more?: number;
+  kev_count?: number;
+  catalogue?: { synced_at: string | null; stale: boolean };
+}
+
+export interface ExposureAlert {
+  id: number;
+  cve_id: string;
+  title: string;
+  hostname: string;
+  reason: 'kev' | 'epss';
+  epss: number | null;
+  product: string;
+  detected_version: string;
+  fixed_version: string | null;
+  run_id: string;
+  created_at: string;
+  read_at: string | null;
 }
 
 export interface AdvisoryStats {

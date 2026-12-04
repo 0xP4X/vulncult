@@ -14,7 +14,7 @@ from django.db.models import Count, Q, Sum
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Advisory, AssessmentJob, BillingRecord, Lead, Subscription
+from .models import Advisory, AssessmentJob, BillingRecord, CatalogueSync, Lead, ScanSchedule, Subscription
 
 
 def _list_url(model, **filters) -> str:
@@ -274,3 +274,30 @@ def bar_rows(items, label_key: str, count_key: str = "count", url_fn=None) -> li
         }
         for row in items
     ]
+
+
+def worker_status() -> dict:
+    """Background worker health: the newest catalogue sync and schedule activity.
+
+    Schedule polls are not recorded, so the newest schedule run and the next
+    active schedule due stand in for "the worker is polling".
+    """
+    sync = CatalogueSync.objects.order_by("-started_at").first()
+    last_run = (
+        ScanSchedule.objects.filter(last_run_at__isnull=False)
+        .order_by("-last_run_at").values_list("last_run_at", flat=True).first()
+    )
+    next_due = (
+        ScanSchedule.objects.filter(status=ScanSchedule.Status.ACTIVE)
+        .order_by("next_run_at").values_list("next_run_at", flat=True).first()
+    )
+    return {
+        "sync": sync,
+        "sync_counts": sorted((sync.counts or {}).items()) if sync else [],
+        "sync_errors": sorted((sync.errors or {}).items()) if sync and isinstance(sync.errors, dict) else [],
+        "last_schedule_run": last_run,
+        "next_schedule_due": next_due,
+        "next_schedule_overdue": bool(next_due and next_due < timezone.now() - timedelta(minutes=10)),
+        "syncs_url": _list_url(CatalogueSync),
+        "schedules_url": _list_url(ScanSchedule),
+    }
