@@ -31,7 +31,7 @@ const controls = [
 const commitments = [
   'Authorized, bounded testing only.',
   'Evidence you can review and reproduce.',
-  'No exploitation or target modification.',
+  'No target modification; active checks are opt-in and never change or extract data.',
   'No sale of personal data or advertising trackers.',
   'Clear reporting on coverage and limitations.',
 ];

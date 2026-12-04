@@ -9,11 +9,11 @@ import { Spinner } from '../../components/ui/Spinner';
 
 const businessFeatures = [
   'Unlimited full assessments',
-  'All 27 modules and assessment profiles',
+  'All modules and assessment profiles',
   'Full findings, evidence and remediation',
   'PDF and JSON exports',
   '10,000 API requests per month',
-  'Local MCP server for Claude Code',
+  'Hosted and local MCP server for Claude Code',
 ];
 
 function unavailableCopy(reason: string) {

@@ -40,7 +40,7 @@ const proofPoints = [
   {
     title: 'Non-destructive',
     Glyph: ReadOnlyGlyph,
-    text: 'No exploit payloads, writes, or target changes.',
+    text: 'Passive by default. Active checks are opt-in and never change or extract data.',
   },
 ];
 
@@ -48,7 +48,7 @@ const homeFaqs = [
   {
     question: 'What does a VulnCult assessment check?',
     answer:
-      '27 modules across web policy, transport, exposure, edge, email and runtime: security headers, cookies, CORS, TLS, sensitive files, email authentication and more. All non-destructive, authorized targets only.',
+      '40+ modules across web policy, transport, exposure, edge, email, runtime, network and AI-generated code, plus known-vulnerability matching: security headers, cookies, CORS, TLS, sensitive files, email authentication, open ports and more. Passive by default; active checks run only in the active and comprehensive profiles and never change or extract data. Authorized targets only.',
   },
   {
     question: 'Is the free check really free?',
@@ -100,7 +100,7 @@ export function HomePage() {
     .filter((module): module is (typeof modules)[number] => Boolean(module));
 
 
-  const coverageDescription = '27 modules across web, transport, exposure, edge, email and runtime layers.';
+  const coverageDescription = '40+ modules across web, transport, exposure, edge, email, runtime, network and AI-code layers.';
 
   return (
     <>

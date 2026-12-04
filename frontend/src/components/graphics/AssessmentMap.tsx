@@ -12,7 +12,7 @@ interface Check {
 }
 
 // A representative run against a fictional host, showing nine of the
-// 27 non-destructive modules so the ring stays legible.
+// catalog's modules so the ring stays legible.
 const checks: Check[] = [
   { module: 'Security headers', short: 'HDR', evidence: 'content-security-policy: not set', outcome: 'medium' },
   { module: 'Cookies', short: 'CKE', evidence: 'session: Secure; HttpOnly; SameSite=Lax', outcome: 'pass' },

@@ -61,7 +61,7 @@ const steps: Array<{ number: string; title: string; text: string }> = [
 ];
 
 const principles = [
-  'No exploit payloads',
+  'Passive by default, active checks opt-in',
   'No third-party data transfer',
   'No hidden scope expansion',
 ];
@@ -85,7 +85,7 @@ export function ModulesPage() {
         description={
           catalog.length
             ? `${externalIds.length} external modules across web, transport, exposure, edge, email and runtime${advancedCount ? `, plus ${advancedCount} network, active and AI-code checks` : ''}. Every check is bounded and records its evidence.`
-            : '27 external modules across web, transport, exposure, edge, email and runtime. Every check is bounded and records its evidence.'
+            : '40+ modules across web, transport, exposure, edge, email, runtime, network, active testing and AI-generated code. Every check is bounded and records its evidence.'
         }
       />
 
