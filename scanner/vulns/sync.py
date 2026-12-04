@@ -1,4 +1,4 @@
-"""Daily vulnerability catalogue sync: NVD, OSV, CISA KEV and FIRST EPSS.
+"""Daily vulnerability catalogue sync: NVD, OSV, CISA KEV, NVD enrichment and FIRST EPSS.
 
 Only public feeds are downloaded here; scans later match versions against the
 stored ``AffectedRange`` rows offline. Each source runs in its own try block and
@@ -22,6 +22,7 @@ from django.utils import timezone
 from scanner.models import Advisory, AffectedRange, CatalogueSync
 from scanner.vulns.epss import EPSS_URL, sync_epss
 from scanner.vulns.kev import KEV_URL, sync_kev
+from scanner.vulns.nvd_enrich import enrich_from_nvd
 from scanner.vulns.nvd_source import NVD_PAGE_SIZE, NVD_URL, cpe_matches, cpe_pair, sync_nvd
 from scanner.vulns.osv_source import OSV_URL, sync_osv
 from scanner.vulns.products import PRODUCTS
@@ -32,7 +33,7 @@ __all__ = [
     "changed_cves", "directory_fetch", "http_fetch", "last_nvd_sync_start", "sync_catalogue",
 ]
 
-SOURCES = ("nvd", "osv", "kev", "epss")
+SOURCES = ("nvd", "osv", "kev", "nvd_enrich", "epss")
 CHECK_ID = "known_vulns"
 EPSS_ALERT_THRESHOLD = 0.5
 
@@ -56,7 +57,7 @@ def directory_fetch(directory: str | Path) -> Fetch:
     """A ``fetch`` that answers from saved feed files instead of the network.
 
     ``nvd*.json`` (NVD 2.0 responses) and ``osv*.json`` (``{"vulns": [...]}``) are
-    filtered to the queried CPE or package; ``kev.json`` and ``epss.csv`` are
+    filtered to the queried CPE (or ``cveId``) or package; ``kev.json`` and ``epss.csv`` are
     returned as they are. A missing feed file raises ``FileNotFoundError`` (an
     empty answer would read as "no CVEs" and prune real coverage).
     """
@@ -80,6 +81,13 @@ def directory_fetch(directory: str | Path) -> Fetch:
     def fetch(url: str, options: dict) -> Any:
         if url == NVD_URL:
             params = options.get("params") or {}
+            if params.get("cveId"):
+                found = [
+                    item
+                    for item in _load("nvd*.json", "vulnerabilities")
+                    if str((item.get("cve") or {}).get("id") or "").upper() == str(params["cveId"]).upper()
+                ][:1]
+                return {"totalResults": len(found), "startIndex": 0, "vulnerabilities": found}
             wanted = cpe_pair(params.get("virtualMatchString", ""))
             matching = [
                 item
@@ -133,10 +141,11 @@ def sync_catalogue(
     request_delay: float | None = None,
     on_start: Callable[[CatalogueSync], None] | None = None,
 ) -> CatalogueSync:
-    """Run the sources in order NVD, OSV, KEV, EPSS and return the saved sync row.
+    """Run the sources in order NVD, OSV, KEV, NVD enrichment, EPSS; return the saved sync row.
 
     ``since`` limits NVD to records modified after it (the other feeds are read in
-    full). ``request_delay`` is the pause between NVD requests; by default 6 s
+    full; enrichment asks NVD per CVE for advisories still without CVSS, capped
+    per run). ``request_delay`` is the pause between NVD requests; by default 6 s
     without ``VV_NVD_API_KEY`` (0.6 s with one) for live fetches, none otherwise.
     ``on_start`` is called with the new ``running`` row as soon as it is saved, so
     a caller can find (and fail) its own row if the sync is interrupted.
@@ -164,12 +173,22 @@ def sync_catalogue(
             errors["osv"] = summarize_problems(problems)[:1000]
         return count
 
+    def run_nvd_enrich() -> int:
+        result = enrich_from_nvd(fetch, request_delay)
+        if not result.attempted:
+            idle.add("nvd_enrich")  # nothing to ask: neither a success nor a failure
+        if result.failed or result.stopped:
+            errors["nvd_enrich"] = result.error()[:1000]
+        return result.count
+
     counts: dict[str, int] = {}
     errors: dict[str, str] = {}
+    idle: set[str] = set()
     runners = {
         "nvd": run_nvd,
         "osv": run_osv,
         "kev": lambda: sync_kev(fetch),
+        "nvd_enrich": run_nvd_enrich,
         "epss": lambda: sync_epss(fetch),
     }
     for name in selected:
@@ -198,7 +217,7 @@ def sync_catalogue(
         raise
     if not errors:
         sync.status = CatalogueSync.Status.OK
-    elif len(errors) == len(selected):
+    elif len(errors) >= len([name for name in selected if name not in idle]):
         sync.status = CatalogueSync.Status.FAILED
     else:
         sync.status = CatalogueSync.Status.PARTIAL

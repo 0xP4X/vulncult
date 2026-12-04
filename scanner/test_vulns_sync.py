@@ -90,7 +90,7 @@ class CatalogueSyncTests(TestCase):
         self.assertEqual(row.status, "ok")
         self.assertIsNotNone(row.finished_at)
         self.assertEqual(row.errors, {})
-        self.assertEqual(row.counts, {"nvd": 2, "nvd_unbounded_skipped": 0, "osv": 2, "kev": 2, "epss": 4})
+        self.assertEqual(row.counts, {"nvd": 2, "nvd_unbounded_skipped": 0, "osv": 2, "kev": 2, "nvd_enrich": 0, "epss": 4})
 
     def test_all_sources_failing_is_failed(self):
         sync = sync_catalogue(fetch=failing_fetch)
