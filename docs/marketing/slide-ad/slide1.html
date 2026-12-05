@@ -1,0 +1,40 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  :root { --ink:#0f1720; --muted:#5b6b7a; --accent:#0f7a66; --line:#dfe5eb; --bg:#f6f8fa; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+  .slide { position:relative; width:1920px; height:1080px; overflow:hidden; background:var(--bg);
+           font-family: "Inter","Helvetica Neue",Arial,sans-serif; color:var(--ink); }
+  .grid { position:absolute; inset:0;
+          background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+          background-size: 96px 96px; opacity:.45; }
+  .logo { position:absolute; left:140px; top:110px; width:300px; }
+  .eyebrow { position:absolute; left:140px; top:330px; font-size:26px; letter-spacing:4px; text-transform:uppercase; color:var(--accent); font-weight:700; }
+  h1 { position:absolute; left:140px; top:390px; margin:0; width:1640px; font-size:104px; line-height:1.04; letter-spacing:-2.5px; font-weight:800; }
+  .sub { position:absolute; left:140px; top:640px; width:1100px; font-size:32px; line-height:1.45; color:var(--muted); }
+  .stats { position:absolute; left:140px; bottom:150px; display:flex; gap:56px; }
+  .stat { border-left:4px solid var(--accent); padding-left:24px; }
+  .stat b { display:block; font-size:50px; font-weight:800; letter-spacing:-1px; }
+  .stat span { font-size:24px; color:var(--muted); }
+  .cta { position:absolute; right:140px; bottom:150px; background:var(--ink); color:#fff; padding:32px 44px; border-radius:14px; font-size:34px; font-weight:700; }
+  .cta small { display:block; font-size:22px; font-weight:500; color:#b9c6d2; margin-bottom:6px; letter-spacing:1px; }
+  .mark { position:absolute; right:110px; top:140px; width:560px; opacity:.9; }
+  .foot { position:absolute; left:140px; right:140px; bottom:56px; font-size:20px; color:var(--muted); border-top:1px solid var(--line); padding-top:20px; }
+</style></head>
+<body>
+<div class="slide">
+  <div class="grid"></div>
+  <img class="logo" src="file:///home/astra/Desktop/vulncult/Vulncult_Geometric_Tech_Logo-removebg-preview.png" alt="VulnCult">
+  <div class="eyebrow">Web and infrastructure assessment</div>
+  <h1>Know your exposure before an attacker does.</h1>
+  <p class="sub">VulnCult runs a bounded set of checks on sites you own, records the evidence behind every result, and ranks what to fix first.</p>
+  <div class="stats">
+    <div class="stat"><b>43</b><span>assessment modules</span></div>
+    <div class="stat"><b>1 per result</b><span>evidence, confidence, action</span></div>
+    <div class="stat"><b>No account</b><span>needed for a free check</span></div>
+  </div>
+  <div class="cta"><small>START A FREE CHECK</small>vulncult.com</div>
+  <div class="foot">Only assess systems you own or have written permission to test.</div>
+</div>
+</body></html>

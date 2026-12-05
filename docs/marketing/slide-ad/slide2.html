@@ -1,0 +1,33 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  :root { --ink:#0f1720; --muted:#5b6b7a; --accent:#0f7a66; --line:#dfe5eb; --bg:#f6f8fa; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+  .slide { position:relative; width:1920px; height:1080px; overflow:hidden; background:var(--bg);
+           font-family: "Inter","Helvetica Neue",Arial,sans-serif; color:var(--ink); }
+  .eyebrow { position:absolute; left:140px; top:130px; font-size:26px; letter-spacing:4px; text-transform:uppercase; color:var(--accent); font-weight:700; }
+  h1 { position:absolute; left:140px; top:190px; margin:0; width:1500px; font-size:92px; line-height:1.05; letter-spacing:-2px; font-weight:800; }
+  .steps { position:absolute; left:140px; right:140px; top:400px; display:grid; grid-template-columns:repeat(4,1fr); gap:40px; }
+  .step { background:#fff; border:1px solid var(--line); border-radius:18px; padding:40px 36px; height:470px; }
+  .num { font-size:56px; font-weight:800; color:var(--accent); letter-spacing:-1px; }
+  .step h3 { margin:22px 0 16px; font-size:34px; line-height:1.15; font-weight:800; }
+  .step p { margin:0; font-size:24px; line-height:1.45; color:var(--muted); }
+  .foot { position:absolute; left:140px; right:140px; top:910px; font-size:30px; color:var(--ink); line-height:1.4; }
+  .foot b { color:var(--accent); }
+  .bar { position:absolute; left:140px; right:140px; bottom:70px; border-top:1px solid var(--line); padding-top:22px; font-size:22px; color:var(--muted); display:flex; justify-content:space-between; }
+</style></head>
+<body>
+<div class="slide">
+  <div class="eyebrow">How it works</div>
+  <h1>From authorization to a fix list in four steps.</h1>
+  <div class="steps">
+    <div class="step"><div class="num">01</div><h3>Authorize the target</h3><p>Confirm you own the site or have written permission. Targets must resolve inside the approved scope before any request is sent.</p></div>
+    <div class="step"><div class="num">02</div><h3>Run bounded checks</h3><p>Passive by default. Active checks run only in the profiles that allow them, and they never change or extract data.</p></div>
+    <div class="step"><div class="num">03</div><h3>Review the evidence</h3><p>Each result shows what was observed, how confident the check is, the recommended action, and where the conclusion stops.</p></div>
+    <div class="step"><div class="num">04</div><h3>Fix and re-check</h3><p>Apply the recommendation, then run the assessment again to verify the change.</p></div>
+  </div>
+  <div class="foot"><b>Reports rank the next actions</b>, list coverage gaps, and include a SHA-256 evidence manifest.</div>
+  <div class="bar"><span>VulnCult</span><span>vulncult.com</span></div>
+</div>
+</body></html>

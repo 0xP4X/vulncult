@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  :root { --ink:#0f1720; --muted:#5b6b7a; --accent:#0f7a66; --line:#dfe5eb; --bg:#f6f8fa; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+  .slide { position:relative; width:1920px; height:1080px; overflow:hidden; background:var(--ink); color:#fff;
+           font-family: "Inter","Helvetica Neue",Arial,sans-serif; }
+  .eyebrow { position:absolute; left:140px; top:130px; font-size:26px; letter-spacing:4px; text-transform:uppercase; color:#5fd1b5; font-weight:700; }
+  h1 { position:absolute; left:140px; top:190px; margin:0; width:1640px; font-size:112px; line-height:1.02; letter-spacing:-2.5px; font-weight:800; }
+  .sub { position:absolute; left:140px; top:460px; width:1200px; font-size:36px; line-height:1.45; color:#b9c6d2; }
+  .free { position:absolute; left:140px; top:620px; display:flex; gap:24px; }
+  .chip { border:2px solid #2c3d4e; border-radius:999px; padding:18px 30px; font-size:28px; color:#dfe8f0; }
+  .cta { position:absolute; left:140px; top:760px; background:#5fd1b5; color:var(--ink); padding:34px 56px; border-radius:16px; font-size:52px; font-weight:800; letter-spacing:-1px; }
+  .limits { position:absolute; right:140px; top:700px; width:560px; border-left:4px solid #5fd1b5; padding-left:30px; }
+  .limits h4 { margin:0 0 14px; font-size:26px; letter-spacing:3px; text-transform:uppercase; color:#5fd1b5; }
+  .limits p { margin:0; font-size:28px; line-height:1.5; color:#dfe8f0; }
+  .bar { position:absolute; left:140px; right:140px; bottom:70px; border-top:1px solid #2c3d4e; padding-top:22px; font-size:22px; color:#8ea0b1; }
+</style></head>
+<body>
+<div class="slide">
+  <div class="eyebrow">Get started</div>
+  <h1>Start with a free check at vulncult.com.</h1>
+  <p class="sub">The free check covers security headers and cookie flags. No account needed, and you can run one scan every 24 hours.</p>
+  <div class="free"><div class="chip">No account</div><div class="chip">1 scan / 24 h</div><div class="chip">Evidence on every result</div></div>
+  <div class="cta">vulncult.com</div>
+  <div class="limits"><h4>Read the limits</h4><p>A clean report means the checked conditions were not observed. It does not prove a system is free of vulnerabilities.</p></div>
+  <div class="bar">Only assess systems you own or have written permission to test.</div>
+</div>
+</body></html>
