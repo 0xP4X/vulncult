@@ -1,0 +1,36 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+  .ad { position:relative; width:1080px; height:1080px; overflow:hidden; background:#EEF0EC; color:#0C1620;
+        font-family:"JetBrains Mono", monospace; }
+  .head { position:absolute; left:80px; top:70px; right:80px; display:flex; justify-content:space-between; font-size:20px; color:#5E7080; }
+  h1 { position:absolute; left:80px; top:130px; width:920px; margin:0; font-family:"Bitstream Charter", Charter, Georgia, serif;
+       font-size:92px; line-height:1.0; letter-spacing:-2px; font-weight:700; }
+  .ledger { position:absolute; left:80px; right:80px; top:400px; border-top:3px solid #0C1620; }
+  .row { display:grid; grid-template-columns: 1.3fr 1.4fr 0.9fr 0.9fr; gap:18px; padding:18px 0; border-bottom:1px solid #C9CFD5; font-size:21px; line-height:1.3; }
+  .row.h { font-size:16px; color:#5E7080; padding:14px 0; }
+  .ok { color:#15795F; font-weight:700; }
+  .row.gap { background:#FCEBC8; margin:0 -16px; padding:18px 16px; color:#8A5A0B; font-weight:700; }
+  .foot { position:absolute; left:80px; right:80px; top:850px; font-size:21px; line-height:1.4; }
+  .cta { position:absolute; left:80px; right:80px; bottom:60px; display:flex; justify-content:space-between; align-items:center;
+         border-top:1px solid #C9CFD5; padding-top:22px; font-size:22px; }
+  .cta b { font-size:32px; font-weight:800; background:#0C1620; color:#EEF0EC; padding:12px 24px; border-radius:6px; }
+</style></head>
+<body>
+<div class="ad">
+  <div class="head"><span>scan result, example target</span><span>5 of 5 checks</span></div>
+  <h1>Every finding ships with its evidence.</h1>
+  <div class="ledger">
+    <div class="row h"><span>CHECK</span><span>OBSERVED</span><span>CONFIDENCE</span><span>ACTION</span></div>
+    <div class="row"><span>Security headers</span><span>CSP not set</span><span>high</span><span>Add CSP</span></div>
+    <div class="row"><span>TLS</span><span>TLS 1.3, valid chain</span><span class="ok">pass</span><span>none</span></div>
+    <div class="row gap"><span>Cookie flags</span><span>session: no Secure</span><span>high</span><span>Set Secure</span></div>
+    <div class="row"><span>Sensitive files</span><span>.git not exposed</span><span class="ok">pass</span><span>none</span></div>
+    <div class="row"><span>CORS</span><span>origin not reflected</span><span class="ok">pass</span><span>none</span></div>
+  </div>
+  <div class="foot">Each row: what was seen, how sure, what to do next.</div>
+  <div class="cta"><span>Authorized targets only.</span><b>vulncult.com</b></div>
+</div>
+</body></html>

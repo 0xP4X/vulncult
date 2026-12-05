@@ -1,0 +1,45 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+  .ad { position:relative; width:1080px; height:1080px; overflow:hidden; background:#0C1620; color:#EEF0EC;
+        font-family:"JetBrains Mono", monospace; }
+  h1 { position:absolute; left:80px; top:90px; width:920px; margin:0; font-family:"Bitstream Charter", Charter, Georgia, serif;
+       font-size:120px; line-height:0.98; letter-spacing:-2px; font-weight:700; }
+  .grid { position:absolute; left:80px; top:372px; display:grid; grid-template-columns: repeat(9, 1fr); gap:12px; width:920px; }
+  .c { height:64px; border-radius:6px; }
+  .web { background:#2BB38F; } .ai { background:#E0A84B; } .net { background:#6FA8FF; }
+  .exp { background:#B98CFF; } .tr { background:#F0F3F5; } .act { background:#FF7A6B; }
+  .misc { background:#4A5C6C; } .empty { background:transparent; border:1px dashed #2C3D4E; }
+  .legend { position:absolute; left:80px; right:80px; top:790px; display:grid; grid-template-columns: 1fr 1fr; gap:6px 40px; font-size:20px; line-height:1.3; color:#C4CED7; }
+  .legend i { display:inline-block; width:16px; height:16px; border-radius:4px; margin-right:12px; vertical-align:-2px; }
+  .cta { position:absolute; left:80px; right:80px; bottom:50px; display:flex; justify-content:space-between; align-items:center;
+         border-top:1px solid #2C3D4E; padding-top:18px; font-size:24px; color:#C4CED7; }
+  .cta b { font-size:30px; color:#0C1620; background:#2BB38F; padding:14px 26px; border-radius:6px; font-weight:800; }
+</style></head>
+<body>
+<div class="ad">
+  <h1>43 checks.<br>One scan.</h1>
+  <div class="grid">
+    <!-- web policy 17 -->
+    <div class="c web"></div><div class="c web"></div><div class="c web"></div><div class="c web"></div><div class="c web"></div><div class="c web"></div><div class="c web"></div><div class="c web"></div><div class="c web"></div>
+    <div class="c web"></div><div class="c web"></div><div class="c web"></div><div class="c web"></div><div class="c web"></div><div class="c web"></div><div class="c web"></div><div class="c web"></div>
+    <!-- transport 3, exposure 4, edge 1, email 1 = 9 -->
+    <div class="c tr"></div><div class="c tr"></div><div class="c tr"></div><div class="c exp"></div><div class="c exp"></div><div class="c exp"></div><div class="c exp"></div><div class="c misc"></div><div class="c misc"></div>
+    <!-- runtime 1, network 4, active 2, ai 9 = 16, then known vulns 1 = 17; 9+9+... -->
+    <div class="c misc"></div><div class="c net"></div><div class="c net"></div><div class="c net"></div><div class="c net"></div><div class="c act"></div><div class="c act"></div><div class="c ai"></div><div class="c ai"></div>
+    <div class="c ai"></div><div class="c ai"></div><div class="c ai"></div><div class="c ai"></div><div class="c ai"></div><div class="c ai"></div><div class="c ai"></div><div class="c misc"></div>
+  </div>
+  <div class="legend">
+    <div><i class="web"></i>Web policy 17</div>
+    <div><i class="ai"></i>AI-generated code 9</div>
+    <div><i class="net"></i>Network 4</div>
+    <div><i class="exp"></i>Exposure 4</div>
+    <div><i class="tr"></i>Transport 3</div>
+    <div><i class="act"></i>Active 2</div>
+    <div><i class="misc"></i>Edge, email, runtime, vulns 4</div>
+  </div>
+  <div class="cta"><span>Passive by default.</span><b>vulncult.com</b></div>
+</div>
+</body></html>
