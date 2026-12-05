@@ -5,6 +5,7 @@ import { Footer } from './Footer';
 import { CookieConsent } from '../CookieConsent';
 import { RouteProgress } from '../ui/PageLoader';
 import { RouteErrorBoundary } from '../ui/RouteErrorBoundary';
+import { documentTitle } from '../../lib/pageTitle';
 
 function ScrollManager() {
   const location = useLocation();
@@ -25,6 +26,14 @@ function ScrollManager() {
   return null;
 }
 
+function TitleManager() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.title = documentTitle(pathname);
+  }, [pathname]);
+  return null;
+}
+
 export function Layout() {
   const location = useLocation();
   const isAccountPage = location.pathname.startsWith('/account');
@@ -38,6 +47,7 @@ export function Layout() {
         Skip to content
       </a>
       <ScrollManager />
+      <TitleManager />
       <Header />
       <main id="main-content" className="flex-1" tabIndex={-1}>
         <RouteErrorBoundary resetKey={location.pathname}>

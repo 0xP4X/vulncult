@@ -83,16 +83,13 @@ export function FindingsPage() {
             <p className="text-[0.85rem] font-semibold text-ink">
               {counts.all} open {counts.all === 1 ? 'finding' : 'findings'}
             </p>
-            <p className="text-[0.75rem] text-muted">Select a segment to filter</p>
+            <p className="text-[0.75rem] text-muted">By severity, latest scan of each target</p>
           </div>
-          <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-surface-soft">
+          <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-surface-soft" aria-hidden="true">
             {(['critical', 'high', 'medium', 'low', 'info'] as const).map((level) =>
               counts[level] ? (
-                <button
+                <span
                   key={level}
-                  type="button"
-                  onClick={() => setSeverity(severity === level ? 'all' : level)}
-                  aria-label={`Show ${counts[level]} ${level} findings`}
                   className={cn('h-full transition-opacity', severity !== 'all' && severity !== level && 'opacity-30')}
                   style={{ width: `${(counts[level] / (counts.all || 1)) * 100}%`, background: `var(--severity-${level})` }}
                 />

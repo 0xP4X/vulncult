@@ -42,7 +42,7 @@ export function AttackSurfaceMap({ targets }: { targets: AccountTarget[] }) {
 
   return (
     <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_12rem]">
-      <svg viewBox={`0 0 ${size} ${size}`} className="mx-auto block w-full max-w-[300px]" role="group" aria-label="Tracked targets by risk">
+      <svg viewBox={`0 0 ${size} ${size}`} className="mx-auto block w-full min-w-[240px] max-w-[300px] overflow-visible" role="group" aria-label="Tracked targets by risk">
         <circle cx={c} cy={c} r={R + 34} fill="none" stroke="var(--line)" strokeDasharray="2 6" />
         <circle cx={c} cy={c} r={R} fill="none" stroke="var(--line)" />
         <circle cx={c} cy={c} r={R - 46} fill="none" stroke="var(--line)" strokeDasharray="2 6" />
@@ -63,7 +63,7 @@ export function AttackSurfaceMap({ targets }: { targets: AccountTarget[] }) {
         <text x={c} y={c - 2} textAnchor="middle" fontSize="15" fontWeight="600" fill="var(--ink)">
           {targets.length}
         </text>
-        <text x={c} y={c + 11} textAnchor="middle" fontSize="7.5" fill="var(--muted)">
+        <text x={c} y={c + 11} textAnchor="middle" fontSize="10" fill="var(--muted)">
           {targets.length === 1 ? 'target' : 'targets'}
         </text>
         {nodes.map((node, i) => {
@@ -96,7 +96,7 @@ export function AttackSurfaceMap({ targets }: { targets: AccountTarget[] }) {
                 strokeWidth="1.75"
               />
               {node.target.findings ? (
-                <text x={node.x} y={node.y + 3} textAnchor="middle" fontSize="8" fontWeight="600" fill="var(--ink)">
+                <text x={node.x} y={node.y + 3} textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--ink)">
                   {node.target.findings}
                 </text>
               ) : null}
@@ -105,11 +105,11 @@ export function AttackSurfaceMap({ targets }: { targets: AccountTarget[] }) {
                   x={lx}
                   y={ly + 3}
                   textAnchor={Math.abs(Math.cos(node.angle)) < 0.3 ? 'middle' : Math.cos(node.angle) > 0 ? 'start' : 'end'}
-                  fontSize="8.5"
+                  fontSize="11.5"
                   className="font-mono"
                   fill="var(--muted-strong)"
                 >
-                  {node.target.host.length > 18 ? `${node.target.host.slice(0, 17)}…` : node.target.host}
+                  {node.target.host.length > 16 ? `${node.target.host.slice(0, 15)}…` : node.target.host}
                 </text>
               ) : null}
             </g>

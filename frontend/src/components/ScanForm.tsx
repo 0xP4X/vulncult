@@ -259,7 +259,7 @@ export function ScanForm({ onRun, allowed, catalogProfiles, initialTarget = '', 
             </span>
           </label>
           {authError ? (
-            <p id={`${uid}-auth-error`} className="ml-6.5 mt-1 text-[0.75rem] text-[var(--severity-critical)]">
+            <p id={`${uid}-auth-error`} role="alert" className="ml-6.5 mt-1 text-[0.75rem] text-[var(--severity-critical)]">
               {authError}
             </p>
           ) : null}

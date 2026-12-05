@@ -92,6 +92,7 @@ export function Header() {
         </nav>
 
         <div className="flex items-center justify-self-end gap-3">
+          {account ? (
           <form
             onSubmit={submitSearch}
             className="hidden items-center gap-1.5 rounded-sm border border-line bg-surface/70 px-2.5 h-8 focus-within:border-brand-500/60 md:flex"
@@ -105,16 +106,35 @@ export function Header() {
               className="w-32 bg-transparent text-[0.78rem] text-ink placeholder:text-muted outline-none lg:w-40"
             />
           </form>
+          ) : null}
           <ThemeToggle />
           <a
             href="/account"
-            className="hidden max-w-[150px] truncate px-2 py-1 text-[0.78rem] font-medium text-muted hover:text-ink md:inline-flex"
+            title={account ? 'Your account' : undefined}
+            aria-label={account ? `Account: ${account.name || account.email}` : 'Sign in'}
+            className="hidden max-w-[170px] items-center gap-2 rounded-sm px-2 py-1 text-[0.78rem] font-medium text-muted hover:text-ink md:inline-flex"
           >
-            {account?.name || 'Sign in'}
+            {account ? (
+              <span
+                aria-hidden="true"
+                className="inline-grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-500 text-[0.68rem] font-semibold text-white"
+              >
+                {(account.name || account.email || '?').charAt(0).toUpperCase()}
+              </span>
+            ) : null}
+            <span className="truncate">{account ? account.name || account.email : 'Sign in'}</span>
           </a>
-          {!onScannerPage ? (
-            <ButtonLink to="/#scanner" size="sm">
-              New scan
+          {account ? (
+            location.pathname !== '/account/new' ? (
+              <ButtonLink to="/account/new" size="sm" aria-label="New assessment">
+                <span className="sm:hidden">New</span>
+                <span className="hidden sm:inline">New assessment</span>
+              </ButtonLink>
+            ) : null
+          ) : !onScannerPage ? (
+            <ButtonLink to="/#scanner" size="sm" aria-label="Scan a site">
+              <span className="sm:hidden">Scan</span>
+              <span className="hidden sm:inline">Scan a site</span>
             </ButtonLink>
           ) : null}
           <button
@@ -143,6 +163,7 @@ export function Header() {
             className="absolute inset-x-0 top-full z-50 max-h-[calc(100vh-3.5rem)] overflow-y-auto border-t border-line bg-canvas lg:hidden"
           >
             <Container className="py-4">
+              {account ? (
               <form
                 onSubmit={submitSearch}
                 className="flex items-center gap-2 rounded-sm border border-line bg-surface/70 px-3 h-10"
@@ -156,6 +177,7 @@ export function Header() {
                   className="w-full bg-transparent text-[0.85rem] text-ink placeholder:text-muted outline-none"
                 />
               </form>
+              ) : null}
 
               <div className="mt-3 grid gap-0.5">
                 {primaryNavigation.map((item) => {

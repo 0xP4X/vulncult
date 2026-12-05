@@ -54,9 +54,9 @@ export function Footer() {
 
           {columns.map((column) => (
             <div key={column.title}>
-              <h3 className="text-[0.75rem] font-semibold text-ink">
+              <h2 className="text-[0.75rem] font-semibold text-ink">
                 {column.title}
-              </h3>
+              </h2>
               <ul className="mt-3 space-y-2">
                 {column.links.map((link) => (
                   <li key={link.label}>

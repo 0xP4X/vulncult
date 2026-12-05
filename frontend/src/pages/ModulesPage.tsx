@@ -121,11 +121,14 @@ export function ModulesPage() {
           ) : modules.isError ? (
             <Notice tone="error">Could not load the module catalog. Refresh the page and try again.</Notice>
           ) : (
+            <>
+            <h2 className="sr-only">All modules</h2>
             <ModuleGrid
               modules={modules.data?.modules ?? []}
               category={category}
               onCategoryChange={setCategory}
             />
+            </>
           )}
         </Container>
       </section>

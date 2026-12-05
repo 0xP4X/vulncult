@@ -106,6 +106,7 @@ export function PricingPage() {
 
       <section className="py-8 sm:py-10">
         <Container>
+          <h2 className="sr-only">Plans</h2>
           <div className="grid gap-4 lg:grid-cols-3">
             {plans.map((plan) => (
               <PlanCard key={plan.slug} plan={plan} onSelect={() => api.track('cta_click', plan.name, '/pricing')} />
