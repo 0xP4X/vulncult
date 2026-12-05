@@ -1,7 +1,19 @@
 {% comment %}Shared header for the dashboards. Params: title, lede; context: period.{% endcomment %}
 <header class="vcd-head">
+  <svg class="vcd-head-art" viewBox="0 0 420 160" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
+    <g class="vcd-head-links">
+      <path d="M40 120 L120 60 L210 92 L300 34 L400 70"/>
+      <path d="M120 60 L170 150 L280 128 L300 34 M280 128 L380 150"/>
+    </g>
+    <path class="vcd-head-pulse" d="M40 120 L120 60 L210 92 L300 34 L400 70"/>
+    <g class="vcd-head-nodes">
+      <circle cx="40" cy="120" r="3"/><circle cx="120" cy="60" r="3.5"/><circle cx="210" cy="92" r="3"/>
+      <circle cx="300" cy="34" r="4"/><circle cx="400" cy="70" r="3"/><circle cx="170" cy="150" r="3"/>
+      <circle cx="280" cy="128" r="3"/><circle cx="380" cy="150" r="3"/>
+    </g>
+  </svg>
   <div class="vcd-head-text">
-    <p class="vcd-head-date"><time datetime="{% now 'Y-m-d' %}">{% now "l j F Y" %}</time></p>
+    <p class="vcd-head-date"><span class="vcd-live"><i aria-hidden="true"></i>Live</span><time datetime="{% now 'Y-m-d' %}">{% now "l j F Y" %}</time></p>
     <h1>{{ title }}</h1>
     <p class="vcd-head-lede">{{ lede }}</p>
   </div>

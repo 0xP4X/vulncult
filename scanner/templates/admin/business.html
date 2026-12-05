@@ -24,7 +24,7 @@
             <line x1="38" y1="112" x2="648" y2="112"/><line x1="38" y1="152" x2="648" y2="152"/>
           </g>
           {% for month in business.monthly %}
-            <rect class="vc-bar vc-bar-revenue" x="{{ month.x }}" y="{{ month.y }}" width="20" height="{{ month.height }}" rx="2">
+            <rect class="vc-bar vc-bar-revenue{% if not month.revenue %} vc-bar--zero{% endif %}" style="--i: {{ forloop.counter0 }}" x="{{ month.x }}" y="{{ month.y }}" width="20" height="{{ month.height }}" rx="2">
               <title>{{ month.full_label }}: ${{ month.revenue|floatformat:0|intcomma }} collected, {{ month.leads }} lead{{ month.leads|pluralize }}</title>
             </rect>
             {% if month.show_label %}<text class="vc-axis-label" x="{{ month.x|add:10 }}" y="184" text-anchor="middle">{{ month.label }}</text>{% endif %}
@@ -66,7 +66,7 @@
       {% if business.lead_stages %}
         <ol class="vcd-bars vcd-bars--stages">
           {% for stage in business.lead_stages %}
-            <li class="vcd-stage--{{ stage.key }}">
+            <li class="vcd-stage--{{ stage.key }}" style="--i: {{ forloop.counter0 }}">
               <span class="vcd-bar-label"><a href="{% url 'admin:scanner_lead_changelist' %}?status__exact={{ stage.key }}">{{ stage.label }}</a></span>
               <span class="vcd-bar-track"><span class="vcd-bar-fill" style="width: {{ stage.percent }}%"></span></span>
               <span class="vcd-bar-count">{{ stage.count }}</span>

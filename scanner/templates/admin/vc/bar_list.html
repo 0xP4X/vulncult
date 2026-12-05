@@ -2,7 +2,7 @@
 {% if rows %}
   <ol class="vcd-bars">
     {% for row in rows %}
-      <li>
+      <li style="--i: {{ forloop.counter0 }}">
         <span class="vcd-bar-label">{% if row.url %}<a href="{{ row.url }}">{{ row.label }}</a>{% else %}{{ row.label }}{% endif %}</span>
         <span class="vcd-bar-track"><span class="vcd-bar-fill" style="width: {{ row.percent|default:0 }}%"></span></span>
         <span class="vcd-bar-count">{{ row.count }}</span>

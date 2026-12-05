@@ -57,6 +57,7 @@ def kpi(
     good_when: str = "up",
     series=None,
     url: str = "",
+    icon: str = "ph-chart-line-up",
 ) -> dict:
     """One KPI tile. ``delta`` is a percent change vs the previous period."""
     tone = "flat"
@@ -78,6 +79,7 @@ def kpi(
         "tone": tone,
         "spark": sparkline(series) if series is not None else None,
         "url": url,
+        "icon": icon,
     }
 
 
@@ -161,6 +163,7 @@ def overview_kpis(business: dict, traffic: dict, security: dict) -> list[dict]:
             detail=f"{_money(business.get('arr'))} annualised, {business.get('active_subscriptions', 0)} active",
             series=[m.get("revenue") for m in monthly],
             url=_list_url(Subscription, status__exact=Subscription.Status.ACTIVE),
+            icon="ph-arrows-clockwise",
         ),
         kpi(
             f"Collected, {business.get('period_days', 30)} days",
@@ -168,6 +171,7 @@ def overview_kpis(business: dict, traffic: dict, security: dict) -> list[dict]:
             detail="Paid invoices, vs the period before",
             delta=business.get("collected_period_delta"),
             url=_list_url(BillingRecord, status__exact=BillingRecord.Status.PAID),
+            icon="ph-coins",
         ),
         kpi(
             f"Assessments, {security.get('period_days', 14)} days",
@@ -175,6 +179,7 @@ def overview_kpis(business: dict, traffic: dict, security: dict) -> list[dict]:
             detail=_plural(security.get("findings_period", 0), "finding") + ", " + _plural(security.get("runs_24h", 0), "report") + " in 24 hours",
             series=[d.get("count") for d in security.get("activity", [])],
             url=reverse("admin:scanner_run_changelist"),
+            icon="ph-shield-check",
         ),
         kpi(
             f"Visitors, {traffic.get('range_days', 14)} days",
@@ -183,6 +188,7 @@ def overview_kpis(business: dict, traffic: dict, security: dict) -> list[dict]:
             delta=traffic.get("pageviews_delta"),
             series=[d.get("pageviews") for d in traffic.get("series", [])],
             url=reverse("admin:traffic"),
+            icon="ph-users-three",
         ),
     ]
 
@@ -195,17 +201,20 @@ def business_kpis(business: dict) -> list[dict]:
             _money(business.get("mrr")),
             detail=f"ARPU {_money(business.get('arpu'))}",
             series=[m.get("revenue") for m in monthly],
+            icon="ph-arrows-clockwise",
         ),
         kpi(
             "Annual run rate",
             _money(business.get("arr")),
             detail=f"{business.get('active_subscriptions', 0)} active, {business.get('trialing', 0)} trialing",
+            icon="ph-trend-up",
         ),
         kpi(
             f"Collected, {business.get('period_days', 30)} days",
             _money(business.get("collected_period")),
             detail=f"{_money(business.get('collected_total'))} all time",
             delta=business.get("collected_period_delta"),
+            icon="ph-coins",
         ),
         kpi(
             "Open pipeline",
@@ -214,6 +223,7 @@ def business_kpis(business: dict) -> list[dict]:
             delta=business.get("leads_period_delta"),
             series=[m.get("leads") for m in monthly],
             url=_list_url(Lead),
+            icon="ph-funnel",
         ),
     ]
 
@@ -230,23 +240,27 @@ def traffic_kpis(traffic: dict) -> list[dict]:
             detail=f"Last {traffic.get('range_days', 14)} days",
             delta=traffic.get("pageviews_delta"),
             series=[d.get("pageviews") for d in series],
+            icon="ph-browser",
         ),
         kpi(
             "Unique visitors",
             f"{traffic.get('unique_visitors', 0):,}",
             detail=f"{traffic.get('bot_share', 0)}% bot traffic filtered",
+            icon="ph-fingerprint",
         ),
         kpi(
             "API requests",
             f"{api_now:,}",
             detail=f"Average {traffic.get('avg_latency', 0)} ms, worst {traffic.get('worst_latency', 0)} ms",
             delta=api_delta,
+            icon="ph-plugs-connected",
         ),
         kpi(
             "API error rate",
             f"{traffic.get('api_error_rate', 0)}%",
             detail=f"{traffic.get('server_errors', 0)} server, {traffic.get('client_errors', 0)} client errors",
             good_when="down",
+            icon="ph-warning-octagon",
         ),
     ]
 

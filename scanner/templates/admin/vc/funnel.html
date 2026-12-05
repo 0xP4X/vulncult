@@ -2,11 +2,12 @@
 {% if steps %}
   <ol class="vcd-funnel">
     {% for step in steps %}
-      <li>
-        <span class="vcd-funnel-label">{{ step.label }}{% if not forloop.first %} <small>{{ step.percent }}%</small>{% endif %}</span>
-        <span class="vcd-funnel-bar" style="--w: {% if step.percent < 4 %}4{% else %}{{ step.percent }}{% endif %}%">
-          <span class="vcd-funnel-count">{{ step.count|intcomma }}</span>
+      <li style="--i: {{ forloop.counter0 }}; --w: {% if step.percent < 2 %}2{% else %}{{ step.percent }}{% endif %}%">
+        <span class="vcd-funnel-head">
+          <span class="vcd-funnel-label">{{ step.label }}</span>
+          <span class="vcd-funnel-figures"><strong data-count>{{ step.count|intcomma }}</strong>{% if not forloop.first %}<small>{{ step.percent }}% of first step</small>{% endif %}</span>
         </span>
+        <span class="vcd-funnel-track"><span class="vcd-funnel-bar"></span></span>
       </li>
     {% endfor %}
   </ol>

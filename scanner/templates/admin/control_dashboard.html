@@ -29,7 +29,7 @@
             <line x1="12" y1="94" x2="548" y2="94"/><line x1="12" y1="124" x2="548" y2="124"/>
           </g>
           {% for item in dashboard.activity %}
-            <rect class="vc-bar" x="{{ item.x }}" y="{{ item.y }}" width="{{ item.width }}" height="{{ item.height }}" rx="{% if item.width > 6 %}2{% else %}1{% endif %}">
+            <rect class="vc-bar{% if not item.count %} vc-bar--zero{% endif %}" style="--i: {{ forloop.counter0 }}" x="{{ item.x }}" y="{{ item.y }}" width="{{ item.width }}" height="{{ item.height }}" rx="{% if item.width > 6 %}2{% else %}1{% endif %}">
               <title>{{ item.label }}: {{ item.count }} assessment{{ item.count|pluralize }}</title>
             </rect>
             {% if item.show_label %}<text class="vc-axis-label" x="{{ item.center }}" y="147" text-anchor="middle">{{ item.short_label }}</text>{% endif %}
@@ -52,7 +52,7 @@
       {% if dashboard.assessment_risk %}
         <ol class="vcd-bars vcd-bars--risk">
           {% for risk in dashboard.assessment_risk %}
-            <li class="vcd-risk--{{ risk.key }}">
+            <li class="vcd-risk--{{ risk.key }}" style="--i: {{ forloop.counter0 }}">
               <span class="vcd-bar-label">{{ risk.label }}</span>
               <span class="vcd-bar-track"><span class="vcd-bar-fill" style="width: {{ risk.percent }}%"></span></span>
               <span class="vcd-bar-count">{{ risk.count }}</span>
@@ -79,13 +79,21 @@
       </header>
       <dl class="vcd-health">
         <div class="{% if traffic.api_error_rate >= 5 %}vcd-is-bad{% elif traffic.api_error_rate >= 1 %}vcd-is-warn{% else %}vcd-is-good{% endif %}">
-          <dt>Error rate</dt><dd>{{ traffic.api_error_rate }}%</dd>
+          <span class="vcd-health-icon" aria-hidden="true"><i class="ph ph-warning-octagon"></i></span>
+          <dt>Error rate</dt><dd data-count>{{ traffic.api_error_rate }}%</dd>
         </div>
         <div class="{% if traffic.avg_latency >= 1000 %}vcd-is-bad{% elif traffic.avg_latency >= 400 %}vcd-is-warn{% else %}vcd-is-good{% endif %}">
-          <dt>Average latency</dt><dd>{{ traffic.avg_latency }} ms</dd>
+          <span class="vcd-health-icon" aria-hidden="true"><i class="ph ph-timer"></i></span>
+          <dt>Average latency</dt><dd data-count>{{ traffic.avg_latency }} ms</dd>
         </div>
-        <div><dt>API requests</dt><dd>{{ traffic.api_requests|intcomma }}</dd></div>
-        <div class="{% if traffic.server_errors %}vcd-is-bad{% endif %}"><dt>Server errors</dt><dd>{{ traffic.server_errors }}</dd></div>
+        <div>
+          <span class="vcd-health-icon" aria-hidden="true"><i class="ph ph-plugs-connected"></i></span>
+          <dt>API requests</dt><dd data-count>{{ traffic.api_requests|intcomma }}</dd>
+        </div>
+        <div class="{% if traffic.server_errors %}vcd-is-bad{% else %}vcd-is-good{% endif %}">
+          <span class="vcd-health-icon" aria-hidden="true"><i class="ph ph-lightning"></i></span>
+          <dt>Server errors</dt><dd data-count>{{ traffic.server_errors }}</dd>
+        </div>
       </dl>
     </section>
   </div>
@@ -133,7 +141,7 @@
       <div class="vcd-coverage">
         <svg viewBox="0 0 120 120" class="vcd-gauge" role="img" aria-label="{{ dashboard.coverage_percent }}% of advisories have a detection check">
           <circle class="vcd-gauge-track" cx="60" cy="60" r="50"/>
-          <circle class="vcd-gauge-fill" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="{{ dashboard.coverage_percent }} 100" transform="rotate(-90 60 60)"/>
+          {% if dashboard.coverage_percent %}<circle class="vcd-gauge-fill" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="{{ dashboard.coverage_percent }} 100" transform="rotate(-90 60 60)"/>{% endif %}
           <text x="60" y="60" text-anchor="middle" class="vcd-gauge-value">{{ dashboard.coverage_percent }}%</text>
           <text x="60" y="77" text-anchor="middle" class="vcd-gauge-label">with a check</text>
         </svg>
@@ -160,20 +168,24 @@
       <a class="vcd-link" href="{{ worker.syncs_url }}">Catalogue syncs</a>
     </header>
     {% with sync=worker.sync %}
-    <dl class="vcd-health">
+    <dl class="vcd-health vcd-health--wide">
       <div class="{% if not sync or sync.status == 'failed' %}vcd-is-bad{% elif sync.status == 'partial' or sync.status == 'running' %}vcd-is-warn{% else %}vcd-is-good{% endif %}">
+        <span class="vcd-health-icon" aria-hidden="true"><i class="ph ph-cloud-arrow-down"></i></span>
         <dt>Catalogue sync</dt>
         <dd>{% if sync %}{{ sync.get_status_display }}{% else %}No catalogue sync yet{% endif %}</dd>
       </div>
       <div>
+        <span class="vcd-health-icon" aria-hidden="true"><i class="ph ph-clock-countdown"></i></span>
         <dt>Last sync started</dt>
         <dd>{% if sync %}<span title="{{ sync.started_at|date:'d M Y H:i' }}">{{ sync.started_at|timesince }} ago</span>{% else %}Never{% endif %}</dd>
       </div>
       <div>
+        <span class="vcd-health-icon" aria-hidden="true"><i class="ph ph-calendar-check"></i></span>
         <dt>Last scheduled scan</dt>
         <dd>{% if worker.last_schedule_run %}<span title="{{ worker.last_schedule_run|date:'d M Y H:i' }}">{{ worker.last_schedule_run|timesince }} ago</span>{% else %}None yet{% endif %}</dd>
       </div>
       <div class="{% if worker.next_schedule_overdue %}vcd-is-bad{% endif %}">
+        <span class="vcd-health-icon" aria-hidden="true"><i class="ph ph-calendar-blank"></i></span>
         <dt>Next schedule due</dt>
         <dd>{% if worker.next_schedule_due %}<span title="{{ worker.next_schedule_due|date:'d M Y H:i' }}">{% if worker.next_schedule_overdue %}overdue by {{ worker.next_schedule_due|timesince }}{% else %}in {{ worker.next_schedule_due|timeuntil }}{% endif %}</span>{% else %}No active schedules{% endif %}</dd>
       </div>

@@ -1,14 +1,23 @@
 <section class="vcd-kpis" aria-label="Key figures">
   {% for k in kpis %}
-    <{% if k.url %}a href="{{ k.url }}"{% else %}div{% endif %} class="vcd-kpi">
-      <span class="vcd-kpi-label">{{ k.label }}</span>
+    <{% if k.url %}a href="{{ k.url }}"{% else %}div{% endif %} class="vcd-kpi" style="--i: {{ forloop.counter0 }}">
+      <span class="vcd-kpi-top">
+        <span class="vcd-kpi-label">{{ k.label }}</span>
+        <span class="vcd-kpi-icon" aria-hidden="true"><i class="ph {{ k.icon|default:'ph-chart-line-up' }}"></i></span>
+      </span>
       <span class="vcd-kpi-row">
-        <strong class="vcd-kpi-value">{{ k.value }}</strong>
-        {% if k.delta %}<span class="vcd-delta vcd-delta--{{ k.tone }}" title="Change vs previous period">{% if k.tone == 'good' %}▲{% elif k.tone == 'bad' %}▼{% endif %} {{ k.delta }}</span>{% endif %}
+        <strong class="vcd-kpi-value" data-count>{{ k.value }}</strong>
+        {% if k.delta %}<span class="vcd-delta vcd-delta--{{ k.tone }}" title="Change vs previous period">{% if k.tone == 'good' %}<i class="ph ph-arrow-up-right" aria-hidden="true"></i>{% elif k.tone == 'bad' %}<i class="ph ph-arrow-down-right" aria-hidden="true"></i>{% endif %}{{ k.delta }}</span>{% endif %}
       </span>
       {% if k.spark %}
         <svg class="vcd-spark" viewBox="0 0 {{ k.spark.width }} {{ k.spark.height }}" preserveAspectRatio="none" aria-hidden="true">
-          <path class="vcd-spark-area" d="{{ k.spark.area }}"/>
+          <defs>
+            <linearGradient id="vcd-spark-fill-{{ forloop.counter }}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="currentColor" stop-opacity="0.28"/>
+              <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path class="vcd-spark-fill" d="{{ k.spark.area }}" fill="url(#vcd-spark-fill-{{ forloop.counter }})"/>
           <path class="vcd-spark-line" d="{{ k.spark.line }}"/>
         </svg>
       {% else %}

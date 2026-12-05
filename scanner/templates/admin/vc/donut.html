@@ -8,12 +8,13 @@
         <title>{{ s.label }}: {{ s.count }}</title>
       </circle>
     {% endfor %}
+    {% if segments %}<circle class="vcd-donut-reveal" cx="60" cy="60" r="{{ radius }}" fill="none" stroke-width="16" pathLength="100" transform="rotate(-90 60 60)"/>{% endif %}
     <text class="vc-donut-value" x="60" y="58" text-anchor="middle">{{ total }}</text>
     <text class="vc-donut-label" x="60" y="73" text-anchor="middle">{{ unit }}</text>
   </svg>
   <ul class="vcd-legend">
     {% for s in segments %}
-      <li><span class="vcd-legend-dot" style="background: {{ s.color }}"></span><span class="vcd-legend-name">{{ s.label }}</span><span class="vcd-legend-value">{{ s.count }}</span>{% if extra == 'mrr' %}<span class="vcd-legend-extra">${{ s.mrr|floatformat:0 }}/mo</span>{% elif extra == 'percent' %}<span class="vcd-legend-extra">{{ s.percent }}%</span>{% endif %}</li>
+      <li style="--i: {{ forloop.counter0 }}"><span class="vcd-legend-dot" style="background: {{ s.color }}"></span><span class="vcd-legend-name">{{ s.label }}</span><span class="vcd-legend-value">{{ s.count }}</span>{% if extra == 'mrr' %}<span class="vcd-legend-extra">${{ s.mrr|floatformat:0 }}/mo</span>{% elif extra == 'percent' %}<span class="vcd-legend-extra">{{ s.percent }}%</span>{% endif %}</li>
     {% empty %}
       <li class="vcd-empty">{{ empty }}</li>
     {% endfor %}

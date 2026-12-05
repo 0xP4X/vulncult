@@ -53,7 +53,7 @@
     {% if heat %}
       <ol class="vcd-heat" aria-label="Page views per hour">
         {% for h in heat %}
-          <li class="vcd-heat-cell vcd-heat--{{ h.level }}" title="{{ h.label }}: {{ h.count }} view{{ h.count|pluralize }}">
+          <li class="vcd-heat-cell vcd-heat--{{ h.level }}" style="--i: {{ forloop.counter0 }}" title="{{ h.label }}: {{ h.count }} view{{ h.count|pluralize }}">
             <span class="vcd-heat-count">{{ h.count }}</span>
             <span class="vcd-heat-hour">{{ h.short_label }}</span>
           </li>
@@ -89,7 +89,7 @@
       {% if traffic.status_rows %}
         <ol class="vcd-bars vcd-bars--status">
           {% for s in traffic.status_rows %}
-            <li class="vcd-status--{{ s.band }}">
+            <li class="vcd-status--{{ s.band }}" style="--i: {{ forloop.counter0 }}">
               <span class="vcd-bar-label"><code>{{ s.code }}</code></span>
               <span class="vcd-bar-track"><span class="vcd-bar-fill" style="width: {{ s.percent }}%"></span></span>
               <span class="vcd-bar-count">{{ s.count|intcomma }} <small>{{ s.percent }}%</small></span>
