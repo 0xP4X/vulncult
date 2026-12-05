@@ -163,3 +163,28 @@ def _mark_failed(row: CatalogueSync, message: str) -> None:
     row.finished_at = timezone.now()
     row.errors = {**(row.errors if isinstance(row.errors, dict) else {}), "daily": message}
     row.save(update_fields=["status", "finished_at", "errors"])
+
+
+RETENTION_TASK = "data_retention"
+
+
+def run_daily_retention(*, now: datetime | None = None) -> bool:
+    """Apply the data retention policy once per UTC day; never raises.
+
+    Runs inline: it is a handful of indexed, batched deletes. The claim row
+    makes it happen once a day across every worker process.
+    """
+    from scanner.retention import apply_retention
+
+    try:
+        now = now or timezone.now()
+        day = now.astimezone(dt_timezone.utc).date()
+        with transaction.atomic():
+            _, created = DailyTaskRun.objects.get_or_create(name=RETENTION_TASK, day=day)
+        if not created:
+            return False
+        apply_retention(now=now)
+        return True
+    except Exception:
+        logger.exception("daily tasks: data retention failed")
+        return False

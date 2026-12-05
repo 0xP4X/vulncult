@@ -3,6 +3,10 @@
 
 {% block title %}{% if vc_page_label %}{{ vc_page_label }} | VulnCult Control{% else %}{{ block.super }}{% endif %}{% endblock %}
 
+{% block breadcrumbs %}
+  {% if vc_model_label %}{% include "admin/vc_breadcrumbs.html" with opts=cl.opts %}{% else %}{{ block.super }}{% endif %}
+{% endblock %}
+
 {% block content_title %}
   {% if vc_page_label %}
     <div class="vc-list-head">

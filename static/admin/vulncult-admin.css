@@ -3144,3 +3144,328 @@ html[data-theme="dark"] .vcd-heat--4 { --vcd-heat-ink: #16202c; }
     color: var(--vc-accent) !important;
 }
 .vc-c360-add:hover { text-decoration: underline; }
+
+/* ==========================================================================
+   2026-12-05 layout and usability pass
+   ========================================================================== */
+
+/* Dashboards fill the free width when the sidebar is collapsed and stay
+   centred on very wide screens, instead of pinning left with a blank strip. */
+.vcd,
+.vc-dashboard,
+.vc-chat-page {
+    width: 100%;
+    max-width: 1680px;
+    margin-inline: auto;
+    box-sizing: border-box;
+}
+
+#main > #content-start + .content,
+#main .content {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+/* Collapse handle: a visible, labelled control rather than a hairline. */
+.toggle-nav-sidebar {
+    width: 24px;
+    flex: 0 0 24px;
+    font-size: 15px;
+    color: var(--vc-muted);
+}
+.toggle-nav-sidebar:focus-visible {
+    outline: 2px solid var(--vc-accent);
+    outline-offset: -2px;
+}
+
+/* Sidebar: no zebra striping, one calm hover and a clear current item. */
+#nav-sidebar tr,
+#nav-sidebar tr:nth-child(2n),
+#nav-sidebar tr:nth-child(2n + 1) {
+    background: transparent;
+}
+#nav-sidebar .module a {
+    border-radius: 4px;
+    margin: 0 8px;
+}
+#nav-sidebar .current-model,
+#nav-sidebar .current-model th {
+    background: transparent;
+}
+#nav-sidebar .current-model a {
+    background: color-mix(in srgb, var(--vc-accent) 12%, transparent);
+    color: var(--vc-ink);
+    font-weight: 650;
+}
+
+/* Buttons and object tools read in sentence case, like the rest of the UI. */
+.object-tools a:link,
+.object-tools a:visited,
+.button,
+input[type="submit"],
+input[type="button"],
+a.button {
+    text-transform: none;
+    letter-spacing: 0.01em;
+}
+.object-tools a:link,
+.object-tools a:visited {
+    border-radius: 6px;
+    padding: 7px 14px;
+}
+.object-tools a.addlink:link,
+.object-tools a.addlink:visited {
+    padding-right: 30px;
+    background-position: right 11px center;
+}
+.object-tools a:link,
+.object-tools a:visited {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* Breadcrumbs */
+.breadcrumbs .vc-crumb-sep {
+    margin: 0 6px;
+    opacity: 0.55;
+}
+.breadcrumbs .vc-crumb-section {
+    opacity: 0.8;
+}
+.breadcrumbs [aria-current="page"] {
+    font-weight: 600;
+}
+
+/* List filters: a quiet card that matches the rest of Control. */
+#changelist-filter {
+    border: 1px solid var(--vc-line);
+    border-radius: 6px;
+    background: var(--vc-surface);
+    overflow: hidden;
+    padding-bottom: 8px;
+}
+#changelist-filter h2 {
+    margin: 0;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--vc-line);
+    background: transparent;
+    color: var(--vc-ink);
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: 0;
+    text-transform: none;
+}
+#changelist-filter #changelist-filter-extra-actions {
+    margin: 0;
+    padding: 8px 16px 4px;
+    border: 0;
+}
+#changelist-filter #changelist-filter-extra-actions h3 {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+}
+#changelist-filter a.viewlink,
+#changelist-filter a.hidelink {
+    padding-left: 0;
+    background: none;
+    color: var(--vc-accent);
+}
+#changelist-filter details {
+    margin: 0;
+    padding: 0 8px;
+    border: 0;
+}
+#changelist-filter details > summary {
+    margin: 12px 8px 4px;
+    padding: 0;
+    border: 0;
+    color: var(--vc-muted);
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+#changelist-filter ul {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+#changelist-filter li,
+#changelist-filter li.selected {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+#changelist-filter li a {
+    display: block;
+    padding: 5px 8px;
+    border-radius: 4px;
+    color: var(--vc-ink);
+}
+#changelist-filter li a:hover,
+#changelist-filter li a:focus-visible {
+    background: var(--vc-surface-2);
+    color: var(--vc-ink);
+}
+#changelist-filter li.selected a {
+    background: color-mix(in srgb, var(--vc-accent) 12%, transparent);
+    color: var(--vc-ink);
+    font-weight: 650;
+}
+
+/* Search and actions bar */
+#changelist #toolbar {
+    padding: 10px 12px;
+    border: 1px solid var(--vc-line);
+    border-radius: 6px;
+    background: var(--vc-surface);
+    margin-bottom: 12px;
+}
+#changelist #toolbar #searchbar {
+    min-width: 280px;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--vc-line);
+    border-radius: 4px;
+    background: var(--body-bg);
+}
+#changelist #toolbar #searchbar:focus {
+    border-color: var(--vc-accent);
+    outline: 2px solid color-mix(in srgb, var(--vc-accent) 25%, transparent);
+}
+#changelist .actions select {
+    height: 30px;
+    border-radius: 4px;
+}
+
+/* Fieldset headings in forms */
+fieldset.module h2,
+fieldset.module summary h2,
+.inline-group h2 {
+    padding: 10px 14px;
+    border-radius: 6px 6px 0 0;
+    background: var(--vc-surface-2);
+    color: var(--vc-ink);
+    font-size: 13px;
+    font-weight: 650;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+/* Header account menu: always reachable, even with the sidebar collapsed. */
+.vc-account {
+    position: relative;
+    margin-left: 4px;
+}
+.vc-account > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 10px 0 4px;
+    border: 1px solid color-mix(in srgb, var(--header-color) 25%, transparent);
+    border-radius: 999px;
+    color: var(--header-color);
+    cursor: pointer;
+    list-style: none;
+    font-size: 12px;
+    font-weight: 600;
+}
+.vc-account > summary::-webkit-details-marker { display: none; }
+.vc-account > summary:hover,
+.vc-account > summary:focus-visible,
+.vc-account[open] > summary {
+    border-color: var(--accent);
+    outline: none;
+}
+.vc-account-avatar {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--vc-accent);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+}
+.vc-account-name {
+    max-width: 14ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.vc-account-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    z-index: 50;
+    min-width: 220px;
+    padding: 6px;
+    border: 1px solid var(--vc-line);
+    border-radius: 8px;
+    background: var(--vc-surface);
+    box-shadow: 0 12px 32px rgba(15, 23, 32, 0.16);
+}
+.vc-account-who {
+    margin: 0;
+    padding: 8px 10px 10px;
+    border-bottom: 1px solid var(--vc-line);
+    color: var(--vc-muted);
+    font-size: 12px;
+}
+.vc-account-who strong {
+    display: block;
+    margin-top: 2px;
+    color: var(--vc-ink);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.vc-account-menu a,
+.vc-account-menu button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin-top: 4px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 4px;
+    background: none;
+    color: var(--vc-ink);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+.vc-account-menu a:hover,
+.vc-account-menu button:hover,
+.vc-account-menu a:focus-visible,
+.vc-account-menu button:focus-visible {
+    background: var(--vc-surface-2);
+    outline: none;
+}
+.vc-account-menu form { margin: 0; }
+
+@media (max-width: 900px) {
+    .vc-account-name { display: none; }
+}
+
+/* Respect reduced-motion for the dashboard entrance animations. */
+@media (prefers-reduced-motion: reduce) {
+    .vc-admin *,
+    .vc-admin *::before,
+    .vc-admin *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

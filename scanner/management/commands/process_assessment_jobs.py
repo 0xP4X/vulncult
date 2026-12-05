@@ -6,7 +6,7 @@ import time
 from django.conf import settings
 from django.core.management.base import BaseCommand
 
-from scanner.daily import run_daily_tasks
+from scanner.daily import run_daily_retention, run_daily_tasks
 from scanner.jobs import process_queued_jobs
 from scanner.scheduler import process_due_schedules
 
@@ -52,6 +52,7 @@ class Command(BaseCommand):
                 try:
                     # --once exits right after this poll, so run the day inline.
                     run_daily_tasks(background=not options["once"])
+                    run_daily_retention()
                 except Exception:  # daily maintenance must never stop the worker loop
                     logger.exception("daily tasks raised in the worker loop")
                 if executed:

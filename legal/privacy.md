@@ -1,7 +1,7 @@
 # Privacy Policy
 
 **Version:** 2026-10-23  
-**Effective:** 23 October 2026
+**Effective:** 5 December 2026
 
 This Privacy Policy explains how VulnCult collects, uses, shares, and retains personal data when you visit vulncult.com, submit an assessment request, use the assessment Service, or contact us. The controller is the contracting entity identified in your order form or, if no order form applies, VulnCult. Privacy contact: privacy@vulncult.com.
 
@@ -82,11 +82,17 @@ The Service may be hosted in a region selected for the service. If personal data
 We retain data only as long as needed for the purposes described:
 
 - lead records: up to 24 months after the last interaction, unless a contract or legal requirement applies;
-- assessment reports and security records: according to the service retention setting, normally up to 100 reports or the configured period;
-- traffic analytics: 90 days by default, then deleted by the retention command;
+- assessment reports: reports saved to an account are kept until you delete them or close the account, up to the most recent 100 reports per account; reports from scans run without an account are deleted after 90 days;
+- traffic analytics: 90 days, then deleted automatically;
+- API request logs: 90 days; webhook delivery logs: 30 days;
+- vulnerability exposure alerts: 12 months;
+- security audit log: 13 months;
+- raw payment-provider webhook payloads: 12 months, after which the payload is erased and only the event reference is kept;
 - account records: for as long as the account is active and then as needed for contract, security, tax and legal records;
 - billing and tax records: as required by applicable law;
 - support and legal correspondence: up to 6 years where needed to establish or defend legal claims.
+
+These periods are enforced by an automatic daily clean-up job.
 
 Retention periods may be longer where required by law, a legal hold, or an active dispute. When data is no longer needed, we delete or aggregate it.
 

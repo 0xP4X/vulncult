@@ -13,7 +13,7 @@ VulnCult is an authorized, bounded assessment service. Security is part of the s
 - **Request controls.** JSON API requests are size-limited and restricted to JSON where applicable. Mutating requests are checked for same-origin browser context.
 - **Administrative access.** Administrative access uses password validation, login throttling, secure session settings, and CSRF protection. Administrative pages are excluded from public analytics.
 - **Security headers.** Responses set a restrictive Content-Security-Policy, frame denial, MIME sniffing protection, referrer policy, permissions policy, and cross-origin isolation headers. HSTS is enabled when the service is served over HTTPS.
-- **Privacy controls.** Traffic analytics uses a salted first-party identifier and does not store raw IP addresses. Analytics is opt-in. Retention is enforced by `prune_analytics`.
+- **Privacy controls.** Traffic analytics uses a salted first-party identifier and does not store raw IP addresses. Analytics is opt-in. Retention windows for analytics, logs and other operational data are enforced by a daily automatic clean-up.
 - **Evidence integrity.** Reports carry check identifiers, timestamps, observations, confidence language, and deterministic orchestration digests. They are designed to be reviewable, not merely scores.
 - **Input and dependency handling.** The application validates JSON shape, target schemes, paths, module identifiers, and user input. Secrets are read from environment configuration, not committed.
 

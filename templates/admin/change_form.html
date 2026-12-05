@@ -3,6 +3,17 @@
 
 {% block title %}{% if original %}{{ original|truncatechars:60 }} | VulnCult Control{% else %}{{ block.super }}{% endif %}{% endblock %}
 
+{% block breadcrumbs %}
+  {% if vc_model_label %}
+    {% if add %}
+      {% translate 'Add' as add_label %}
+      {% include "admin/vc_breadcrumbs.html" with leaf=add_label %}
+    {% else %}
+      {% include "admin/vc_breadcrumbs.html" with object=original %}
+    {% endif %}
+  {% else %}{{ block.super }}{% endif %}
+{% endblock %}
+
 {% block content_subtitle %}{% if not original %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block content_title %}
@@ -11,6 +22,8 @@
       <h1>{{ original|truncatechars:80 }}</h1>
       <span class="vc-list-count">{{ opts.verbose_name|capfirst }}{% if not has_change_permission %}, read only{% endif %}</span>
     </div>
+  {% elif vc_model_label %}
+    <h1>{% translate 'Add' %} {{ opts.verbose_name }}</h1>
   {% else %}
     {{ block.super }}
   {% endif %}

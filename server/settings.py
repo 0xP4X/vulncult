@@ -286,6 +286,15 @@ ANALYTICS_REQUIRE_CONSENT = env_bool("VV_ANALYTICS_REQUIRE_CONSENT", True)
 ANALYTICS_CONSENT_DAYS = env_int("VV_ANALYTICS_CONSENT_DAYS", 180)
 ANALYTICS_RETENTION_DAYS = env_int("VV_ANALYTICS_RETENTION_DAYS", 90)
 PAYMENT_EVENT_RETENTION_DAYS = env_int("VV_PAYMENT_EVENT_RETENTION_DAYS", 365)
+
+# Data retention windows (scanner/retention.py). Unset uses the policy default;
+# 0 turns a rule off. Example: VV_RETENTION_API_REQUESTS_DAYS=60
+for _name in ("traffic", "api_requests", "webhook_deliveries", "jobs", "anonymous_runs",
+              "catalogue_syncs", "daily_tasks", "exposure_alerts", "invitations", "checkouts",
+              "leads", "ops_chat", "audit_log", "payment_payloads"):
+    _raw = os.environ.get(f"VV_RETENTION_{_name.upper()}_DAYS")
+    if _raw is not None and _raw.strip().isdigit():
+        globals()[f"RETENTION_{_name.upper()}_DAYS"] = int(_raw)
 BILLING_GRACE_DAYS = env_int("VV_BILLING_GRACE_DAYS", 3)
 LEAD_RATE_LIMIT = env_int("VV_LEAD_RATE_LIMIT", 8)
 LEAD_RATE_WINDOW = env_int("VV_LEAD_RATE_WINDOW", 600)

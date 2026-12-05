@@ -36,7 +36,7 @@
 {% block responsive %}
   {{ block.super }}
   <link rel="stylesheet" href="{% static 'admin/phosphor/style.css' %}">
-  <link rel="stylesheet" href="{% static 'admin/vulncult-admin.css' %}?v=2026-12-02s">
+  <link rel="stylesheet" href="{% static 'admin/vulncult-admin.css' %}?v=2026-12-05a">
 {% endblock %}
 
 {% block bodyclass %}vc-admin{% endblock %}
@@ -52,4 +52,23 @@
   </nav>
   {% endwith %}
   {% include "admin/color_theme_toggle.html" %}
+  {% if user.is_authenticated and user.is_staff %}
+  <details class="vc-account">
+    <summary aria-label="{% translate 'Account menu' %}">
+      <span class="vc-account-avatar" aria-hidden="true">{% firstof user.get_short_name user.get_username as display_name %}{{ display_name|slice:":1"|upper }}</span>
+      <span class="vc-account-name">{% firstof user.get_short_name user.get_username %}</span>
+      <i class="ph ph-caret-down" aria-hidden="true"></i>
+    </summary>
+    <div class="vc-account-menu">
+      <p class="vc-account-who">{% translate 'Signed in as' %} <strong>{{ user.get_username }}</strong></p>
+      {% if user.has_usable_password %}
+      <a href="{% url 'admin:password_change' %}"><i class="ph ph-key" aria-hidden="true"></i>{% translate 'Change password' %}</a>
+      {% endif %}
+      <form method="post" action="{% url 'admin:logout' %}">
+        {% csrf_token %}
+        <button type="submit"><i class="ph ph-sign-out" aria-hidden="true"></i>{% translate 'Log out' %}</button>
+      </form>
+    </div>
+  </details>
+  {% endif %}
 {% endblock %}

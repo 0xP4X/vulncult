@@ -6,31 +6,4 @@
          aria-label="{% translate 'Filter navigation items' %}">
   {% include 'admin/app_list.html' with app_list=available_apps show_changelinks=False %}
 
-  {% if user.is_authenticated and user.is_staff %}
-  <div class="vc-user-tools" style="margin-top: 24px; padding: 16px; border-top: 1px solid var(--vc-line);">
-    <div style="margin-bottom: 12px;">
-      <span style="color: var(--vc-muted); font-size: 11px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase;">{% translate 'Account' %}</span>
-      <div style="margin-top: 4px; color: var(--vc-ink); font-size: 13px; font-weight: 500;">{% firstof user.get_short_name user.get_username %}</div>
-    </div>
-    <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px;">
-      <a href="/" target="_blank" rel="noreferrer" style="color: var(--vc-ink); text-decoration: none; padding: 8px 12px; border-radius: 3px; display: flex; align-items: center; gap: 8px; transition: background-color 120ms ease;">
-        <i class="ph ph-arrow-square-out" style="font-size: 14px;"></i>
-        {% translate 'View site' %}
-      </a>
-      {% if user.has_usable_password %}
-      <a href="{% url 'admin:password_change' %}" style="color: var(--vc-ink); text-decoration: none; padding: 8px 12px; border-radius: 3px; display: flex; align-items: center; gap: 8px; transition: background-color 120ms ease;">
-        <i class="ph ph-key" style="font-size: 14px;"></i>
-        {% translate 'Change password' %}
-      </a>
-      {% endif %}
-      <form id="logout-form" method="post" action="{% url 'admin:logout' %}" style="margin: 0;">
-        {% csrf_token %}
-        <button type="submit" style="width: 100%; text-align: left; background: none; border: 0; color: var(--vc-ink); padding: 8px 12px; border-radius: 3px; font: inherit; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: background-color 120ms ease;">
-          <i class="ph ph-sign-out" style="font-size: 14px;"></i>
-          {% translate 'Log out' %}
-        </button>
-      </form>
-    </div>
-  </div>
-  {% endif %}
 </nav>

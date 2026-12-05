@@ -1,0 +1,16 @@
+{% load i18n admin_urls %}{# Breadcrumbs that use the sidebar's names: Home › Section › Accounts › object › page #}
+<div class="breadcrumbs" role="navigation" aria-label="{% translate 'Breadcrumbs' %}">
+  <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+  <span class="vc-crumb-sep" aria-hidden="true">/</span>
+  <span class="vc-crumb-section">{{ vc_section }}</span>
+  <span class="vc-crumb-sep" aria-hidden="true">/</span>
+  {% if leaf or object %}<a href="{% url opts|admin_urlname:'changelist' %}">{{ vc_model_label }}</a>{% else %}<span aria-current="page">{{ vc_model_label }}</span>{% endif %}
+  {% if object %}
+    <span class="vc-crumb-sep" aria-hidden="true">/</span>
+    {% if leaf %}<a href="{% url opts|admin_urlname:'change' object.pk|admin_urlquote %}">{{ object|truncatewords:12 }}</a>{% else %}<span aria-current="page">{{ object|truncatewords:12 }}</span>{% endif %}
+  {% endif %}
+  {% if leaf %}
+    <span class="vc-crumb-sep" aria-hidden="true">/</span>
+    <span aria-current="page">{{ leaf }}</span>
+  {% endif %}
+</div>

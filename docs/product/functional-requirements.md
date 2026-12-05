@@ -189,6 +189,7 @@ VulnCult is an external security assessment platform for organizations of any si
 | NFR-4 | Scanner never sends target data to third parties during a scan; feeds are downloaded, not queried per target. | Must | Built / In progress |
 | NFR-5 | Every release passes the full automated suite; production changes are verified in a browser. | Must | Built |
 | NFR-6 | Personal data handling compliant with GDPR and comparable laws; data export and deletion on request. | Must | Partial |
+| NFR-7 | Every table that grows without bound has a retention window, enforced by a daily batched clean-up in the worker (`scanner/retention.py`, `manage.py prune_data --dry-run`); windows are configurable with `VV_RETENTION_<RULE>_DAYS` and match the privacy policy. Account reports, ledgered runs, billing and consent records are never removed automatically. | Must | Built |
 
 ## 14. Out of scope
 

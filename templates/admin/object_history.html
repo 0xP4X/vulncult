@@ -1,0 +1,5 @@
+{% extends "admin/object_history.html" %}
+{% load i18n %}
+{% block breadcrumbs %}
+  {% if vc_model_label %}{% translate 'History' as leaf_label %}{% include "admin/vc_breadcrumbs.html" with leaf=leaf_label %}{% else %}{{ block.super }}{% endif %}
+{% endblock %}
