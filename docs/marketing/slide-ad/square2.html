@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  :root { --ink:#0f1720; --muted:#5b6b7a; --accent:#0f7a66; --line:#dfe5eb; --bg:#f6f8fa; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+  .slide { position:relative; width:1080px; height:1080px; overflow:hidden; background:var(--bg);
+           font-family: "Inter","Helvetica Neue",Arial,sans-serif; color:var(--ink); }
+  .eyebrow { position:absolute; left:90px; top:90px; font-size:22px; letter-spacing:3px; text-transform:uppercase; color:var(--accent); font-weight:700; }
+  h1 { position:absolute; left:90px; top:135px; margin:0; width:900px; font-size:66px; line-height:1.05; letter-spacing:-1.5px; font-weight:800; }
+  .rows { position:absolute; left:90px; right:90px; top:400px; }
+  .row { display:flex; align-items:center; gap:36px; background:#fff; border:1px solid var(--line); border-radius:16px; padding:0 36px; height:124px; margin-bottom:16px; }
+  .num { font-size:44px; font-weight:800; color:var(--accent); width:70px; }
+  .row h3 { margin:0 0 6px; font-size:30px; font-weight:800; }
+  .row p { margin:0; font-size:22px; color:var(--muted); line-height:1.35; }
+  .foot { position:absolute; left:90px; right:90px; bottom:60px; border-top:1px solid var(--line); padding-top:20px; font-size:22px; color:var(--muted); display:flex; justify-content:space-between; }
+</style></head>
+<body>
+<div class="slide">
+  <div class="eyebrow">How it works</div>
+  <h1>From authorization to a fix list in four steps.</h1>
+  <div class="rows">
+    <div class="row"><div class="num">01</div><div><h3>Authorize the target</h3><p>You own the site or have written permission.</p></div></div>
+    <div class="row"><div class="num">02</div><div><h3>Run bounded checks</h3><p>Passive by default. Checks never change or extract data.</p></div></div>
+    <div class="row"><div class="num">03</div><div><h3>Review the evidence</h3><p>What was observed, how confident, what to do next.</p></div></div>
+    <div class="row"><div class="num">04</div><div><h3>Fix and re-check</h3><p>Apply the recommendation, then verify the change.</p></div></div>
+  </div>
+  <div class="foot"><span>VulnCult</span><span>vulncult.com</span></div>
+</div>
+</body></html>

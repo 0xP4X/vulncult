@@ -1,0 +1,36 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  :root { --ink:#0f1720; --muted:#5b6b7a; --accent:#0f7a66; --line:#dfe5eb; --bg:#f6f8fa; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+  .slide { position:relative; width:1080px; height:1080px; overflow:hidden; background:var(--bg);
+           font-family: "Inter","Helvetica Neue",Arial,sans-serif; color:var(--ink); }
+  .grid { position:absolute; inset:0;
+          background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+          background-size: 72px 72px; opacity:.45; }
+  .logo { position:absolute; left:90px; top:90px; width:220px; }
+  .eyebrow { position:absolute; left:90px; top:300px; font-size:22px; letter-spacing:3px; text-transform:uppercase; color:var(--accent); font-weight:700; }
+  h1 { position:absolute; left:90px; top:345px; margin:0; width:900px; font-size:80px; line-height:1.04; letter-spacing:-2px; font-weight:800; }
+  .sub { position:absolute; left:90px; top:580px; width:880px; font-size:28px; line-height:1.45; color:var(--muted); }
+  .stats { position:absolute; left:90px; top:720px; display:flex; gap:40px; }
+  .stat { border-left:4px solid var(--accent); padding-left:20px; }
+  .stat b { display:block; font-size:38px; font-weight:800; letter-spacing:-0.5px; }
+  .stat span { font-size:20px; color:var(--muted); }
+  .cta { position:absolute; left:90px; right:90px; bottom:90px; background:var(--ink); color:#fff; padding:28px 40px; border-radius:14px; font-size:40px; font-weight:800; }
+  .cta small { display:block; font-size:20px; font-weight:500; color:#b9c6d2; margin-bottom:6px; letter-spacing:1px; }
+</style></head>
+<body>
+<div class="slide">
+  <div class="grid"></div>
+  <img class="logo" src="file:///home/astra/Desktop/vulncult/Vulncult_Geometric_Tech_Logo-removebg-preview.png" alt="VulnCult">
+  <div class="eyebrow">Web and infrastructure assessment</div>
+  <h1>Know your exposure before an attacker does.</h1>
+  <p class="sub">VulnCult runs a bounded set of checks on sites you own, records the evidence behind every result, and ranks what to fix first.</p>
+  <div class="stats">
+    <div class="stat"><b>43</b><span>assessment modules</span></div>
+    <div class="stat"><b>1 per result</b><span>evidence and action</span></div>
+  </div>
+  <div class="cta"><small>START A FREE CHECK</small>vulncult.com</div>
+</div>
+</body></html>
