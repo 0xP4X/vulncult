@@ -2333,14 +2333,6 @@ body.vc-control-login #content { padding: 0; width: auto; max-width: none; }
     font-style: normal; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.02em;
     padding: 0.15rem 0.5rem; border-radius: 3px; background: #9bb8c8; color: #16202c;
 }
-.vc-signin-ring {
-    position: absolute; right: -80px; top: 50%; width: 440px; height: 440px;
-    transform: translateY(-50%); color: rgba(231, 237, 243, 0.14);
-}
-.vc-signin-nodes circle { fill: #16202c; stroke: rgba(155, 184, 200, 0.55); stroke-width: 1.5; }
-.vc-signin-ring { animation: vc-ring-turn 90s linear infinite; }
-@keyframes vc-ring-turn { to { transform: translateY(-50%) rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .vc-signin-ring { animation: none; } }
 .vc-signin-lede { position: relative; max-width: 22rem; font-size: 1.35rem; line-height: 1.35; font-weight: 600; color: #ffffff; margin: 0; }
 .vc-signin-points { position: relative; list-style: none; padding: 0; margin: 1.25rem 0 0; display: grid; gap: 0.5rem; }
 .vc-signin-points li { position: relative; padding-left: 1.1rem; font-size: 0.85rem; color: #b7c3cf; list-style: none; }
@@ -3467,5 +3459,195 @@ fieldset.module summary h2,
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
+    }
+}
+
+/* ── Sign in scene (2026-12-05) ───────────────────────────────────── */
+@media (min-width: 900px) {
+    .vc-signin-aside {
+        display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 1.5rem;
+        background:
+            radial-gradient(1100px 600px at 20% 110%, rgba(91, 131, 154, 0.22), transparent 60%),
+            radial-gradient(700px 420px at 90% -10%, rgba(137, 172, 189, 0.12), transparent 60%),
+            #121b26;
+        padding: 2.5rem clamp(2rem, 4vw, 3.5rem);
+    }
+}
+.vc-signin-mark, .vc-signin-copy { position: relative; z-index: 2; }
+.vc-signin-copy { max-width: 30rem; }
+
+.vc-scene {
+    position: relative; align-self: center; justify-self: center; margin-inline: auto;
+    width: 640px; height: 460px; zoom: 0.66;
+    font-family: "IBM Plex Sans", system-ui, sans-serif;
+}
+@media (min-width: 1000px) { .vc-scene { zoom: 0.72; } }
+@media (min-width: 1120px) { .vc-scene { zoom: 0.84; } }
+@media (min-width: 1240px) { .vc-scene { zoom: 0.95; } }
+@media (min-width: 1400px) and (min-height: 820px) { .vc-scene { zoom: 1.08; } }
+@media (min-width: 1680px) and (min-height: 900px) { .vc-scene { zoom: 1.25; } }
+@media (min-width: 900px) and (max-height: 760px) { .vc-scene { zoom: 0.72; } }
+.vc-scene-net { position: absolute; inset: -8% -10%; width: 120%; height: 116%; }
+.vc-net-links path { fill: none; stroke: rgba(183, 206, 217, 0.14); stroke-width: 1; }
+.vc-net-nodes circle { fill: #121b26; stroke: rgba(155, 184, 200, 0.55); stroke-width: 1.4; }
+.vc-pulse { fill: none; stroke: #9bb8c8; stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 24 700; stroke-dashoffset: 724; opacity: 0.8; animation: vc-pulse 6s linear infinite; }
+.vc-pulse.p2 { animation-delay: -2s; animation-duration: 5s; }
+.vc-pulse.p3 { animation-delay: -4s; animation-duration: 7s; }
+@keyframes vc-pulse { to { stroke-dashoffset: 0; } }
+.vc-ping { fill: none; stroke: #e08a5a; stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: vc-ping 2.8s ease-out infinite; }
+.vc-ping.d2 { animation-delay: 1.4s; stroke: #d4b05a; }
+@keyframes vc-ping { from { transform: scale(1); opacity: 0.9; } to { transform: scale(5); opacity: 0; } }
+
+/* Floating console window */
+.vc-win {
+    position: absolute; left: 0; top: 6%; width: 74%;
+    border-radius: 10px; overflow: hidden;
+    background: #f7f9fb; color: #1c2733;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    box-shadow: 0 40px 80px -24px rgba(0, 0, 0, 0.65), 0 12px 28px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(0, 0, 0, 0.25);
+    transform: perspective(1800px) rotateY(9deg) rotateX(3deg);
+    transform-origin: left center;
+    animation: vc-float 9s ease-in-out infinite;
+}
+@keyframes vc-float { 50% { translate: 0 -6px; } }
+.vc-win-bar { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; background: #e9eef2; border-bottom: 1px solid #d9e1e7; }
+.vc-win-bar i { width: 8px; height: 8px; border-radius: 50%; background: #c6d1d9; }
+.vc-win-bar span {
+    flex: 1; margin: 0 2.5rem 0 0.75rem; padding: 3px 10px; border-radius: 5px; background: #fff;
+    font: 500 9.5px/1.2 "IBM Plex Mono", monospace; color: #6a7b88; text-align: center; white-space: nowrap; overflow: hidden;
+}
+.vc-win-body { display: grid; grid-template-columns: 34px 1fr; }
+.vc-win-rail { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 12px 0; background: #16202c; }
+.vc-win-rail b { width: 14px; height: 14px; border-radius: 4px; background: rgba(183, 206, 217, 0.2); }
+.vc-win-rail b.on { background: #89acbd; }
+.vc-win-main { padding: 12px 14px 14px; display: grid; gap: 10px; min-width: 0; }
+.vc-win-head { display: flex; justify-content: space-between; align-items: center; }
+.vc-win-head strong { font-size: 12.5px; font-weight: 600; color: #16202c; }
+.vc-win-head span { display: inline-flex; align-items: center; gap: 5px; font-size: 9.5px; color: #2f7a55; font-weight: 600; }
+.vc-win-head span i { width: 6px; height: 6px; border-radius: 50%; background: #2f7a55; box-shadow: 0 0 0 3px rgba(47, 122, 85, 0.16); }
+.vc-win-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.vc-win-kpis div { padding: 8px 9px; border: 1px solid #e1e7ec; border-radius: 6px; background: #fff; min-width: 0; }
+.vc-win-kpis small { display: block; font-size: 8.5px; color: #6a7b88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vc-win-kpis b { display: block; margin-top: 2px; font-size: 17px; font-weight: 600; color: #16202c; font-variant-numeric: tabular-nums; }
+.vc-win-kpis em { font-style: normal; font-size: 8.5px; color: #6a7b88; }
+.vc-win-kpis em.up { color: #2f7a55; font-weight: 600; }
+.vc-win-kpis em.bad { color: #b23b34; font-weight: 600; }
+.vc-win-chart { height: 64px; padding: 6px 0 0; border: 1px solid #e1e7ec; border-radius: 6px; background: #fff; overflow: hidden; }
+.vc-win-chart svg { display: block; width: 100%; height: 100%; }
+.vc-chart-grid path { stroke: #eef2f5; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.vc-chart-line { fill: none; stroke: #35586f; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-dasharray: 400; stroke-dashoffset: 400; animation: vc-draw 2.4s 0.3s cubic-bezier(.2,.7,.2,1) forwards; }
+.vc-chart-dot { fill: #35586f; }
+@keyframes vc-draw { to { stroke-dashoffset: 0; } }
+.vc-win-queue { list-style: none; margin: 0; padding: 0; border: 1px solid #e1e7ec; border-radius: 6px; background: #fff; }
+.vc-win-queue li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 9px; border-top: 1px solid #eef2f5; list-style: none; }
+.vc-win-queue li:first-child { border-top: 0; }
+.vc-win-queue code { font: 500 9.5px/1.2 "IBM Plex Mono", monospace; color: #2b4a5e; background: none; padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vc-bar { height: 5px; border-radius: 3px; background: #eef2f5; overflow: hidden; }
+.vc-bar span { display: block; height: 100%; border-radius: 3px; background: #5b839a; }
+.vc-bar .b1 { width: 100%; background: #2f7a55; }
+.vc-bar .b2 { width: 62%; animation: vc-grow-a 7s ease-in-out infinite; }
+.vc-bar .b3 { width: 28%; animation: vc-grow-b 7s ease-in-out infinite; }
+@keyframes vc-grow-a { 0% { width: 38%; } 80%, 100% { width: 92%; } }
+@keyframes vc-grow-b { 0% { width: 12%; } 80%, 100% { width: 64%; } }
+.vc-win-queue em { font-style: normal; font-size: 8.5px; font-weight: 600; padding: 2px 6px; border-radius: 3px; }
+.vc-win-queue em.ok { color: #26654a; background: #eaf5ef; }
+.vc-win-queue em.run { color: #2b4a5e; background: #eef3f6; }
+
+/* Report card */
+.vc-card {
+    position: absolute; right: -2%; bottom: -1%; width: 39%;
+    border-radius: 10px; overflow: hidden;
+    background: rgba(30, 40, 51, 0.92); color: #e7edf3;
+    border: 1px solid rgba(183, 206, 217, 0.22);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.7);
+    animation: vc-float 9s -4.5s ease-in-out infinite;
+}
+.vc-card-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-bottom: 1px solid rgba(183, 206, 217, 0.14); }
+.vc-card-head code { font: 500 10px/1.2 "IBM Plex Mono", monospace; color: #b7ced9; background: none; padding: 0; }
+.vc-card-head span { font-size: 9px; font-weight: 600; color: #16202c; background: #9bb8c8; padding: 2px 6px; border-radius: 3px; }
+.vc-card-body { display: flex; align-items: center; gap: 12px; padding: 12px; }
+.vc-dial { width: 64px; height: 64px; flex-shrink: 0; transform: rotate(-90deg); }
+.vc-dial circle { fill: none; stroke-width: 7; }
+.vc-dial .track { stroke: rgba(183, 206, 217, 0.14); }
+.vc-dial .fill { stroke: #89acbd; stroke-linecap: round; stroke-dasharray: 78 100; stroke-dashoffset: 78; animation: vc-dial 1.8s 0.6s cubic-bezier(.2,.7,.2,1) forwards; }
+@keyframes vc-dial { to { stroke-dashoffset: 0; } }
+.vc-dial text { transform: rotate(90deg); transform-origin: 40px 40px; fill: #fff; font: 600 22px "IBM Plex Sans", sans-serif; }
+.vc-sev { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; gap: 4px; min-width: 0; }
+.vc-sev li { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #b7c3cf; list-style: none; }
+.vc-sev li b { margin-left: auto; color: #fff; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vc-sev i { width: 7px; height: 7px; border-radius: 2px; }
+.vc-sev i.c { background: #d9534a; } .vc-sev i.h { background: #e08a5a; }
+.vc-sev i.m { background: #d4b05a; } .vc-sev i.l { background: #6fae8a; }
+
+/* Toast */
+.vc-toast {
+    position: absolute; right: 22%; top: -1%; display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 12px; border-radius: 999px;
+    background: rgba(18, 27, 38, 0.9); border: 1px solid rgba(111, 174, 138, 0.4);
+    color: #cfe5d6; font-size: 10.5px; font-weight: 500; white-space: nowrap;
+    box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.6);
+    animation: vc-toast 9s ease-in-out infinite;
+}
+.vc-toast i { width: 7px; height: 7px; border-radius: 50%; background: #6fae8a; }
+@keyframes vc-toast { 0%, 8% { opacity: 0; translate: 0 6px; } 14%, 70% { opacity: 1; translate: 0 0; } 78%, 100% { opacity: 0; translate: 0 -4px; } }
+
+@media (min-width: 900px) and (max-height: 720px) {
+    .vc-signin-points { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .vc-pulse, .vc-ping, .vc-win, .vc-card, .vc-bar span { animation: none !important; }
+    .vc-chart-line, .vc-dial .fill { animation: none !important; stroke-dashoffset: 0; }
+    .vc-toast { animation: none !important; opacity: 1; }
+}
+
+/* Form side polish */
+.vc-signin-main { position: relative; }
+.vc-signin-main > * { width: 100%; max-width: 23rem; margin-inline: auto; }
+.vc-signin-main .vc-login-logo { display: none !important; }
+.vc-signin-chip {
+    display: inline-flex; width: auto; align-self: center; align-items: center; gap: 0.4rem; margin: 0 auto 1rem 0; max-width: none;
+    padding: 0.25rem 0.65rem 0.25rem 0.5rem; border-radius: 999px;
+    background: var(--selected-bg); color: var(--link-fg); font-size: 0.75rem; font-weight: 600;
+}
+.vc-signin-main > .vc-signin-chip { margin-left: max(0px, calc((100% - 23rem) / 2)); }
+.vc-signin-chip .ph { font-size: 0.95rem; }
+.vc-signin-title { font-size: 1.65rem; letter-spacing: -0.01em; }
+.vc-signin-submit { transition: background 120ms ease, transform 120ms ease; }
+.vc-signin-submit:active { transform: translateY(1px); }
+.vc-signin-submit:focus-visible, .vc-signin-reveal:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.vc-signin-foot a { display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none; }
+.vc-signin-foot a:hover { color: var(--body-loud-color); text-decoration: underline; }
+.vc-signin-legal {
+    margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--hairline-color);
+    font-size: 0.75rem; line-height: 1.5; color: var(--body-quiet-color);
+}
+
+/* Phones and tablets: compact illustrated band above the form */
+body.vc-control-login #content .vc-signin-main > .vc-signin-title { margin: 0 auto; font-size: 1.65rem; font-weight: 600; }
+@media (max-width: 899px) {
+    .vc-signin { grid-template-rows: auto 1fr; }
+    .vc-signin-aside {
+        display: block; height: 15rem; padding: 1.25rem 1.25rem 0;
+        background:
+            radial-gradient(600px 300px at 30% 120%, rgba(91, 131, 154, 0.3), transparent 60%),
+            #121b26;
+    }
+    .vc-signin-copy, .vc-toast, .vc-scene-net { display: none; }
+    .vc-scene { zoom: 0.5; margin-top: 2.5rem; }
+    .vc-signin-main { padding-top: 2rem; justify-content: flex-start; }
+}
+@media (max-width: 420px) { .vc-scene { zoom: 0.46; } }
+body.vc-control-login #content .vc-signin-main > .errornote {
+    box-sizing: border-box; margin: 0 auto 1.25rem; padding: 0.7rem 0.85rem;
+    border: 1px solid #f1cfcc; border-left: 3px solid #b23b34; border-radius: 4px;
+    background: #fbeceb; color: #8f3a32; font-size: 0.85rem; font-weight: 500; line-height: 1.45;
+}
+html[data-theme="dark"] body.vc-control-login #content .vc-signin-main > .errornote {
+    border-color: rgba(178, 59, 52, 0.4); border-left-color: #e0786f; background: rgba(178, 59, 52, 0.14); color: #f1aaa4;
+}
+@media (prefers-color-scheme: dark) {
+    html[data-theme="auto"] body.vc-control-login #content .vc-signin-main > .errornote {
+        border-color: rgba(178, 59, 52, 0.4); border-left-color: #e0786f; background: rgba(178, 59, 52, 0.14); color: #f1aaa4;
     }
 }

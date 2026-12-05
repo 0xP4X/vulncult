@@ -54,22 +54,113 @@
         <span>VulnCult</span>
         <em>Control</em>
       </div>
-      <svg class="vc-signin-ring" viewBox="0 0 320 320" fill="none" focusable="false">
-        <circle cx="160" cy="160" r="140" stroke="currentColor" stroke-dasharray="2 6"/>
-        <circle cx="160" cy="160" r="104" stroke="currentColor"/>
-        <circle cx="160" cy="160" r="56" stroke="currentColor" stroke-dasharray="2 6"/>
-        <circle cx="160" cy="160" r="28" stroke="currentColor"/>
-        <g class="vc-signin-nodes">
-          <circle cx="160" cy="56" r="9"/><circle cx="250" cy="108" r="9"/><circle cx="250" cy="212" r="9"/>
-          <circle cx="160" cy="264" r="9"/><circle cx="70" cy="212" r="9"/><circle cx="70" cy="108" r="9"/>
-        </g>
-      </svg>
-      <p class="vc-signin-lede">Operations for customers, billing, assessments and intelligence.</p>
-      <ul class="vc-signin-points">
-        <li>Staff accounts only</li>
-        <li>Changes are recorded in the admin history</li>
-        <li>Customer evidence stays read-only</li>
-      </ul>
+
+      <div class="vc-scene">
+        <svg class="vc-scene-net" viewBox="0 0 640 460" preserveAspectRatio="xMidYMid slice" focusable="false">
+          <defs>
+            <pattern id="vc-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+              <circle cx="1" cy="1" r="1" fill="rgba(183,206,217,0.10)"/>
+            </pattern>
+            <radialGradient id="vc-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0" stop-color="#5b839a" stop-opacity="0.32"/>
+              <stop offset="1" stop-color="#5b839a" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <rect width="640" height="460" fill="url(#vc-dots)"/>
+          <circle cx="330" cy="230" r="230" fill="url(#vc-glow)"/>
+          <g class="vc-net-links">
+            <path d="M60 80 L190 40 L330 96 L470 52 L600 110"/>
+            <path d="M40 250 L150 190 L330 96 M150 190 L250 300 L420 330 L560 270 L600 110"/>
+            <path d="M470 52 L560 270 M250 300 L190 420 L380 440 L420 330 M60 380 L190 420"/>
+          </g>
+          <g class="vc-net-pulses">
+            <path class="vc-pulse p1" d="M60 80 L190 40 L330 96 L470 52 L600 110"/>
+            <path class="vc-pulse p2" d="M40 250 L150 190 L330 96"/>
+            <path class="vc-pulse p3" d="M250 300 L420 330 L560 270 L600 110"/>
+          </g>
+          <g class="vc-net-nodes">
+            <circle cx="60" cy="80" r="3.5"/><circle cx="190" cy="40" r="3.5"/><circle cx="330" cy="96" r="4.5"/>
+            <circle cx="470" cy="52" r="3.5"/><circle cx="600" cy="110" r="3.5"/><circle cx="40" cy="250" r="3.5"/>
+            <circle cx="150" cy="190" r="3.5"/><circle cx="250" cy="300" r="3.5"/><circle cx="420" cy="330" r="3.5"/>
+            <circle cx="560" cy="270" r="3.5"/><circle cx="190" cy="420" r="3.5"/><circle cx="380" cy="440" r="3.5"/>
+            <circle cx="60" cy="380" r="3.5"/>
+          </g>
+          <g class="vc-net-alerts">
+            <circle class="vc-ping" cx="600" cy="110" r="4"/>
+            <circle class="vc-ping d2" cx="250" cy="300" r="4"/>
+          </g>
+        </svg>
+
+        <div class="vc-win">
+          <div class="vc-win-bar">
+            <i></i><i></i><i></i>
+            <span>control.vulncult.com/admin/</span>
+          </div>
+          <div class="vc-win-body">
+            <div class="vc-win-rail">
+              <b class="on"></b><b></b><b></b><b></b><b></b><b></b>
+            </div>
+            <div class="vc-win-main">
+              <div class="vc-win-head">
+                <strong>Operations</strong>
+                <span><i></i>Worker online</span>
+              </div>
+              <div class="vc-win-kpis">
+                <div><small>Assessments today</small><b>142</b><em class="up">+12%</em></div>
+                <div><small>Queue</small><b>3</b><em>running</em></div>
+                <div><small>Open critical</small><b>2</b><em class="bad">needs review</em></div>
+              </div>
+              <div class="vc-win-chart">
+                <svg viewBox="0 0 300 72" preserveAspectRatio="none" focusable="false">
+                  <defs>
+                    <linearGradient id="vc-area" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0" stop-color="#89acbd" stop-opacity="0.42"/>
+                      <stop offset="1" stop-color="#89acbd" stop-opacity="0"/>
+                    </linearGradient>
+                  </defs>
+                  <g class="vc-chart-grid"><path d="M0 18 H300 M0 36 H300 M0 54 H300"/></g>
+                  <path class="vc-chart-area" d="M0 58 C25 54 40 46 60 48 S100 30 120 34 S160 44 180 30 S220 12 240 18 S280 10 300 6 V72 H0 Z" fill="url(#vc-area)"/>
+                  <path class="vc-chart-line" d="M0 58 C25 54 40 46 60 48 S100 30 120 34 S160 44 180 30 S220 12 240 18 S280 10 300 6"/>
+                  <circle class="vc-chart-dot" cx="300" cy="6" r="3"/>
+                </svg>
+              </div>
+              <ul class="vc-win-queue">
+                <li><code>app.example.com</code><span class="vc-bar"><span class="b1"></span></span><em class="ok">Done</em></li>
+                <li><code>api.example.org</code><span class="vc-bar"><span class="b2"></span></span><em class="run">Running</em></li>
+                <li><code>shop.example.net</code><span class="vc-bar"><span class="b3"></span></span><em class="run">Running</em></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="vc-card">
+          <div class="vc-card-head"><code>app.example.com</code><span>Report</span></div>
+          <div class="vc-card-body">
+            <svg class="vc-dial" viewBox="0 0 80 80" focusable="false">
+              <circle cx="40" cy="40" r="32" class="track"/>
+              <circle cx="40" cy="40" r="32" class="fill" pathLength="100"/>
+              <text x="40" y="44" text-anchor="middle">B</text>
+            </svg>
+            <ul class="vc-sev">
+              <li><i class="c"></i>Critical<b>0</b></li>
+              <li><i class="h"></i>High<b>1</b></li>
+              <li><i class="m"></i>Medium<b>2</b></li>
+              <li><i class="l"></i>Low<b>3</b></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="vc-toast"><i></i>Evidence signed and stored</div>
+      </div>
+
+      <div class="vc-signin-copy">
+        <p class="vc-signin-lede">Operations for customers, billing, assessments and intelligence.</p>
+        <ul class="vc-signin-points">
+          <li>Staff accounts only</li>
+          <li>Changes are recorded in the admin history</li>
+          <li>Customer evidence stays read-only</li>
+        </ul>
+      </div>
     </aside>
 
     <div class="vc-signin-main">
@@ -82,17 +173,18 @@
         <span>VulnCult</span>
         <em>Control</em>
       </a>
+      <p class="vc-signin-chip"><i class="ph ph-shield-check" aria-hidden="true"></i>Staff sign-in</p>
       <h1 class="vc-signin-title">Sign in to Control</h1>
       <p class="vc-signin-sub">Use your VulnCult staff account.</p>
 
       {% if form.errors and not form.non_field_errors %}
-        <p class="errornote">Check the highlighted field and try again.</p>
+        <p class="errornote" role="alert">Check the highlighted field and try again.</p>
       {% endif %}
       {% for error in form.non_field_errors %}
-        <p class="errornote">{{ error }}</p>
+        <p class="errornote" role="alert">{{ error }}</p>
       {% endfor %}
       {% if user.is_authenticated %}
-        <p class="errornote">
+        <p class="errornote" role="alert">
           You are signed in as {{ username }}, which is not a staff account. Sign in with a staff account to continue.
         </p>
       {% endif %}
@@ -115,7 +207,8 @@
         <input type="hidden" name="next" value="{{ next }}">
         <button type="submit" class="vc-signin-submit">Sign in</button>
       </form>
-      <p class="vc-signin-foot"><a href="{{ portal_url|default:'/' }}">Back to the public site</a></p>
+      <p class="vc-signin-foot"><a href="{{ portal_url|default:'/' }}"><i class="ph ph-arrow-left" aria-hidden="true"></i>Back to the public site</a></p>
+      <p class="vc-signin-legal">Access is limited to VulnCult staff. Sign-ins and changes are logged.</p>
     </div>
   </div>
   <script nonce="{{ request.csp_nonce }}">
