@@ -5,7 +5,7 @@ import { api, ApiError } from '../../lib/api';
 import { asSentence, cn } from '../../lib/utils';
 import { Button } from '../ui/Button';
 import { Field, FormAlert, PasswordField } from './AuthFields';
-import { AuthShell, SavedReportsGraphic } from './AuthShell';
+import { AuthShell, type AuthAside } from './AuthShell';
 
 type Mode = 'login' | 'register';
 
@@ -97,32 +97,44 @@ export function AuthPanel({ next }: { next: string }) {
         ? asSentence(serverError.message)
         : null;
 
-  const aside = registering ? (
-    <div>
-      <h2 className="text-[1.35rem] font-semibold leading-tight text-ink">Keep every assessment in one place.</h2>
-      <ul className="mt-4 space-y-2.5 text-[0.85rem] leading-6 text-muted">
-        <li>Reports are saved to your account, not just this browser.</li>
-        <li>Re-test a target in one click and compare runs.</li>
-        <li>Business adds full evidence, exports, API keys and the MCP server.</li>
-      </ul>
-      <div className="mt-6">
-        <SavedReportsGraphic />
-      </div>
-    </div>
-  ) : (
-    <div>
-      <h2 className="text-[1.35rem] font-semibold leading-tight text-ink">Pick up where you left off.</h2>
-      <p className="mt-3 max-w-sm text-[0.85rem] leading-6 text-muted">
-        Your reports, findings and API keys are waiting. Scanning without an account still works; signing in keeps the results.
-      </p>
-      <div className="mt-6">
-        <SavedReportsGraphic />
-      </div>
-    </div>
-  );
+  const aside: AuthAside = registering
+    ? {
+        title: 'Keep every assessment in one place.',
+        body: (
+          <ul className="space-y-2">
+            {[
+              'Reports are saved to your account, not just this browser.',
+              'Re-test a target in one click and compare runs.',
+              'Business adds full evidence, exports, API keys and the MCP server.',
+            ].map((point) => (
+              <li key={point} className="flex gap-2.5">
+                <span className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-[#9bb8c8]" aria-hidden="true" />
+                {point}
+              </li>
+            ))}
+          </ul>
+        ),
+      }
+    : {
+        title: 'Pick up where you left off.',
+        body: (
+          <p>
+            Your reports, findings and API keys are waiting. Scanning without an account still works; signing in keeps the
+            results.
+          </p>
+        ),
+      };
 
   return (
     <AuthShell aside={aside}>
+      <div className="mb-6">
+        <h1 className="text-[1.6rem] font-semibold leading-tight tracking-[-0.01em] text-ink">
+          {registering ? 'Create your account' : 'Welcome back'}
+        </h1>
+        <p className="mt-1.5 text-[0.88rem] text-muted">
+          {registering ? 'Free to start. No card needed.' : 'Sign in to your VulnCult account.'}
+        </p>
+      </div>
       {destinationLabel ? (
         <p className="mb-4 rounded-sm bg-surface-soft px-3 py-2 text-[0.75rem] text-muted">
           Sign in to continue to {destinationLabel}.

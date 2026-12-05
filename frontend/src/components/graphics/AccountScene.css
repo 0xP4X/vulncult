@@ -1,0 +1,139 @@
+/* Sign-in illustration. Designed at 600 x 440 and scaled with zoom so text
+   inside the scene keeps its proportions at every size. */
+.acs {
+  position: relative;
+  width: 600px;
+  height: 440px;
+  zoom: 0.9;
+  font-family: var(--font-sans);
+  color: #e7edf3;
+}
+.acs-net { position: absolute; inset: -8% -10%; width: 120%; height: 116%; }
+.acs-links path { fill: none; stroke: rgba(183, 206, 217, 0.14); stroke-width: 1; }
+.acs-nodes circle { fill: #121b26; stroke: rgba(155, 184, 200, 0.55); stroke-width: 1.4; }
+.acs-pulse {
+  fill: none; stroke: #9bb8c8; stroke-width: 1.6; stroke-linecap: round;
+  stroke-dasharray: 24 700; stroke-dashoffset: 724; opacity: 0.8;
+  animation: acs-pulse 6s linear infinite;
+}
+.acs-pulse.p2 { animation-delay: -2s; animation-duration: 5s; }
+.acs-pulse.p3 { animation-delay: -4s; animation-duration: 7s; }
+@keyframes acs-pulse { to { stroke-dashoffset: 0; } }
+.acs-ping {
+  fill: none; stroke: #6fae8a; stroke-width: 1.5; transform-box: fill-box; transform-origin: center;
+  animation: acs-ping 2.8s ease-out infinite;
+}
+@keyframes acs-ping { from { transform: scale(1); opacity: 0.9; } to { transform: scale(5); opacity: 0; } }
+@keyframes acs-float { 50% { translate: 0 -6px; } }
+
+/* Report window */
+.acs-win {
+  position: absolute; left: 0; top: 7%; width: 80%;
+  border-radius: 10px; overflow: hidden; background: #f7f9fb; color: #1c2733;
+  box-shadow: 0 40px 80px -24px rgba(0, 0, 0, 0.65), 0 12px 28px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(0, 0, 0, 0.25);
+  transform: perspective(1800px) rotateY(9deg) rotateX(3deg);
+  transform-origin: left center;
+  animation: acs-float 9s ease-in-out infinite;
+}
+.acs-bar { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; background: #e9eef2; border-bottom: 1px solid #d9e1e7; }
+.acs-bar i { width: 8px; height: 8px; border-radius: 50%; background: #c6d1d9; }
+.acs-bar span {
+  flex: 1; margin: 0 2.5rem 0 0.75rem; padding: 3px 10px; border-radius: 5px; background: #fff;
+  font: 500 9.5px/1.2 var(--font-mono); color: #6a7b88; text-align: center; white-space: nowrap; overflow: hidden;
+}
+.acs-body { padding: 14px 16px 16px; display: grid; gap: 12px; }
+.acs-head { display: flex; justify-content: space-between; align-items: flex-start; }
+.acs-head code { display: block; font: 600 13px/1.2 var(--font-mono); color: #16202c; }
+.acs-head small { display: block; margin-top: 3px; font-size: 9.5px; color: #6a7b88; }
+.acs-chip { font-size: 9px; font-weight: 600; color: #26654a; background: #eaf5ef; border: 1px solid #c8e3d4; padding: 2px 7px; border-radius: 3px; }
+.acs-grid { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center; }
+.acs-score { position: relative; display: grid; justify-items: center; padding: 10px 0; border: 1px solid #e1e7ec; border-radius: 6px; background: #fff; }
+.acs-score svg { width: 70px; height: 70px; transform: rotate(-90deg); }
+.acs-score circle { fill: none; stroke-width: 7; }
+.acs-score .track { stroke: #eef2f5; }
+.acs-score .fill {
+  stroke: #35586f; stroke-linecap: round; stroke-dasharray: 82 100; stroke-dashoffset: 82;
+  animation: acs-dial 1.8s 0.4s cubic-bezier(.2, .7, .2, 1) forwards;
+}
+@keyframes acs-dial { to { stroke-dashoffset: 0; } }
+.acs-score b { position: absolute; top: 33px; font-size: 20px; font-weight: 600; color: #16202c; font-variant-numeric: tabular-nums; }
+.acs-score small { margin-top: 4px; font-size: 9.5px; font-weight: 600; color: #35586f; }
+.acs-findings { list-style: none; margin: 0; padding: 0; border: 1px solid #e1e7ec; border-radius: 6px; background: #fff; }
+.acs-findings li { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-top: 1px solid #eef2f5; font-size: 10px; color: #2b3a47; }
+.acs-findings li:first-child { border-top: 0; }
+.acs-findings li span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acs-findings i { width: 7px; height: 7px; border-radius: 2px; flex-shrink: 0; }
+.acs-findings em { font-style: normal; font-size: 8.5px; font-weight: 600; padding: 2px 6px; border-radius: 3px; }
+.acs-findings .h { background: #c2652a; } .acs-findings em.h { color: #9a4d1f; background: #fcf0e7; }
+.acs-findings .m { background: #a07a22; } .acs-findings em.m { color: #7d5f16; background: #fbf5e6; }
+.acs-findings .l { background: #3d7a58; } .acs-findings em.l { color: #2f6648; background: #ecf5ef; }
+.acs-findings .p { background: #8aa3b3; } .acs-findings em.p { color: #2b4a5e; background: #eef3f6; }
+.acs-evidence { display: flex; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 6px; background: #16202c; }
+.acs-evidence span { font-size: 8.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #89acbd; }
+.acs-evidence code { font: 500 9.5px/1.3 var(--font-mono); color: #cfe0ea; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Re-test trend card */
+.acs-card {
+  position: absolute; right: -2%; bottom: 0; width: 38%;
+  border-radius: 10px; overflow: hidden; padding: 12px;
+  background: rgba(30, 40, 51, 0.92); border: 1px solid rgba(183, 206, 217, 0.22);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.7);
+  animation: acs-float 9s -4.5s ease-in-out infinite;
+}
+.acs-card-head { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; font-weight: 600; color: #fff; }
+.acs-card-head em { font-style: normal; font-size: 9px; font-weight: 600; color: #16202c; background: #9bb8c8; padding: 2px 6px; border-radius: 3px; }
+.acs-spark { display: block; width: 100%; height: 56px; margin: 10px 0 8px; }
+.acs-spark-line {
+  fill: none; stroke: #6fae8a; stroke-width: 2; vector-effect: non-scaling-stroke;
+  stroke-dasharray: 300; stroke-dashoffset: 300; animation: acs-draw 2.2s 0.5s cubic-bezier(.2, .7, .2, 1) forwards;
+}
+.acs-spark circle { fill: #6fae8a; }
+@keyframes acs-draw { to { stroke-dashoffset: 0; } }
+.acs-card-foot { display: flex; justify-content: space-between; align-items: baseline; font-size: 9.5px; color: #b7c3cf; }
+.acs-card-foot span { font: 600 12px var(--font-mono); color: #fff; }
+.acs-card-foot b { color: #9fd3b6; font-weight: 600; }
+
+.acs-toast {
+  position: absolute; right: 18%; top: -1%; display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 12px; border-radius: 999px; white-space: nowrap;
+  background: rgba(18, 27, 38, 0.9); border: 1px solid rgba(111, 174, 138, 0.4);
+  color: #cfe5d6; font-size: 10.5px; font-weight: 500;
+  box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.6);
+  animation: acs-toast 9s ease-in-out infinite;
+}
+.acs-toast i { width: 7px; height: 7px; border-radius: 50%; background: #6fae8a; }
+@keyframes acs-toast {
+  0%, 8% { opacity: 0; translate: 0 6px; }
+  14%, 70% { opacity: 1; translate: 0 0; }
+  78%, 100% { opacity: 0; translate: 0 -4px; }
+}
+
+/* Panel that hosts the scene inside the auth frame */
+.auth-art {
+  position: relative; overflow: hidden; color: #e7edf3;
+  background:
+    radial-gradient(900px 500px at 15% 115%, rgba(91, 131, 154, 0.24), transparent 60%),
+    radial-gradient(600px 360px at 95% -10%, rgba(137, 172, 189, 0.12), transparent 60%),
+    #121b26;
+}
+.auth-art .acs { margin-inline: auto; }
+@media (max-width: 1023.98px) {
+  .auth-art { height: 11rem; }
+  .auth-art .acs { zoom: 0.5; margin-top: 2.5rem; }
+  .auth-art .acs-net, .auth-art .acs-toast { display: none; }
+}
+@media (max-width: 420px) { .auth-art .acs { zoom: 0.44; } }
+@media (min-width: 1024px) { .auth-art .acs { zoom: 0.72; } }
+@media (min-width: 1200px) { .auth-art .acs { zoom: 0.84; } }
+@media (min-width: 1400px) and (min-height: 820px) { .auth-art .acs { zoom: 0.94; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .acs-pulse, .acs-ping, .acs-win, .acs-card { animation: none !important; }
+  .acs-score .fill, .acs-spark-line { animation: none !important; stroke-dashoffset: 0; }
+  .acs-toast { animation: none !important; opacity: 1; }
+}
+
+/* Copy on the navy panel keeps its own colours in both themes */
+.auth-art-copy h2 { color: #ffffff; }
+.auth-art-copy p, .auth-art-copy li { color: #b7c3cf; }
